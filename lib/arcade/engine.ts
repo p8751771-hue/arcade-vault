@@ -66,6 +66,12 @@ export interface GameContext {
   keys: Partial<Record<KeyCode, boolean>>;
   /** ¿Se pulsó `code` en este cuadro? (sin repetición al mantenerla) */
   hit(code: KeyCode): boolean;
+  /**
+   * Pulsaciones de teclas del juego desde el cuadro anterior, en el orden en
+   * que llegaron (sin repetición al mantener). Mismo dato que `hit`, con orden
+   * (spec 14). Se vacía en cada cuadro; el juego no debe guardar la referencia.
+   */
+  pressed: readonly KeyCode[];
   /** Ratón sobre el canvas. Solo cambia si el juego tiene `usesPointer`. */
   pointer: Readonly<PointerState>;
   handlers: GameHandlers;
@@ -200,7 +206,9 @@ export function startGame(
   if (!ctx) throw new Error("No se pudo crear el contexto 2D del canvas.");
 
   const keys: Partial<Record<KeyCode, boolean>> = {};
-  let pressed: KeyCode[] = []; // pulsadas desde el cuadro anterior
+  // Pulsadas desde el cuadro anterior, en orden. Siempre el mismo array (se
+  // vacía en su sitio) porque el juego lo lee como `GameContext.pressed`.
+  const pressed: KeyCode[] = [];
   let paused = false;
   let over = false;
   // Lo fija el juego al crearse (`ArcadeGame.wasdAsArrows`), antes de cualquier tecla.
@@ -255,6 +263,7 @@ export function startGame(
       "monospace",
     keys,
     hit: (code) => pressed.includes(code),
+    pressed,
     pointer,
     handlers: notify,
     end(finalScore) {
@@ -311,7 +320,7 @@ export function startGame(
     last = t;
     applyAspect();
     if (!paused && !over) game.update(dt);
-    pressed = [];
+    pressed.length = 0;
     pointer.moved = false;
     pointer.pressed = false;
     game.draw();

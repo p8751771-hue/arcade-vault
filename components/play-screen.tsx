@@ -6,7 +6,8 @@ import { MagnetDialog } from "@/components/magnet/magnet-dialog";
 import { MagnetLayer } from "@/components/magnet/magnet-layer";
 import { useSession } from "@/components/session-provider";
 import { useFullscreen } from "@/components/use-fullscreen";
-import { ARCADE_GAMES } from "@/lib/arcade";
+import { GameHelpDialog } from "@/components/game-help-dialog";
+import { ARCADE_GAMES, GAME_HELP } from "@/lib/arcade";
 import {
   FIELD_HEIGHT,
   FIELD_MIN_WIDTH,
@@ -163,6 +164,22 @@ export function PlayScreen({ game }: { game: Game }) {
   // que el clic y el movimiento lleguen al canvas.
   const [usesPointer, setUsesPointer] = useState(false);
 
+  // Spec 14: ayuda "?" del juego (botón y tecla H), solo si el registro la tiene.
+  // Mientras está abierta, la partida está en pausa.
+  const help = GAME_HELP[game.id];
+  const [helpOpen, setHelpOpen] = useState(false);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  const canOpenHelp =
+    !!help &&
+    (phase === "running" || phase === "paused") &&
+    magnet !== "dialog";
+  const toggleHelp = useCallback(() => {
+    if (!canOpenHelp) return;
+    setHelpOpen((open) => !open);
+    // Abrir la ayuda corta el efecto del imán: si no, su diálogo se abriría encima.
+    setMagnet("idle");
+  }, [canOpenHelp]);
+
   const clearSaveTimers = useCallback(() => {
     window.clearInterval(saveTimers.current.type);
     saveTimers.current = {};
@@ -192,6 +209,7 @@ export function PlayScreen({ game }: { game: Game }) {
         setPhase("over");
         // Un fin de partida durante el efecto lo cancela y omite el diálogo.
         setMagnet("idle");
+        setHelpOpen(false);
       },
       field: (w, h) => setField({ w, h }),
     });
@@ -210,8 +228,10 @@ export function PlayScreen({ game }: { game: Game }) {
   // También se pausa mientras el diálogo del imán está abierto; al cerrarlo el
   // juego vuelve al estado que tenía (si ya estaba en pausa, sigue en pausa).
   useEffect(() => {
-    runningRef.current?.setPaused(phase === "paused" || magnet === "dialog");
-  }, [phase, magnet]);
+    runningRef.current?.setPaused(
+      phase === "paused" || magnet === "dialog" || helpOpen,
+    );
+  }, [phase, magnet, helpOpen]);
 
   // React → Canvas: la proporción de la pantalla. Se recalcula al entrar y salir
   // de pantalla completa y mientras se redimensiona la ventana: al entrar, el
@@ -257,14 +277,15 @@ export function PlayScreen({ game }: { game: Game }) {
           target.tagName === "TEXTAREA")
       )
         return;
-      // Con el diálogo del imán abierto la tecla P no cambia el estado de pausa.
+      // Con el diálogo del imán o la ayuda abiertos, P no cambia la pausa.
       if (e.code === "KeyP") {
-        if (magnet !== "dialog") togglePause();
+        if (magnet !== "dialog" && !helpOpen) togglePause();
       } else if (e.code === "KeyF") toggleFullscreen();
+      else if (e.code === "KeyH") toggleHelp(); // spec 14: solo con ayuda
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [togglePause, toggleFullscreen, magnet]);
+  }, [togglePause, toggleFullscreen, toggleHelp, magnet, helpOpen]);
 
   // Solo para los placeholders: un juego real termina por sí mismo.
   const simulateEnd = () => {
@@ -282,6 +303,7 @@ export function PlayScreen({ game }: { game: Game }) {
     setTyped("");
     setHud(INITIAL_HUD);
     setMagnet("idle");
+    setHelpOpen(false);
     setPhase("loading");
   };
 
@@ -368,6 +390,18 @@ export function PlayScreen({ game }: { game: Game }) {
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5">
+            {help && (
+              <button
+                type="button"
+                onClick={toggleHelp}
+                aria-label="Ayuda del juego"
+                aria-haspopup="dialog"
+                aria-keyshortcuts="H"
+                className="cursor-pointer border-2 border-crt-ink bg-transparent px-3.5 py-2.5 font-pixel text-[14px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
+              >
+                ?
+              </button>
+            )}
             {canFullscreen && (
               <button
                 type="button"
@@ -574,6 +608,8 @@ export function PlayScreen({ game }: { game: Game }) {
       )}
 
       {magnet === "dialog" && <MagnetDialog onClose={closeMagnet} />}
+
+      {help && helpOpen && <GameHelpDialog help={help} onClose={closeHelp} />}
 
       {phase === "over" && (
         <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 p-4">
