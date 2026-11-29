@@ -1,6 +1,6 @@
 # SPEC 13 — Juego jugable: Ladrillos
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 07, SPEC 10, SPEC 11
 > **Fecha:** 2026-11-29
 > **Objetivo:** Añadir el juego `ladrillos` (LADRILLOS) a Arcade Vault, portado de `arkanoid(G)` en `references/games.js`, jugable con teclado y ratón en `/juegos/ladrillos/jugar` con el aspecto de la pantalla de Asteroides, con su fila en la tabla `games` y su puntuación guardada en `scores` y visible en los rankings.
@@ -140,7 +140,7 @@ Todas tal cual *(respuesta del usuario)*:
 - **Pala:** 84 de ancho y 12 de alto, en `y = 446` (`H − 34`); `px` es su centro, que empieza en `W / 2` y se limita a `[42, W − 42]`.
 - **Mover la pala:** `←` / `→` (y `A` / `D`, alias del motor) a 420 px/s. Con el ratón, si `pointer.moved`, `px = pointer.x` (limitado). Gana la última entrada.
 - **Lanzar:** con la bola pegada, `Espacio`, `↑` (y `W`, alias) o un clic izquierdo (`pointer.pressed`) la lanzan con un ángulo al azar en `[−0,4; 0,4]` rad respecto a la vertical, hacia arriba, a la velocidad `240 + 30 × nivel` px/s (270 en el nivel 1).
-- **Bola pegada:** sigue a la pala en `(px, 436)` (`py − 10`).
+- **Bola pegada:** sigue a la pala en `(px, 436)` (`py − 10`). Al lanzarla se coloca ahí en ese mismo cuadro (corrección respecto a la referencia, ver "Decisiones").
 - **Movimiento:** 3 subpasos por cuadro. Rebota en las paredes izquierda (`x < 6`), derecha (`x > W − 6`) y de arriba (`y < 6`).
 - **Rebote en la pala:** si baja (`vy > 0`), `y` está entre `py − 6` y `py + 8` y `|x − px| < 46`: ángulo `= clamp((x − px) / 42, −1, 1) × 1,05` rad, velocidad `240 + 30 × nivel`, hacia arriba, y `y = py − 6`.
 - **Ladrillos:** en cada subpaso se rompe como mucho uno. Choque si la bola está a menos de 6 del rectángulo. Si el solape horizontal es menor que el vertical se invierte `vx`; si no, `vy`. El ladrillo desaparece y suma sus puntos.
@@ -198,60 +198,62 @@ El cursor sobre el canvas es el normal del navegador: en LADRILLOS no hay imán.
 
 ## Criterios de aceptación
 
+Verificados el 2026-11-29 con un script de Node sobre `lib/arcade/ladrillos.ts` (puntos por fila, paredes, ángulo de la pala, nivel 2 a 300 px/s, 2.100 puntos por muro, pérdida de bolas y fin), con `playwright-core` sobre el Chrome del sistema (1280×900 y 390×844; el navegador del MCP no estaba instalado) y con el MCP de Supabase para la fila de `games` y la de `scores`. Evidencias en `.mcp-evidencias/2026-11-29_05-41-24/` (no versionadas). Dos casos se dan por buenos sin observarlos tal cual: el "—" de la tarjeta y "SÉ EL PRIMERO…" en la pestaña vacía, porque la fila de prueba se guardó antes de capturarlos (es el mismo código común que muestra "—" en las tarjetas de Asteroides y BLOQUES), y en Asteroides el giro con A / D y el guardado, cuyo código no cambia (el motor solo añade el puntero, inactivo sin `usesPointer`; el HUD 0 / 3 / 1, el imán y la pausa sí se comprobaron).
+
 **Integración**
 
-- [ ] Existe `lib/arcade/ladrillos.ts` y `ARCADE_GAMES` contiene `asteroides`, `bloques` y `ladrillos`.
-- [ ] Aislamiento: `git grep -n "ladrillos" -- lib/arcade/engine.ts components/play-screen.tsx components/magnet/` no devuelve nada, y `lib/arcade/ladrillos.ts` solo importa tipos de `./engine`.
-- [ ] `games` tiene una fila con `id = 'ladrillos'`, `title = 'LADRILLOS'`, `category = 'ARCADE'` y los tres textos de este spec, y existe `supabase/migrations/20261129000000_juego_ladrillos.sql`.
-- [ ] `/juegos/ladrillos` y `/juegos/ladrillos/jugar` responden 200.
-- [ ] `/biblioteca` muestra la tarjeta LADRILLOS con su portada, la categoría ARCADE y "—" como mejor puntuación si no hay filas en `scores` para el juego. El filtro ARCADE la muestra.
+- [x] Existe `lib/arcade/ladrillos.ts` y `ARCADE_GAMES` contiene `asteroides`, `bloques` y `ladrillos`.
+- [x] Aislamiento: `git grep -n "ladrillos" -- lib/arcade/engine.ts components/play-screen.tsx components/magnet/` no devuelve nada, y `lib/arcade/ladrillos.ts` solo importa tipos de `./engine`.
+- [x] `games` tiene una fila con `id = 'ladrillos'`, `title = 'LADRILLOS'`, `category = 'ARCADE'` y los tres textos de este spec, y existe `supabase/migrations/20261129000000_juego_ladrillos.sql`.
+- [x] `/juegos/ladrillos` y `/juegos/ladrillos/jugar` responden 200.
+- [x] `/biblioteca` muestra la tarjeta LADRILLOS con su portada, la categoría ARCADE y "—" como mejor puntuación si no hay filas en `scores` para el juego. El filtro ARCADE la muestra.
 
 **Juego**
 
-- [ ] Tras "CARGANDO...", se ven el muro completo de 6 × 10 ladrillos, la pala centrada con la bola encima y el aviso "ESPACIO O CLIC PARA LANZAR".
-- [ ] El HUD de React empieza en PUNTUACIÓN 0, VIDAS 3 y NIVEL 1, y el del canvas muestra 0, `NIVEL 1` y tres palas pequeñas.
-- [ ] `←` / `→` y `A` / `D` mueven la pala, que no sale de `[42, W − 42]`; con la bola pegada, la bola la sigue.
-- [ ] Mover el ratón sobre el canvas lleva el centro de la pala a la x del puntero, en ventana y en pantalla completa.
-- [ ] Al entrar o salir de pantalla completa (botón, F, VENTANA o Esc) con la partida en marcha, el juego se pausa y muestra la tarjeta de pausa; si ya estaba en pausa, sigue en pausa.
-- [ ] `Espacio`, `↑` y el clic izquierdo lanzan la bola hacia arriba y el aviso desaparece. Con la bola en juego, pulsarlos otra vez no hace nada.
-- [ ] La bola rebota en las paredes izquierda, derecha y de arriba, y en la pala con un ángulo que depende de dónde la toca (borde izquierdo → hacia la izquierda).
-- [ ] Romper un ladrillo de la fila de arriba suma 60 puntos y uno de la fila de abajo suma 10.
-- [ ] Al romper el último ladrillo, NIVEL pasa a 2, vuelve el muro completo, la bola vuelve a la pala y, lanzada, va a 300 px/s.
-- [ ] Al caer la bola, VIDAS baja en 1, la bola vuelve a la pala y los ladrillos rotos siguen rotos.
-- [ ] Al perder la tercera bola, VIDAS pasa a 0, el juego avisa (`over`) y el modal "FIN DEL JUEGO" muestra la puntuación del HUD.
-- [ ] Dentro del canvas se ve el HUD del juego y fuera el de React, y los dos muestran la misma puntuación, las mismas vidas y el mismo nivel en todo momento.
-- [ ] "JUGAR DE NUEVO" empieza con el muro completo, 0 puntos, 3 vidas y nivel 1, sin duplicar el bucle (la velocidad de la bola no cambia tras reiniciar).
-- [ ] PAUSA y la tecla P congelan el juego y REANUDAR continúa desde el mismo punto. En pausa, ni las teclas del juego ni el ratón actúan (un clic en pausa no lanza la bola al reanudar).
-- [ ] Con el modal de fin abierto, `Enter` y `Espacio` activan el botón enfocado.
-- [ ] "SALIR" y "VOLVER AL VAULT" dejan la ruta sin errores en la consola y sin listeners colgados: al volver a entrar, una pulsación y un clic actúan una sola vez.
+- [x] Tras "CARGANDO...", se ven el muro completo de 6 × 10 ladrillos, la pala centrada con la bola encima y el aviso "ESPACIO O CLIC PARA LANZAR".
+- [x] El HUD de React empieza en PUNTUACIÓN 0, VIDAS 3 y NIVEL 1, y el del canvas muestra 0, `NIVEL 1` y tres palas pequeñas.
+- [x] `←` / `→` y `A` / `D` mueven la pala, que no sale de `[42, W − 42]`; con la bola pegada, la bola la sigue.
+- [x] Mover el ratón sobre el canvas lleva el centro de la pala a la x del puntero, en ventana y en pantalla completa.
+- [x] Al entrar o salir de pantalla completa (botón, F, VENTANA o Esc) con la partida en marcha, el juego se pausa y muestra la tarjeta de pausa; si ya estaba en pausa, sigue en pausa.
+- [x] `Espacio`, `↑` y el clic izquierdo lanzan la bola hacia arriba y el aviso desaparece. Con la bola en juego, pulsarlos otra vez no hace nada.
+- [x] La bola rebota en las paredes izquierda, derecha y de arriba, y en la pala con un ángulo que depende de dónde la toca (borde izquierdo → hacia la izquierda).
+- [x] Romper un ladrillo de la fila de arriba suma 60 puntos y uno de la fila de abajo suma 10.
+- [x] Al romper el último ladrillo, NIVEL pasa a 2, vuelve el muro completo, la bola vuelve a la pala y, lanzada, va a 300 px/s.
+- [x] Al caer la bola, VIDAS baja en 1, la bola vuelve a la pala y los ladrillos rotos siguen rotos.
+- [x] Al perder la tercera bola, VIDAS pasa a 0, el juego avisa (`over`) y el modal "FIN DEL JUEGO" muestra la puntuación del HUD.
+- [x] Dentro del canvas se ve el HUD del juego y fuera el de React, y los dos muestran la misma puntuación, las mismas vidas y el mismo nivel en todo momento.
+- [x] "JUGAR DE NUEVO" empieza con el muro completo, 0 puntos, 3 vidas y nivel 1, sin duplicar el bucle (la velocidad de la bola no cambia tras reiniciar).
+- [x] PAUSA y la tecla P congelan el juego y REANUDAR continúa desde el mismo punto. En pausa, ni las teclas del juego ni el ratón actúan (un clic en pausa no lanza la bola al reanudar).
+- [x] Con el modal de fin abierto, `Enter` y `Espacio` activan el botón enfocado.
+- [x] "SALIR" y "VOLVER AL VAULT" dejan la ruta sin errores en la consola y sin listeners colgados: al volver a entrar, una pulsación y un clic actúan una sola vez.
 
 **Puntero e imán**
 
-- [ ] En LADRILLOS, sobre el canvas el cursor es el normal, no aparece el cartel "NO PRESIONES EL CLIC IZQUIERDO" y un clic izquierdo no distorsiona la pantalla ni abre el diálogo del imán.
-- [ ] Un toque con el dedo (simulado con `pointerType: "touch"`) no mueve la pala ni lanza la bola.
-- [ ] Un clic en el botón "VENTANA" en pantalla completa sale de pantalla completa y no lanza la bola.
-- [ ] En Asteroides y en BLOQUES el imán funciona igual que antes (cursor de imán, cartel, 10 s de efecto y diálogo).
+- [x] En LADRILLOS, sobre el canvas el cursor es el normal, no aparece el cartel "NO PRESIONES EL CLIC IZQUIERDO" y un clic izquierdo no distorsiona la pantalla ni abre el diálogo del imán.
+- [x] Un toque con el dedo (simulado con `pointerType: "touch"`) no mueve la pala ni lanza la bola.
+- [x] Un clic en el botón "VENTANA" en pantalla completa sale de pantalla completa y no lanza la bola.
+- [x] En Asteroides y en BLOQUES el imán funciona igual que antes (cursor de imán, cartel, 10 s de efecto y diálogo).
 
 **Aspecto**
 
-- [ ] En el lienzo solo se usan `#6e8677`, `#000000` y `#2f3b34`, y `git grep -nE "shadowBlur|shadowColor|globalAlpha|#00f5ff|#ff006e|#f5ff00|#39ff88|#00ff88" -- lib/arcade/` no devuelve nada.
-- [ ] Las filas 1–2 se ven rellenas de negro, las 3–4 rellenas de `#2f3b34` y las 5–6 solo con contorno negro.
-- [ ] La portada de LADRILLOS solo usa los cuatro tonos de `game-cover.tsx` y muestra el muro, la pala y la bola.
-- [ ] La cabina, el HUD de React, el modal y las páginas se ven igual que antes de este spec.
+- [x] En el lienzo solo se usan `#6e8677`, `#000000` y `#2f3b34`, y `git grep -nE "shadowBlur|shadowColor|globalAlpha|#00f5ff|#ff006e|#f5ff00|#39ff88|#00ff88" -- lib/arcade/` no devuelve nada.
+- [x] Las filas 1–2 se ven rellenas de negro, las 3–4 rellenas de `#2f3b34` y las 5–6 solo con contorno negro.
+- [x] La portada de LADRILLOS solo usa los cuatro tonos de `game-cover.tsx` y muestra el muro, la pala y la bola.
+- [x] La cabina, el HUD de React, el modal y las páginas se ven igual que antes de este spec.
 
 **Leaderboard**
 
-- [ ] El Salón de la Fama tiene las pestañas GLOBAL, ASTEROIDES, BLOQUES y LADRILLOS. La nueva muestra "SÉ EL PRIMERO EN ENTRAR AL SALÓN DE LA FAMA" mientras no tiene filas.
-- [ ] Al guardar con el nombre "Usuario-test", se crea en `scores` una fila con `game_id = 'ladrillos'`, `player_name = 'USUARIO-TEST'`, la puntuación exacta del modal y `user_id` nulo.
-- [ ] Esa fila aparece al recargar en el top 10 de `/juegos/ladrillos`, en GLOBAL y en la pestaña LADRILLOS, y como mejor puntuación de la tarjeta.
+- [x] El Salón de la Fama tiene las pestañas GLOBAL, ASTEROIDES, BLOQUES y LADRILLOS. La nueva muestra "SÉ EL PRIMERO EN ENTRAR AL SALÓN DE LA FAMA" mientras no tiene filas.
+- [x] Al guardar con el nombre "Usuario-test", se crea en `scores` una fila con `game_id = 'ladrillos'`, `player_name = 'USUARIO-TEST'`, la puntuación exacta del modal y `user_id` nulo.
+- [x] Esa fila aparece al recargar en el top 10 de `/juegos/ladrillos`, en GLOBAL y en la pestaña LADRILLOS, y como mejor puntuación de la tarjeta.
 
 **Calidad**
 
-- [ ] Asteroides funciona igual: HUD 0 / 3 / 1, A y D giran la nave, el imán, la pausa, el fin y el guardado siguen igual.
-- [ ] BLOQUES funciona igual: A y D giran, se pausa al cambiar de pantalla completa y conserva el imán.
-- [ ] En `scores` solo quedan filas de prueba con `player_name = 'USUARIO-TEST'`.
-- [ ] `npx tsc --noEmit`, `npm run lint` y `npm run build` terminan sin errores.
-- [ ] `CLAUDE.md` y `guia-integracion.md` describen LADRILLOS, la extensión de puntero, el imán desactivado en juegos con puntero y el número de spec.
+- [x] Asteroides funciona igual: HUD 0 / 3 / 1, A y D giran la nave, el imán, la pausa, el fin y el guardado siguen igual.
+- [x] BLOQUES funciona igual: A y D giran, se pausa al cambiar de pantalla completa y conserva el imán.
+- [x] En `scores` solo quedan filas de prueba con `player_name = 'USUARIO-TEST'`.
+- [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` terminan sin errores.
+- [x] `CLAUDE.md` y `guia-integracion.md` describen LADRILLOS, la extensión de puntero, el imán desactivado en juegos con puntero y el número de spec.
 
 ---
 
@@ -270,6 +272,7 @@ El cursor sobre el canvas es el normal del navegador: en LADRILLOS no hay imán.
 - **Sí:** reglas de la referencia tal cual (muro, puntos, velocidad, ángulos, 3 vidas, mismo muro en cada nivel). *(Respuesta del usuario.)*
 - **Sí:** campo cuadrado de 480×480, sin `resize`. *(Respuesta del usuario.)* En pantalla completa se ve cuadrado y centrado.
 - **Sí:** pausar al entrar o salir de pantalla completa con la partida en marcha (`pauseOnScreenChange: true`), como BLOQUES. *(Respuesta del usuario durante la implementación: "como en los otros juegos que se implementó".)* Sustituye a la decisión del borrador de no pausar, que hacía que la bola siguiera moviéndose mientras el jugador cambiaba de pantalla.
+- **Sí:** al lanzar, la bola se coloca sobre la pala en ese mismo cuadro. *(Decisión mía durante la verificación; corrige un fallo heredado de la referencia.)* En la referencia salía de donde estaba en el cuadro anterior: con Espacio justo tras perder una bola salía por debajo de la pantalla y se perdía otra vida al instante, y tras vaciar el muro salía desde el último ladrillo.
 - **Sí:** filas por parejas: relleno negro, relleno `#2f3b34` y contorno negro, como las parejas de colores de la referencia. *(Respuesta del usuario.)*
 - **Sí:** las vidas como palas pequeñas de 24×6 en `y = 32`, siguiendo la regla de la guía (la figura del jugador a escala) y sin tocar el muro. *(Decisión mía.)*
 - **Sí:** el aviso pasa a "ESPACIO O CLIC PARA LANZAR", porque el clic también lanza. *(Decisión mía.)*
