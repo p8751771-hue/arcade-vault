@@ -1,0 +1,223 @@
+// CULEBRA (spec 14). Movimiento, vidas y niveles portados de `snake(G)` en
+// `references/games.js`; las 10 comidas (`./culebra-comidas`) son nuevas. El
+// dibujo usa la paleta de televisor antiguo (spec 04) en lugar del neón.
+import {
+  EXTRA_TTL,
+  EXTRA_WAIT,
+  FOODS,
+  MIN_LENGTH,
+  type FoodKind,
+  type FoodType,
+} from "./culebra-comidas";
+import type { GameFactory, KeyCode } from "./engine";
+
+const INK = "#000000"; // cabeza, texto del HUD
+const LINE = "#2f3b34"; // crt-line: cuerpo
+const SCREEN = "#6e8677"; // crt-well: igual que la pantalla de la cabina
+
+// Tablero de 20 × 20 casillas de 24 px: todo el lienzo de 480 × 480.
+const N = 20;
+const S = 24;
+const START_LIVES = 3;
+const MAX_QUEUE = 3; // giros encolados como mucho
+const BITES_PER_LEVEL = 5;
+
+type Cell = [number, number];
+interface Food {
+  type: FoodType;
+  cell: Cell;
+  /** Segundos que le quedan (Infinity para la de siempre). */
+  ttl: number;
+}
+
+const DIRS: Partial<Record<KeyCode, Cell>> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+};
+
+const startSnake = (): Cell[] => [
+  [10, 10],
+  [9, 10],
+  [8, 10],
+];
+
+// Sorteo por pesos dentro de un tipo de comida.
+function pickFood(kind: FoodKind): FoodType {
+  const pool = FOODS.filter((f) => f.kind === kind);
+  let r = Math.random() * pool.reduce((sum, f) => sum + f.weight, 0);
+  for (const f of pool) {
+    r -= f.weight;
+    if (r < 0) return f;
+  }
+  return pool[pool.length - 1];
+}
+
+const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
+
+export const culebra: GameFactory = (g) => {
+  const { ctx, handlers } = g;
+
+  let snake = startSnake();
+  let dir: Cell = [1, 0];
+  let pend: Cell[] = [];
+  let main: Food | null = null;
+  let extra: Food | null = null;
+  let extraWait = EXTRA_WAIT;
+  let acc = 0;
+  let clock = 0; // reloj de las animaciones: solo avanza en `update`
+  let score = 0;
+  let lives = START_LIVES;
+  let level = 1;
+  let bites = 0;
+  let ended = false;
+
+  // Casilla libre al azar (ni culebra ni otra comida), o null si no queda ninguna.
+  const freeCell = (): Cell | null => {
+    const free: Cell[] = [];
+    for (let x = 0; x < N; x++)
+      for (let y = 0; y < N; y++) {
+        const c: Cell = [x, y];
+        if (snake.some((s) => same(s, c))) continue;
+        if (main && same(main.cell, c)) continue;
+        if (extra && same(extra.cell, c)) continue;
+        free.push(c);
+      }
+    return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+  };
+
+  // Coloca una comida de siempre nueva. Sin sitio, la partida termina.
+  const placeMain = (): boolean => {
+    main = null;
+    const cell = freeCell();
+    if (!cell) return false;
+    main = { type: pickFood("siempre"), cell, ttl: Infinity };
+    return true;
+  };
+
+  const finish = () => {
+    ended = true;
+    g.end(score);
+  };
+
+  const resetSnake = () => {
+    snake = startSnake();
+    dir = [1, 0];
+    pend = [];
+    extra = null;
+    extraWait = EXTRA_WAIT;
+  };
+
+  const die = () => {
+    lives--;
+    handlers.lives(lives);
+    if (lives <= 0) return finish();
+    resetSnake();
+    if (!placeMain()) finish();
+  };
+
+  // Efecto de una comida: devuelve cuántas casillas cambia el largo (+1 / −1).
+  const eat = (food: FoodType): number => {
+    if (food.base > 0) {
+      score += food.base * level;
+      bites++;
+      if (bites % BITES_PER_LEVEL === 0) {
+        level++;
+        handlers.level(level);
+      }
+      handlers.score(score);
+      return 1;
+    }
+    score = Math.max(0, score + food.base * level);
+    handlers.score(score);
+    return -1;
+  };
+
+  placeMain();
+  handlers.score(score);
+  handlers.lives(lives);
+  handlers.level(level);
+
+  return {
+    pauseOnScreenChange: true,
+
+    update(dt) {
+      if (ended) return;
+      clock += dt;
+
+      // Cola de giros: las pulsaciones del cuadro, en orden (spec 14).
+      for (const code of g.pressed) {
+        const d = DIRS[code];
+        if (d && pend.length < MAX_QUEUE) pend.push(d);
+      }
+
+      // Comida extra: espera, aparece, caduca.
+      if (extra) {
+        extra.ttl -= dt;
+        if (extra.ttl <= 0) {
+          extra = null;
+          extraWait = EXTRA_WAIT;
+        }
+      } else {
+        extraWait -= dt;
+        if (extraWait <= 0) {
+          const cell = freeCell();
+          if (cell) extra = { type: pickFood("extra"), cell, ttl: EXTRA_TTL };
+        }
+      }
+
+      // Un paso cada max(0,05; 0,14 − 0,008 × nivel) s, como la referencia.
+      acc += dt;
+      const interval = Math.max(0.05, 0.14 - level * 0.008);
+      if (acc < interval) return;
+      acc -= interval;
+
+      const next = pend.shift();
+      if (next && !(next[0] === -dir[0] && next[1] === -dir[1])) dir = next;
+      const head: Cell = [snake[0][0] + dir[0], snake[0][1] + dir[1]];
+      if (
+        head[0] < 0 ||
+        head[1] < 0 ||
+        head[0] >= N ||
+        head[1] >= N ||
+        snake.some((s) => same(s, head))
+      )
+        return die();
+
+      snake.unshift(head);
+      let growth = 0;
+      let ateMain = false;
+      if (main && same(main.cell, head)) {
+        growth += eat(main.type);
+        ateMain = true;
+      }
+      if (extra && same(extra.cell, head)) {
+        growth += eat(extra.type);
+        extra = null;
+        extraWait = EXTRA_WAIT;
+      }
+
+      // Sin comer, la cola avanza (se quita una). Al crecer no se quita
+      // ninguna; al encoger se quitan dos, sin bajar del largo mínimo.
+      const remove = growth > 0 ? 0 : growth < 0 ? 2 : 1;
+      for (let i = 0; i < remove && snake.length > MIN_LENGTH; i++) snake.pop();
+
+      if (ateMain && !placeMain()) finish();
+    },
+
+    draw() {
+      ctx.fillStyle = SCREEN;
+      ctx.fillRect(0, 0, g.W, g.H);
+      snake.forEach((s, i) => {
+        ctx.fillStyle = i ? LINE : INK;
+        ctx.fillRect(s[0] * S + 1, s[1] * S + 1, S - 2, S - 2);
+      });
+      ctx.fillStyle = INK;
+      for (const food of [main, extra])
+        if (food)
+          ctx.fillRect(food.cell[0] * S + 6, food.cell[1] * S + 6, 12, 12);
+      void clock;
+    },
+  };
+};
