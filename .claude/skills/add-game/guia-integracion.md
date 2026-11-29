@@ -14,6 +14,7 @@ Un juego es jugable cuando existe **su fila en `games`** y **su entrada en `ARCA
 | Registro                  | `lib/arcade/index.ts`                                   | `import { <id> } from "./<id>";` y la clave en `ARCADE_GAMES`. Es el único sitio que une ids con juegos.                                        |
 | Portada                   | `components/game-cover.tsx`                             | Una rama `if (id === "<id>")` en `drawCover`. Sin ella, la portada es un fondo neutro.                                                          |
 | Fila del catálogo         | `supabase/migrations/<AAAAMMDDhhmmss>_juego_<id>.sql`   | `insert into public.games (...)`. Se aplica con el MCP de Supabase (`apply_migration`).                                                        |
+| Ayuda "?" (opcional)      | `lib/arcade/index.ts` (`GAME_HELP`)                     | Un `GameHelp` (`lib/arcade/help.ts`): título, filas con sprite / nombre / puntos / efecto y notas. Con entrada, la cabina muestra "?" y la tecla H (spec 14); sin ella, nada. Mejor construirlo desde los datos del juego (ej.: `culebraHelp` desde `FOODS`). |
 | Documentación             | `CLAUDE.md`                                             | Mencionar el juego (resumen del proyecto, `ARCADE_GAMES`, rutas) y el número de spec.                                                           |
 
 ### Lo que ya es genérico y NO se toca
@@ -37,6 +38,7 @@ interface GameContext {
   font: string; // Press Start 2P, para el HUD del canvas
   keys: Partial<Record<KeyCode, boolean>>; // teclas mantenidas
   hit(code: KeyCode): boolean; // pulsada en este cuadro (sin repetición)
+  pressed: readonly KeyCode[]; // pulsaciones del cuadro, en orden; se vacía cada cuadro, no guardar la referencia (spec 14)
   pointer: Readonly<PointerState>; // ratón sobre el canvas; solo cambia con usesPointer (spec 13)
   handlers: GameHandlers; // score / lives / level / over (+ field, del motor)
   end(finalScore: number): void; // fin de partida → modal de React
@@ -124,7 +126,7 @@ Fuentes: `references/started-games/<carpeta>/game.js` o una función de `referen
 | `h.score(v)` / `h.lives(v)` / `h.level(v)`         | `handlers.score(v)` / `handlers.lives(v)` / `handlers.level(v)`                   |
 | `G.end(score)`                                     | `g.end(score)`                                                                    |
 | `G.keys.ArrowLeft`, `G.hit('Space')`               | `g.keys.ArrowLeft`, `g.hit("Space")`                                              |
-| `G.q` (cola **ordenada** de pulsaciones)           | **Hueco del motor** (ver §5)                                                      |
+| `G.q` (cola **ordenada** de pulsaciones)           | `g.pressed` (spec 14; ver §2): mismo orden, vaciado en cada cuadro                |
 | `canvas.addEventListener(...)` (ratón / puntero)   | `usesPointer: true` y `g.pointer.x` / `moved` / `pressed` (spec 13; ver §2)       |
 | `h.lives('—')` (juego sin vidas)                   | **Hueco del motor** (ver §5)                                                      |
 | `glow(x, c, b)`, `shadowBlur`, `shadowColor`       | Se eliminan. Color fijo de la paleta.                                             |
@@ -163,10 +165,10 @@ Cada hueco se resuelve en el spec del **primer** juego que lo necesite, como **e
 
 | Necesidad                                          | Estado actual                                                                                       | Extensión propuesta                                                                                                                                          |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Orden de pulsaciones (giros rápidos, laberinto)    | `hit(code)` solo dice si se pulsó en este cuadro; se pierde el orden                                | `GameContext.pressed: readonly KeyCode[]`: las pulsaciones del cuadro, en orden (el motor ya las guarda en `pressed`)                                         |
+| Orden de pulsaciones (giros rápidos, laberinto)    | **Resuelto (spec 14):** `GameContext.pressed: readonly KeyCode[]`, el array del motor vaciado en su sitio en cada cuadro | — (ejemplo: `culebra`, cola de 3 giros)                                                                                                                       |
 | Ratón / puntero sobre el canvas                    | **Resuelto (spec 13):** `usesPointer` en `ArcadeGame` / `RunningGame` y `GameContext.pointer`; el motor pone y quita los listeners y la cabina no monta el imán | — (se descartó `ArcadeGame.destroy?()` con listeners del juego). El táctil sigue pendiente |
 | Juego sin vidas                                    | `GameHandlers.lives(value: number)` e `INITIAL_HUD = { lives: 3 }` en `play-screen.tsx`             | `lives(value: number \| null)`: con `null`, el HUD de React muestra "—". El valor inicial lo da el primer aviso del juego                                      |
-| Teclas fuera de flechas / Espacio                  | **Resuelto en parte (spec 12):** `KeyA` / `KeyD` con `wasdAsArrows: false`. `P` y `F` son de la aplicación | Otra tecla: añadirla a `KeyCode` y a `RAW_KEYS` (nunca `KeyP` ni `KeyF`), con la misma regla de opt-in, y documentarla en `controls`                          |
+| Teclas fuera de flechas / Espacio                  | **Resuelto en parte (spec 12):** `KeyA` / `KeyD` con `wasdAsArrows: false`. `P`, `F` y `H` (ayuda, spec 14) son de la aplicación | Otra tecla: añadirla a `KeyCode` y a `RAW_KEYS` (nunca `KeyP`, `KeyF` ni `KeyH`), con la misma regla de opt-in, y documentarla en `controls`                          |
 | Pausa al cambiar de pantalla completa              | **Resuelto (spec 12):** `pauseOnScreenChange` en `ArcadeGame` y `RunningGame`                        | —                                                                                                                                                            |
 | Repetición al mantener (mover piezas)              | Solo `keys` (mantenida) y `hit` (flanco)                                                            | Se hace dentro del juego con un temporizador propio (como `hold` en `tetris` de la referencia); no hace falta tocar el motor                                 |
 | Botonera táctil / móvil                            | Visible pero sin conectar a ningún juego                                                            | Fuera de alcance (spec de controles táctiles)                                                                                                                |
