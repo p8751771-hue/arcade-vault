@@ -2,6 +2,7 @@
 // `references/games.js`; las 10 comidas (`./culebra-comidas`) son nuevas. El
 // dibujo usa la paleta de televisor antiguo (spec 04) en lugar del neón.
 import {
+  EXTRA_BLINK,
   EXTRA_TTL,
   EXTRA_WAIT,
   FOODS,
@@ -21,6 +22,30 @@ const S = 24;
 const START_LIVES = 3;
 const MAX_QUEUE = 3; // giros encolados como mucho
 const BITES_PER_LEVEL = 5;
+
+// Colores de los sprites: los tres del lienzo.
+const SPRITE_COLORS: Readonly<Record<string, string>> = {
+  "#": INK,
+  "+": LINE,
+  o: SCREEN,
+};
+
+// Animaciones (propuesta aprobada): la de siempre sube y baja 2 px; la extra
+// parpadea 0,2 s visible / 0,2 s oculta en sus últimos 2 s.
+const FLOAT_OFFSETS = [0, -2, 0, 2];
+const FLOAT_STEP = 0.25;
+const BLINK_STEP = 0.2;
+
+// HUD del propio juego, encima del tablero.
+const HUD = {
+  margin: 12,
+  textY: 22,
+  fontPx: 12,
+  outline: 4,
+  lifeY: 36,
+  life: 10,
+  lifeStep: 18,
+};
 
 type Cell = [number, number];
 interface Food {
@@ -72,6 +97,21 @@ export const culebra: GameFactory = (g) => {
   let level = 1;
   let bites = 0;
   let ended = false;
+
+  // Sprite de 10×10 a ×2 (20×20) dentro de su casilla, con 2 px de margen.
+  const drawSprite = (sprite: readonly string[], cell: Cell, dy: number) => {
+    const ox = cell[0] * S + 2;
+    const oy = cell[1] * S + 2 + dy;
+    for (let j = 0; j < sprite.length; j++) {
+      const row = sprite[j];
+      for (let i = 0; i < row.length; i++) {
+        const color = SPRITE_COLORS[row[i]];
+        if (!color) continue;
+        ctx.fillStyle = color;
+        ctx.fillRect(ox + i * 2, oy + j * 2, 2, 2);
+      }
+    }
+  };
 
   // Casilla libre al azar (ni culebra ni otra comida), o null si no queda ninguna.
   const freeCell = (): Cell | null => {
@@ -209,15 +249,53 @@ export const culebra: GameFactory = (g) => {
     draw() {
       ctx.fillStyle = SCREEN;
       ctx.fillRect(0, 0, g.W, g.H);
+
+      // Rejilla: un punto de 2×2 en cada cruce interior, como en BLOQUES.
+      ctx.fillStyle = LINE;
+      for (let i = 1; i < N; i++)
+        for (let j = 1; j < N; j++) ctx.fillRect(i * S - 1, j * S - 1, 2, 2);
+
+      // Comidas: la de siempre flota; la extra parpadea en sus últimos segundos.
+      if (main) {
+        const bob = FLOAT_OFFSETS[Math.floor(clock / FLOAT_STEP) % 4];
+        drawSprite(main.type.sprite, main.cell, bob);
+      }
+      if (extra) {
+        const blinking = extra.ttl <= EXTRA_BLINK;
+        const hidden =
+          blinking && Math.floor((EXTRA_BLINK - extra.ttl) / BLINK_STEP) % 2;
+        if (!hidden) drawSprite(extra.type.sprite, extra.cell, 0);
+      }
+
+      // Culebra: cabeza negra y cuerpo crt-line.
       snake.forEach((s, i) => {
         ctx.fillStyle = i ? LINE : INK;
         ctx.fillRect(s[0] * S + 1, s[1] * S + 1, S - 2, S - 2);
       });
+
+      // HUD encima de todo, con un contorno del color de la pantalla para que
+      // se lea sobre la culebra.
+      ctx.font = `${HUD.fontPx}px ${g.font}`;
+      ctx.textBaseline = "alphabetic";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = HUD.outline;
+      ctx.strokeStyle = SCREEN;
       ctx.fillStyle = INK;
-      for (const food of [main, extra])
-        if (food)
-          ctx.fillRect(food.cell[0] * S + 6, food.cell[1] * S + 6, 12, 12);
-      void clock;
+      ctx.textAlign = "left";
+      const scoreText = score.toLocaleString("de-DE");
+      ctx.strokeText(scoreText, HUD.margin, HUD.textY);
+      ctx.fillText(scoreText, HUD.margin, HUD.textY);
+      ctx.textAlign = "right";
+      const levelText = `NIVEL ${level}`;
+      ctx.strokeText(levelText, g.W - HUD.margin, HUD.textY);
+      ctx.fillText(levelText, g.W - HUD.margin, HUD.textY);
+      for (let i = 0; i < lives; i++) {
+        const x = HUD.margin + i * HUD.lifeStep;
+        ctx.fillStyle = SCREEN;
+        ctx.fillRect(x - 2, HUD.lifeY - 2, HUD.life + 4, HUD.life + 4);
+        ctx.fillStyle = INK;
+        ctx.fillRect(x, HUD.lifeY, HUD.life, HUD.life);
+      }
     },
   };
 };
