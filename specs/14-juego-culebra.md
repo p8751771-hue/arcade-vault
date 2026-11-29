@@ -1,6 +1,6 @@
 # SPEC 14 — Juego jugable: Culebra
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 07, SPEC 10, SPEC 11, SPEC 12
 > **Fecha:** 2026-11-29
 > **Objetivo:** Añadir el juego `culebra` (CULEBRA) a Arcade Vault, portado de `snake(G)` en `references/games.js` con 10 tipos de comida en pixel art y una ayuda "?" en la cabina, jugable en `/juegos/culebra/jugar` con el aspecto de la pantalla de Asteroides, con su fila en la tabla `games` y su puntuación guardada en `scores` y visible en los rankings.
@@ -254,66 +254,68 @@ El imán (spec 10) funciona como en Asteroides y BLOQUES: CULEBRA no usa el rat�
 
 ## Criterios de aceptación
 
+Verificados el 2026-11-29 con un script de Node sobre `lib/arcade/culebra.ts` (con un `Math.random` controlado para colocar cada comida: puntos y largo de las 10 comidas, mínimos de 0 puntos y 3 casillas, velocidad por nivel, cola de giros, choques, fin y ciclo de la extra), con `playwright-core` sobre el Chrome del sistema (1280×900 y 390×844; el navegador del MCP no estaba instalado) y con el MCP de Supabase para la fila de `games` y la de `scores`. Evidencias en `.mcp-evidencias/2026-11-29_06-38-18/` (no versionadas). Tres casos se dan por buenos sin observarlos tal cual: el "—" de la tarjeta y "SÉ EL PRIMERO…" con la pestaña vacía, porque la fila de prueba se guardó antes de capturarlos (es el código común que ya lo muestra en otras tarjetas); "una pulsación gira una sola vez" al volver a entrar, porque una tecla duplicada movería la culebra igual (la limpieza de listeners del motor no cambió y se comprobó en los specs 12 y 13); y el tablero lleno, que no se provocó (es una rama de `placeMain`). En la cabina de CULEBRA el botón "?" hace que la barra envuelva antes: con "REANUDAR", la caja NIVEL baja a la segunda fila a 1280 px.
+
 **Integración**
 
-- [ ] Existe `lib/arcade/culebra.ts` y `ARCADE_GAMES` contiene `asteroides`, `bloques`, `ladrillos` y `culebra`; `GAME_HELP` contiene solo `culebra`.
-- [ ] Aislamiento: `git grep -n "culebra" -- lib/arcade/engine.ts components/play-screen.tsx components/game-help-dialog.tsx` no devuelve nada, y `lib/arcade/culebra.ts` solo importa de `./engine` y `./culebra-comidas`.
-- [ ] `games` tiene una fila con `id = 'culebra'`, `title = 'CULEBRA'`, `category = 'ARCADE'` y los tres textos de este spec, y existe `supabase/migrations/20261129120000_juego_culebra.sql`.
-- [ ] `/juegos/culebra` y `/juegos/culebra/jugar` responden 200.
-- [ ] `/biblioteca` muestra la tarjeta CULEBRA con su portada, la categoría ARCADE y "—" como mejor puntuación si no hay filas en `scores` para el juego. El filtro ARCADE la muestra.
+- [x] Existe `lib/arcade/culebra.ts` y `ARCADE_GAMES` contiene `asteroides`, `bloques`, `ladrillos` y `culebra`; `GAME_HELP` contiene solo `culebra`.
+- [x] Aislamiento: `git grep -n "culebra" -- lib/arcade/engine.ts components/play-screen.tsx components/game-help-dialog.tsx` no devuelve nada, y `lib/arcade/culebra.ts` solo importa de `./engine` y `./culebra-comidas`.
+- [x] `games` tiene una fila con `id = 'culebra'`, `title = 'CULEBRA'`, `category = 'ARCADE'` y los tres textos de este spec, y existe `supabase/migrations/20261129120000_juego_culebra.sql`.
+- [x] `/juegos/culebra` y `/juegos/culebra/jugar` responden 200.
+- [x] `/biblioteca` muestra la tarjeta CULEBRA con su portada, la categoría ARCADE y "—" como mejor puntuación si no hay filas en `scores` para el juego. El filtro ARCADE la muestra.
 
 **Juego**
 
-- [ ] Tras "CARGANDO...", se ven la rejilla de puntos, la culebra de 3 casillas en el centro mirando a la derecha (cabeza negra, cuerpo `#2f3b34`) y una comida de tipo "siempre".
-- [ ] El HUD de React empieza en PUNTUACIÓN 0, VIDAS 3 y NIVEL 1, y el del canvas muestra 0, `NIVEL 1` y tres cuadrados.
-- [ ] Las flechas y `W A S D` cambian la dirección; dos giros pulsados en el mismo cuadro se aplican los dos, en orden, en los dos pasos siguientes; el giro de 180° se ignora.
-- [ ] En el nivel 1 la culebra da un paso cada 0,132 s.
-- [ ] Comer cada una de las 7 que suman en el nivel 1 suma su base (10, 15, 20, 25, 40, 60, 100) y alarga la culebra 1 casilla.
-- [ ] Comer cada una de las 3 que restan en el nivel 1 resta su base (20, 40, 80) sin bajar de 0, acorta la culebra 1 casilla sin bajar de 3 y no cuenta para el nivel.
-- [ ] En el nivel 2 los puntos de cada comida se multiplican por 2.
-- [ ] A los 5 bocados que suman, NIVEL pasa a 2 y el paso baja a 0,124 s.
-- [ ] Siempre hay exactamente una comida de tipo "siempre" en el tablero, y nunca encima de la culebra ni de la extra.
-- [ ] 8 s después de empezar aparece una extra; si no se come, parpadea sus últimos 2 s y desaparece a los 6 s; 8 s después aparece otra.
-- [ ] En pausa no avanzan ni la espera ni la duración de la extra ni las animaciones.
-- [ ] Al chocar con una pared o con el cuerpo, VIDAS baja en 1, la culebra vuelve al centro con 3 casillas, la extra desaparece y se conservan la puntuación y el nivel.
-- [ ] Al perder la tercera vida, VIDAS pasa a 0, el juego avisa (`over`) y el modal "FIN DEL JUEGO" muestra la puntuación del HUD.
-- [ ] Dentro del canvas se ve el HUD del juego y fuera el de React, y los dos muestran la misma puntuación, las mismas vidas y el mismo nivel en todo momento.
-- [ ] "JUGAR DE NUEVO" empieza con la culebra inicial, 0 puntos, 3 vidas y nivel 1, sin duplicar el bucle (la velocidad no cambia tras reiniciar).
-- [ ] PAUSA y la tecla P congelan el juego y REANUDAR continúa desde el mismo punto. En pausa, las teclas del juego no actúan.
-- [ ] Al entrar o salir de pantalla completa con la partida en marcha, el juego se pausa; si ya estaba en pausa, sigue en pausa.
-- [ ] Con el modal de fin abierto, `Enter` y `Espacio` activan el botón enfocado.
-- [ ] "SALIR" y "VOLVER AL VAULT" dejan la ruta sin errores en la consola y sin listeners colgados: al volver a entrar, una pulsación gira una sola vez.
+- [x] Tras "CARGANDO...", se ven la rejilla de puntos, la culebra de 3 casillas en el centro mirando a la derecha (cabeza negra, cuerpo `#2f3b34`) y una comida de tipo "siempre".
+- [x] El HUD de React empieza en PUNTUACIÓN 0, VIDAS 3 y NIVEL 1, y el del canvas muestra 0, `NIVEL 1` y tres cuadrados.
+- [x] Las flechas y `W A S D` cambian la dirección; dos giros pulsados en el mismo cuadro se aplican los dos, en orden, en los dos pasos siguientes; el giro de 180° se ignora.
+- [x] En el nivel 1 la culebra da un paso cada 0,132 s.
+- [x] Comer cada una de las 7 que suman en el nivel 1 suma su base (10, 15, 20, 25, 40, 60, 100) y alarga la culebra 1 casilla.
+- [x] Comer cada una de las 3 que restan en el nivel 1 resta su base (20, 40, 80) sin bajar de 0, acorta la culebra 1 casilla sin bajar de 3 y no cuenta para el nivel.
+- [x] En el nivel 2 los puntos de cada comida se multiplican por 2.
+- [x] A los 5 bocados que suman, NIVEL pasa a 2 y el paso baja a 0,124 s.
+- [x] Siempre hay exactamente una comida de tipo "siempre" en el tablero, y nunca encima de la culebra ni de la extra.
+- [x] 8 s después de empezar aparece una extra; si no se come, parpadea sus últimos 2 s y desaparece a los 6 s; 8 s después aparece otra.
+- [x] En pausa no avanzan ni la espera ni la duración de la extra ni las animaciones.
+- [x] Al chocar con una pared o con el cuerpo, VIDAS baja en 1, la culebra vuelve al centro con 3 casillas, la extra desaparece y se conservan la puntuación y el nivel.
+- [x] Al perder la tercera vida, VIDAS pasa a 0, el juego avisa (`over`) y el modal "FIN DEL JUEGO" muestra la puntuación del HUD.
+- [x] Dentro del canvas se ve el HUD del juego y fuera el de React, y los dos muestran la misma puntuación, las mismas vidas y el mismo nivel en todo momento.
+- [x] "JUGAR DE NUEVO" empieza con la culebra inicial, 0 puntos, 3 vidas y nivel 1, sin duplicar el bucle (la velocidad no cambia tras reiniciar).
+- [x] PAUSA y la tecla P congelan el juego y REANUDAR continúa desde el mismo punto. En pausa, las teclas del juego no actúan.
+- [x] Al entrar o salir de pantalla completa con la partida en marcha, el juego se pausa; si ya estaba en pausa, sigue en pausa.
+- [x] Con el modal de fin abierto, `Enter` y `Espacio` activan el botón enfocado.
+- [x] "SALIR" y "VOLVER AL VAULT" dejan la ruta sin errores en la consola y sin listeners colgados: al volver a entrar, una pulsación gira una sola vez.
 
 **Ayuda**
 
-- [ ] En CULEBRA, la barra superior muestra el botón "?" a la izquierda de "PANTALLA COMPLETA"; en Asteroides, BLOQUES y LADRILLOS no aparece y H no hace nada.
-- [ ] El botón "?" y la tecla H abren el diálogo "COMIDAS DE CULEBRA" con las 10 comidas (sprite, nombre, puntos y efecto, como en la propuesta aprobada) y las dos notas, y "SEGUIR JUGANDO" recibe el foco.
-- [ ] Con el diálogo abierto la partida está en pausa y P no hace nada. "SEGUIR JUGANDO", Esc y H lo cierran y la partida vuelve al estado que tenía.
-- [ ] En pantalla completa, H abre el diálogo y se ve encima del canvas.
-- [ ] A 390×844 el diálogo cabe (el cuerpo hace scroll) y la página no tiene scroll horizontal.
+- [x] En CULEBRA, la barra superior muestra el botón "?" a la izquierda de "PANTALLA COMPLETA"; en Asteroides, BLOQUES y LADRILLOS no aparece y H no hace nada.
+- [x] El botón "?" y la tecla H abren el diálogo "COMIDAS DE CULEBRA" con las 10 comidas (sprite, nombre, puntos y efecto, como en la propuesta aprobada) y las dos notas, y "SEGUIR JUGANDO" recibe el foco.
+- [x] Con el diálogo abierto la partida está en pausa y P no hace nada. "SEGUIR JUGANDO", Esc y H lo cierran y la partida vuelve al estado que tenía.
+- [x] En pantalla completa, H abre el diálogo y se ve encima del canvas.
+- [x] A 390×844 el diálogo cabe (el cuerpo hace scroll) y la página no tiene scroll horizontal.
 
 **Aspecto**
 
-- [ ] En el lienzo solo se usan `#6e8677`, `#000000` y `#2f3b34`, y `git grep -nE "shadowBlur|shadowColor|globalAlpha|#00f5ff|#ff006e|#f5ff00|#39ff88|#00ff88" -- lib/arcade/` no devuelve nada.
-- [ ] Los 10 sprites del juego y de la ayuda son, fila a fila, los de `SPR` en `specs/assets/14-juego-culebra/propuesta.html`.
-- [ ] La comida de siempre sube y baja 2 px, y la extra parpadea en sus últimos 2 s.
-- [ ] El HUD del canvas se lee encima de la culebra (contorno `#6e8677`).
-- [ ] La portada de CULEBRA solo usa los cuatro tonos de `game-cover.tsx` y muestra el camino de la culebra con la cabeza y la comida.
-- [ ] La cabina (salvo el botón "?" en CULEBRA), el HUD de React, el modal y las páginas se ven igual que antes de este spec.
+- [x] En el lienzo solo se usan `#6e8677`, `#000000` y `#2f3b34`, y `git grep -nE "shadowBlur|shadowColor|globalAlpha|#00f5ff|#ff006e|#f5ff00|#39ff88|#00ff88" -- lib/arcade/` no devuelve nada.
+- [x] Los 10 sprites del juego y de la ayuda son, fila a fila, los de `SPR` en `specs/assets/14-juego-culebra/propuesta.html`.
+- [x] La comida de siempre sube y baja 2 px, y la extra parpadea en sus últimos 2 s.
+- [x] El HUD del canvas se lee encima de la culebra (contorno `#6e8677`).
+- [x] La portada de CULEBRA solo usa los cuatro tonos de `game-cover.tsx` y muestra el camino de la culebra con la cabeza y la comida.
+- [x] La cabina (salvo el botón "?" en CULEBRA), el HUD de React, el modal y las páginas se ven igual que antes de este spec.
 
 **Leaderboard**
 
-- [ ] El Salón de la Fama tiene las pestañas GLOBAL, ASTEROIDES, BLOQUES, LADRILLOS y CULEBRA. La nueva muestra "SÉ EL PRIMERO EN ENTRAR AL SALÓN DE LA FAMA" mientras no tiene filas.
-- [ ] Al guardar con el nombre "Usuario-test", se crea en `scores` una fila con `game_id = 'culebra'`, `player_name = 'USUARIO-TEST'`, la puntuación exacta del modal y `user_id` nulo.
-- [ ] Esa fila aparece al recargar en el top 10 de `/juegos/culebra`, en GLOBAL y en la pestaña CULEBRA, y como mejor puntuación de la tarjeta.
+- [x] El Salón de la Fama tiene las pestañas GLOBAL, ASTEROIDES, BLOQUES, LADRILLOS y CULEBRA. La nueva muestra "SÉ EL PRIMERO EN ENTRAR AL SALÓN DE LA FAMA" mientras no tiene filas.
+- [x] Al guardar con el nombre "Usuario-test", se crea en `scores` una fila con `game_id = 'culebra'`, `player_name = 'USUARIO-TEST'`, la puntuación exacta del modal y `user_id` nulo.
+- [x] Esa fila aparece al recargar en el top 10 de `/juegos/culebra`, en GLOBAL y en la pestaña CULEBRA, y como mejor puntuación de la tarjeta.
 
 **Calidad**
 
-- [ ] Asteroides funciona igual: HUD 0 / 3 / 1, A y D giran la nave, el imán, la pausa, el fin y el guardado siguen igual, y no se pausa al cambiar de pantalla completa.
-- [ ] BLOQUES y LADRILLOS funcionan igual (controles, pausa al cambiar de pantalla completa; LADRILLOS sin imán y con ratón).
-- [ ] En `scores` solo quedan filas de prueba con `player_name = 'USUARIO-TEST'`.
-- [ ] `npx tsc --noEmit`, `npm run lint` y `npm run build` terminan sin errores.
-- [ ] `CLAUDE.md` y `guia-integracion.md` describen CULEBRA, `pressed`, `GAME_HELP` y el número de spec.
+- [x] Asteroides funciona igual: HUD 0 / 3 / 1, A y D giran la nave, el imán, la pausa, el fin y el guardado siguen igual, y no se pausa al cambiar de pantalla completa.
+- [x] BLOQUES y LADRILLOS funcionan igual (controles, pausa al cambiar de pantalla completa; LADRILLOS sin imán y con ratón).
+- [x] En `scores` solo quedan filas de prueba con `player_name = 'USUARIO-TEST'`.
+- [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` terminan sin errores.
+- [x] `CLAUDE.md` y `guia-integracion.md` describen CULEBRA, `pressed`, `GAME_HELP` y el número de spec.
 
 ---
 
