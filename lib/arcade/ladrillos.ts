@@ -5,7 +5,24 @@
 import type { GameFactory } from "./engine";
 
 const INK = "#000000"; // pala, bola, ladrillos de arriba, texto del HUD
+const LINE = "#2f3b34"; // crt-line: ladrillos de las filas 3 y 4
 const SCREEN = "#6e8677"; // crt-well: igual que la pantalla de la cabina
+const BRICK_STROKE = 2; // contorno de las filas 5 y 6
+
+// HUD del propio juego: puntuación, nivel y una pala pequeña por vida (por
+// encima del muro, que empieza en y = 56), y el aviso con la bola pegada.
+const HUD = {
+  margin: 12,
+  textY: 22,
+  fontPx: 12,
+  lifeY: 32,
+  lifeW: 24,
+  lifeH: 6,
+  lifeStep: 32,
+  hintPx: 10,
+  hintY: 410,
+};
+const LAUNCH_HINT = "ESPACIO O CLIC PARA LANZAR";
 
 // Muro: 6 filas × 10 columnas (reglas de la referencia).
 const ROWS = 6;
@@ -182,13 +199,52 @@ export const ladrillos: GameFactory = (g) => {
     draw() {
       ctx.fillStyle = SCREEN;
       ctx.fillRect(0, 0, g.W, g.H);
+
+      // Ladrillos por parejas de filas, sin color: relleno negro, relleno
+      // crt-line y solo contorno (margen de 1 px dentro de cada hueco).
+      const w = BRICK_W - 2;
+      const h = BRICK_H - 2;
+      ctx.lineWidth = BRICK_STROKE;
+      for (const br of bricks) {
+        if (br.row < 2) {
+          ctx.fillStyle = INK;
+          ctx.fillRect(br.x + 1, br.y + 1, w, h);
+        } else if (br.row < 4) {
+          ctx.fillStyle = LINE;
+          ctx.fillRect(br.x + 1, br.y + 1, w, h);
+        } else {
+          // El trazo va centrado en la línea: se mete 1 px para quedar dentro.
+          ctx.strokeStyle = INK;
+          ctx.strokeRect(br.x + 2, br.y + 2, w - 2, h - 2);
+        }
+      }
+
       ctx.fillStyle = INK;
-      for (const br of bricks)
-        ctx.fillRect(br.x + 1, br.y + 1, BRICK_W - 2, BRICK_H - 2);
       ctx.fillRect(px - PADDLE_W / 2, paddleY(), PADDLE_W, PADDLE_H);
       ctx.beginPath();
       ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
       ctx.fill();
+
+      // HUD del propio juego, dentro del canvas. Convive con el HUD de React.
+      ctx.font = `${HUD.fontPx}px ${g.font}`;
+      ctx.textBaseline = "alphabetic";
+      ctx.textAlign = "left";
+      ctx.fillText(score.toLocaleString("de-DE"), HUD.margin, HUD.textY);
+      ctx.textAlign = "right";
+      ctx.fillText(`NIVEL ${level}`, g.W - HUD.margin, HUD.textY);
+      for (let i = 0; i < lives; i++)
+        ctx.fillRect(
+          HUD.margin + i * HUD.lifeStep,
+          HUD.lifeY,
+          HUD.lifeW,
+          HUD.lifeH,
+        );
+
+      if (stuck) {
+        ctx.font = `${HUD.hintPx}px ${g.font}`;
+        ctx.textAlign = "center";
+        ctx.fillText(LAUNCH_HINT, g.W / 2, HUD.hintY);
+      }
     },
   };
 };
