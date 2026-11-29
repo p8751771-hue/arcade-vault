@@ -86,6 +86,11 @@ export const ladrillos: GameFactory = (g) => {
   const launch = () => {
     if (!stuck) return;
     stuck = false;
+    // Sale siempre de la pala. En la referencia salía de donde estaba la bola en
+    // el cuadro anterior: con Espacio justo tras perder una bola, salía desde
+    // debajo de la pantalla y se perdía otra vida al instante.
+    ball.x = px;
+    ball.y = paddleY() - 10;
     const a = rnd(-0.4, 0.4);
     ball.vx = speed() * Math.sin(a);
     ball.vy = -speed() * Math.cos(a);
