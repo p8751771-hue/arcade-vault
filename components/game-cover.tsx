@@ -117,6 +117,17 @@ function drawCover(x: CanvasRenderingContext2D, id: GameId) {
     ])
       R(a, b, 5, 5, LIGHT);
   }
+
+  // Spec 13: el muro, la pala y la bola de la portada de la referencia. Las
+  // filas M y C de la referencia van en LIGHT y las Y en MID.
+  if (id === "ladrillos") {
+    const rows = [LIGHT, LIGHT, MID, MID, LIGHT];
+    rows.forEach((c, r) => {
+      for (let i = 0; i < 8; i++) R(8 + i * 11, 6 + r * 5, 10, 4, c);
+    });
+    R(36, 50, 24, 3, LIGHT);
+    R(56, 38, 3, 3, LIGHT);
+  }
 }
 
 interface GameCoverProps {

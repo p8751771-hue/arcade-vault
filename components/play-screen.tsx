@@ -159,6 +159,9 @@ export function PlayScreen({ game }: { game: Game }) {
   const startMagnet = useCallback(() => setMagnet("active"), []);
   const finishMagnet = useCallback(() => setMagnet("dialog"), []);
   const closeMagnet = useCallback(() => setMagnet("idle"), []);
+  // Spec 13: la partida en marcha lee el ratón (`usesPointer`): sin imán, para
+  // que el clic y el movimiento lleguen al canvas.
+  const [usesPointer, setUsesPointer] = useState(false);
 
   const clearSaveTimers = useCallback(() => {
     window.clearInterval(saveTimers.current.type);
@@ -195,6 +198,8 @@ export function PlayScreen({ game }: { game: Game }) {
     // Una partida nueva en pantalla completa debe empezar ya con el campo ancho.
     running.setScreenAspect(currentAspect());
     runningRef.current = running;
+    // Spec 13: un juego que usa el ratón no tiene imán.
+    setUsesPointer(running.usesPointer);
     return () => {
       running.destroy();
       runningRef.current = null;
@@ -430,7 +435,9 @@ export function PlayScreen({ game }: { game: Game }) {
               />
               {/* Spec 10: puntero de imán, cartel y disparo del efecto */}
               <MagnetLayer
-                enabled={phase === "running" || phase === "paused"}
+                enabled={
+                  (phase === "running" || phase === "paused") && !usesPointer
+                }
                 gameCanvas={canvasRef}
                 state={magnet}
                 onTrigger={startMagnet}

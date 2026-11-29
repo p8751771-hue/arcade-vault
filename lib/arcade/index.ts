@@ -6,8 +6,10 @@ import type { GameId } from "@/lib/games";
 import { asteroides } from "./asteroides";
 import { bloques } from "./bloques";
 import type { GameFactory } from "./engine";
+import { ladrillos } from "./ladrillos";
 
 export const ARCADE_GAMES: Partial<Record<GameId, GameFactory>> = {
   asteroides,
   bloques,
+  ladrillos,
 };

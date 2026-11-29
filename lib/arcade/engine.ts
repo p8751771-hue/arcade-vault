@@ -41,6 +41,17 @@ export interface GameHandlers {
   field(width: number, height: number): void;
 }
 
+// Ratón sobre el canvas (spec 13), en coordenadas lógicas del campo. `moved` y
+// `pressed` valen para un cuadro, igual que `hit`.
+export interface PointerState {
+  x: number;
+  y: number;
+  /** El ratón se movió sobre el canvas desde el cuadro anterior. */
+  moved: boolean;
+  /** Clic izquierdo sobre el canvas desde el cuadro anterior. */
+  pressed: boolean;
+}
+
 // Contexto que recibe cada juego. `W` y `H` son propiedades de este mismo
 // objeto y el motor las actualiza: el juego debe leerlas siempre de aquí.
 export interface GameContext {
@@ -55,6 +66,8 @@ export interface GameContext {
   keys: Partial<Record<KeyCode, boolean>>;
   /** ¿Se pulsó `code` en este cuadro? (sin repetición al mantenerla) */
   hit(code: KeyCode): boolean;
+  /** Ratón sobre el canvas. Solo cambia si el juego tiene `usesPointer`. */
+  pointer: Readonly<PointerState>;
   handlers: GameHandlers;
   /** Termina la partida y avisa a React con la puntuación final. */
   end(finalScore: number): void;
@@ -81,6 +94,12 @@ export interface ArcadeGame {
    * marcha al entrar o salir de pantalla completa (spec 12).
    */
   pauseOnScreenChange?: boolean;
+  /**
+   * Opcional, por defecto false: con true, el motor lee el ratón sobre el
+   * canvas (`GameContext.pointer`) y la cabina no monta el imán (spec 10) en
+   * esa partida (spec 13).
+   */
+  usesPointer?: boolean;
 }
 
 export type GameFactory = (g: GameContext) => ArcadeGame;
@@ -93,6 +112,8 @@ export interface RunningGame {
   destroy(): void;
   /** Copia de `ArcadeGame.pauseOnScreenChange` (false si el juego no lo define). */
   readonly pauseOnScreenChange: boolean;
+  /** Copia de `ArcadeGame.usesPointer` (false si el juego no lo define). */
+  readonly usesPointer: boolean;
 }
 
 // W A S D se tratan como flechas.
@@ -218,6 +239,10 @@ export function startGame(
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
 
+  // Ratón (spec 13): siempre existe; solo lo actualizan los listeners que se
+  // ponen más abajo si el juego tiene `usesPointer`.
+  const pointer: PointerState = { x: 0, y: 0, moved: false, pressed: false };
+
   const notify = onChangeOnly(handlers);
   // Un solo objeto: el motor cambia `W` aquí y el juego lo ve en su siguiente uso.
   const context: GameContext = {
@@ -230,6 +255,7 @@ export function startGame(
       "monospace",
     keys,
     hit: (code) => pressed.includes(code),
+    pointer,
     handlers: notify,
     end(finalScore) {
       if (over) return;
@@ -240,6 +266,29 @@ export function startGame(
   const game = factory(context);
   wasdAsArrows = game.wasdAsArrows ?? true;
   notify.field(context.W, context.H);
+
+  // Solo ratón (ni dedo ni lápiz) y solo sobre el canvas: un clic en un botón
+  // superpuesto (p. ej. "VENTANA") no llega aquí.
+  const usesPointer = game.usesPointer ?? false;
+  const readPointer = (e: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    pointer.x = ((e.clientX - rect.left) * context.W) / rect.width;
+    pointer.y = ((e.clientY - rect.top) * context.H) / rect.height;
+    pointer.moved = true;
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") readPointer(e);
+  };
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    readPointer(e);
+    pointer.pressed = true;
+  };
+  if (usesPointer) {
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerdown", onPointerDown);
+  }
 
   // Proporción pedida por React; se aplica al inicio del siguiente cuadro.
   let pendingAspect: number | null = null;
@@ -263,6 +312,8 @@ export function startGame(
     applyAspect();
     if (!paused && !over) game.update(dt);
     pressed = [];
+    pointer.moved = false;
+    pointer.pressed = false;
     game.draw();
     raf = requestAnimationFrame(tick);
   };
@@ -270,6 +321,7 @@ export function startGame(
 
   return {
     pauseOnScreenChange: game.pauseOnScreenChange ?? false,
+    usesPointer,
     setPaused(value) {
       paused = value;
     },
@@ -282,6 +334,8 @@ export function startGame(
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerdown", onPointerDown);
     },
   };
 }
