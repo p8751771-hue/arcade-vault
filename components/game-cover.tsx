@@ -128,6 +128,34 @@ function drawCover(x: CanvasRenderingContext2D, id: GameId) {
     R(36, 50, 24, 3, LIGHT);
     R(56, 38, 3, 3, LIGHT);
   }
+
+  // Spec 14: el camino de la culebra de la referencia (cuerpo en MID, la cabeza
+  // —la última casilla— en LIGHT) y la comida con su rabito.
+  if (id === "culebra") {
+    const path: [number, number][] = [
+      [12, 36],
+      [16, 36],
+      [20, 36],
+      [24, 36],
+      [28, 36],
+      [32, 36],
+      [32, 32],
+      [32, 28],
+      [36, 28],
+      [40, 28],
+      [44, 28],
+      [48, 28],
+      [52, 28],
+      [52, 24],
+      [52, 20],
+      [56, 20],
+    ];
+    path.forEach(([a, b], i) =>
+      R(a, b, 4, 4, i === path.length - 1 ? LIGHT : MID),
+    );
+    R(70, 18, 4, 4, LIGHT);
+    R(71, 15, 2, 2, MID);
+  }
 }
 
 interface GameCoverProps {
