@@ -1,0 +1,104 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#748c7d}canvas{display:block}</style></head><body>
+<canvas id="c" width="1280" height="1000"></canvas><canvas id="h" width="1280" height="900"></canvas>
+<script>
+const INK="#000000",LINE="#2f3b34",SCREEN="#6e8677",BG="#748c7d",SURF="#8aa293";
+// '#' = INK, '+' = LINE, 'o' = SCREEN (hueco), '.' = transparente
+const SPR={
+manzana:["....#.....",".....#.++.","..###.###.",".########.","#o########","#o########","##########",".########.",".########.","..##..##.."],
+cereza:["......##..",".....#.#..","....#..#..","...#...#..","..#....#..",".##...##..","#o##.#o##.","####.####.","####.####.",".##...##.."],
+uvas:[".....#....","....#.++..","..##.##...",".#o##o##..",".########.","..#o##o##.","..#######.","...#o##...","...####...","....##...."],
+platano:["........#.",".......##.","......#+#.",".....#+#..","....#+#...","...#+##...","##++##....","#####.....",".###......",".........."],
+fresa:["..+.+.+...","...+++....",".#######..","#o##o##o#.","#########.",".#o##o##..",".#######..","..#o#o#...","...###....","....#....."],
+sandia:["##########","#++#++#++#",".+++++++#.",".#++#+++#.","..+++#++..","..#+++++..","...++#+...","...#++#...","....##....",".........."],
+estrella:["....##....","....##....","...####...","##########",".########.","..######..","..##oo##..",".###..###.",".##....##.","#........#"],
+hongo:["..######..",".#o####o#.","####oo####","#o######o#","##########","...++++...","...+oo+...","...++++...","..++++++..",".........."],
+chile:["....#.....","...##+....","..####....","..#o###...","...#####..","....#####.",".....####.","......###.",".......##.","........#."],
+calavera:["..######..",".########.","##########","#oo####oo#","#oo####oo#","####oo####",".########.","..#o#o#o..","..######..",".........."],
+};
+const ITEMS=[
+["manzana","MANZANA","+10","siempre · 45 %"],["cereza","CEREZA","+15","siempre · 25 %"],["uvas","UVAS","+20","siempre · 18 %"],["platano","PLÁTANO","+25","siempre · 12 %"],
+["fresa","FRESA","+40","extra · 20 %"],["sandia","SANDÍA","+60","extra · 12 %"],["estrella","ESTRELLA","+100","extra · 6 %"],
+["hongo","HONGO","-20","extra · 28 %"],["chile","CHILE","-40","extra · 22 %"],["calavera","CALAVERA","-80","extra · 12 %"]];
+const c=document.getElementById("c"),x=c.getContext("2d");x.imageSmoothingEnabled=false;
+function spr(name,px,py,k){const r=SPR[name];r.forEach((row,j)=>[...row].forEach((ch,i)=>{const col=ch==="#"?INK:ch==="+"?LINE:ch==="o"?SCREEN:null;if(col){x.fillStyle=col;x.fillRect(px+i*k,py+j*k,k,k)}}))}
+const F=(s)=>`${s}px "Press Start 2P", monospace`;
+function txt(s,px,py,sz,col=INK,al="left"){x.font=F(sz);x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py)}
+document.fonts.load(F(12)).then(()=>{
+x.fillStyle=BG;x.fillRect(0,0,1280,1000);
+txt("CULEBRA · PROPUESTA DE COMIDAS (10 TIPOS)",40,48,18);
+txt("Pixel art de 10×10 con los 3 tonos del lienzo: #000000, #2f3b34 y huecos #6e8677. Puntos = base × nivel; nunca por debajo de 0.",40,76,8,INK);
+// Fichas
+ITEMS.forEach(([id,name,pts,freq],i)=>{const col=i%5,row=Math.floor(i/5);const bx=40+col*240,by=100+row*250;
+ const bad=pts.startsWith("-");
+ x.fillStyle=SURF;x.fillRect(bx,by,220,230);x.strokeStyle=bad?INK:LINE;x.lineWidth=bad?4:2;x.strokeRect(bx+1,by+1,218,228);
+ x.fillStyle=SCREEN;x.fillRect(bx+20,by+16,180,100);
+ spr(id,bx+70,by+26,8); // ×8
+ // a tamaño real en casilla de 24 (sprite ×2 = 20 px, margen 2)
+ x.fillStyle=SCREEN;x.fillRect(bx+20,by+124,24,24);x.strokeStyle=LINE;x.lineWidth=1;x.strokeRect(bx+20.5,by+124.5,23,23);spr(id,bx+22,by+126,2);
+ txt("real (24 px)",bx+52,by+141,7,INK);
+ txt(name,bx+20,by+176,11);txt(pts+" × nivel",bx+20,by+198,10);txt(freq,bx+20,by+218,8,LINE);
+});
+// Escena de juego
+const ox=40,oy=620,K=0.75; // tablero a escala para la propuesta: 480→360
+txt("EN EL TABLERO (escala 0,75)",ox,oy-12,9);
+x.save();x.translate(ox,oy);x.scale(K,K);
+x.fillStyle=SCREEN;x.fillRect(0,0,480,480);
+x.fillStyle=LINE;for(let i=1;i<20;i++)for(let j=1;j<20;j++)x.fillRect(i*24-1,j*24-1,2,2);
+const sn=[[9,8],[8,8],[7,8],[6,8],[6,9],[6,10],[5,10],[4,10]];
+sn.forEach((s,i)=>{x.fillStyle=i?LINE:INK;x.fillRect(s[0]*24+1,s[1]*24+1,22,22)});
+spr("manzana",13*24+2,8*24+2,2);spr("calavera",10*24+2,14*24+2,2);
+// HUD con contorno de pantalla
+x.font=F(12);x.lineJoin="round";x.lineWidth=4;x.strokeStyle=SCREEN;x.fillStyle=INK;
+x.textAlign="left";x.strokeText("1.230",12,22);x.fillText("1.230",12,22);
+x.textAlign="right";x.strokeText("NIVEL 3",468,22);x.fillText("NIVEL 3",468,22);
+for(let i=0;i<3;i++){x.fillStyle=SCREEN;x.fillRect(10+i*18,34,14,14);x.fillStyle=INK;x.fillRect(12+i*18,36,10,10)}
+x.restore();
+// Animaciones
+const ax=460,ay=620;txt("ANIMACIONES",ax,ay-12,9);
+x.fillStyle=SURF;x.fillRect(ax,ay,780,360);
+txt("1) La comida de siempre «flota»: sube y baja 2 px cada 0,25 s.",ax+20,ay+30,8);
+for(let f=0;f<4;f++){const fx=ax+40+f*90,dy=[0,-2,0,2][f];x.fillStyle=SCREEN;x.fillRect(fx,ay+46,48,52);spr("manzana",fx+4,ay+52+dy*2,4);txt("t"+f,fx+16,ay+116,7)}
+txt("2) La extra caduca a los 6 s; los 2 últimos parpadea (0,2 s visible / 0,2 s oculta).",ax+20,ay+150,8);
+for(let f=0;f<6;f++){const fx=ax+40+f*90;x.fillStyle=SCREEN;x.fillRect(fx,ay+166,48,52);if(f<3||f%2===1)spr("fresa",fx+4,ay+172,4);txt(["0 s","2 s","4 s","4,2","4,4","4,6"][f],fx+8,ay+236,7)}
+txt("3) Comerla: +puntos crece 1 casilla; -puntos encoge 1 casilla (mínimo 3).",ax+20,ay+270,8);
+txt("   Las de -puntos no cuentan para el nivel (sube cada 5 bocados buenos).",ax+20,ay+290,8);
+txt("   Siempre hay 1 comida buena; cada 8 s puede salir 1 extra (fresa..calavera).",ax+20,ay+310,8);
+txt("   El HUD lleva un contorno #6e8677 para leerse encima de la culebra.",ax+20,ay+330,8);
+
+const h=document.getElementById("h"),y=h.getContext("2d");
+function sprH(name,px,py,k){SPR[name].forEach((row,j)=>[...row].forEach((ch,i)=>{const col=ch==="#"?INK:ch==="+"?LINE:ch==="o"?SCREEN:null;if(col){y.fillStyle=col;y.fillRect(px+i*k,py+j*k,k,k)}}))}
+function t2(s,px,py,sz,col=INK,al="left"){y.font=F(sz);y.fillStyle=col;y.textAlign=al;y.fillText(s,px,py)}
+function box(bx,by,w,hh,label,sz=10,fill=null){if(fill){y.fillStyle=fill;y.fillRect(bx,by,w,hh)}y.strokeStyle=INK;y.lineWidth=2;y.strokeRect(bx+1,by+1,w-2,hh-2);if(label)t2(label,bx+w/2,by+hh/2+sz/2,sz,INK,"center")}
+y.fillStyle=BG;y.fillRect(0,0,1280,900);
+t2("CULEBRA · PROPUESTA DEL BOTÓN ? Y LA AYUDA",40,44,16);
+t2("Botón nuevo \"?\" en la barra de la cabina (solo en juegos con ayuda). La tecla H abre lo mismo, también en pantalla completa.",40,70,8);
+// barra superior como la actual
+const bx0=275,by0=92;
+box(bx0,by0,156,50,null);t2("PUNTUACIÓN",bx0+13,by0+16,7);t2("1.230",bx0+13,by0+38,12);
+box(bx0+167,by0,78,50,null);t2("VIDAS",bx0+180,by0+16,7);t2("3",bx0+180,by0+38,12);
+box(bx0+256,by0,78,50,null);t2("NIVEL",bx0+269,by0+16,7);t2("3",bx0+269,by0+38,12);
+box(bx0,by0+61,334,54,null);t2("JUGADOR",bx0+13,by0+78,7);t2("INVITADO",bx0+13,by0+100,11);
+box(bx0+344,by0,62,115,"?",16,null);
+y.strokeStyle=INK;y.setLineDash([4,3]);y.strokeRect(bx0+338,by0-6,74,127);y.setLineDash([]);t2("NUEVO",bx0+375,by0+136,7,INK,"center");
+box(bx0+416,by0,186,115,"PANTALLA COMPLETA",10);box(bx0+612,by0,82,115,"PAUSA",10);box(bx0+704,by0,82,115,"SALIR",10);
+// diálogo
+const dx=190,dy=280,dw=900,dh=590;
+y.fillStyle="rgba(0,0,0,0.35)";y.fillRect(0,250,1280,650);
+y.fillStyle=SURF;y.fillRect(dx,dy,dw,dh);y.strokeStyle=INK;y.lineWidth=3;y.strokeRect(dx+1.5,dy+1.5,dw-3,dh-3);
+t2("COMIDAS DE CULEBRA",dx+28,dy+40,14);t2("Partida en pausa",dx+dw-28,dy+40,8,LINE,"right");
+y.fillStyle=INK;y.fillRect(dx+28,dy+54,dw-56,2);
+const rows=[["manzana","MANZANA","+10","crece 1 · cuenta para el nivel · siempre hay una"],["cereza","CEREZA","+15","crece 1 · cuenta para el nivel · siempre hay una"],["uvas","UVAS","+20","crece 1 · cuenta para el nivel · siempre hay una"],["platano","PLÁTANO","+25","crece 1 · cuenta para el nivel · siempre hay una"],["fresa","FRESA","+40","crece 1 · cuenta para el nivel · extra, dura 6 s"],["sandia","SANDÍA","+60","crece 1 · cuenta para el nivel · extra, dura 6 s"],["estrella","ESTRELLA","+100","crece 1 · cuenta para el nivel · extra, dura 6 s"],["hongo","HONGO","-20","encoge 1 · no cuenta · extra, dura 6 s"],["chile","CHILE","-40","encoge 1 · no cuenta · extra, dura 6 s"],["calavera","CALAVERA","-80","encoge 1 · no cuenta · extra, dura 6 s"]];
+rows.forEach(([id,n,pts,ef],i)=>{const ry=dy+70+i*40;y.fillStyle=SCREEN;y.fillRect(dx+28,ry,32,32);sprH(id,dx+29,ry+1,3);
+ t2(n,dx+76,ry+21,10);t2(pts+" × NIVEL",dx+230,ry+21,10);t2(ef,dx+400,ry+20,8);
+ if(pts.startsWith("-")){y.fillStyle=INK;y.fillRect(dx+20,ry,3,32)}});
+const gy=dy+478;y.fillStyle=INK;y.fillRect(dx+28,gy-10,dw-56,1);
+t2("Puntos = base × nivel. El nivel sube cada 5 bocados que suman. La puntuación nunca baja de 0.",dx+28,gy+8,8);
+t2("Encoger nunca deja la culebra por debajo de 3 casillas. Chocar con la pared o con tu cola: -1 vida.",dx+28,gy+26,8);
+box(dx+dw-268,dy+dh-66,240,44,"SEGUIR JUGANDO",10,INK);t2("SEGUIR JUGANDO",dx+dw-148,dy+dh-38,10,SURF,"center");
+t2("Esc, H o el botón cierran; el juego vuelve al estado que tenía.",dx+28,dy+dh-38,8,LINE);
+
+document.title="listo";
+});
+</script></body></html>
