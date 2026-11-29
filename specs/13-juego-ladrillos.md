@@ -177,7 +177,8 @@ Sin `shadowBlur`, sin `shadowColor`, sin `globalAlpha` y sin los colores neón p
 | `S` | nada |
 | Dedo / lápiz | nada (solo ratón) |
 | `P` o botón PAUSA | pausar / reanudar (de la aplicación) |
-| `F` | pantalla completa (de la aplicación); no pausa la partida |
+| `F` | pantalla completa (de la aplicación); al entrar o salir con la partida en marcha, el juego se pausa (`pauseOnScreenChange: true`, como BLOQUES) |
+| `Esc` | sale de pantalla completa (nativo); también pausa |
 
 El cursor sobre el canvas es el normal del navegador: en LADRILLOS no hay imán.
 
@@ -211,6 +212,7 @@ El cursor sobre el canvas es el normal del navegador: en LADRILLOS no hay imán.
 - [ ] El HUD de React empieza en PUNTUACIÓN 0, VIDAS 3 y NIVEL 1, y el del canvas muestra 0, `NIVEL 1` y tres palas pequeñas.
 - [ ] `←` / `→` y `A` / `D` mueven la pala, que no sale de `[42, W − 42]`; con la bola pegada, la bola la sigue.
 - [ ] Mover el ratón sobre el canvas lleva el centro de la pala a la x del puntero, en ventana y en pantalla completa.
+- [ ] Al entrar o salir de pantalla completa (botón, F, VENTANA o Esc) con la partida en marcha, el juego se pausa y muestra la tarjeta de pausa; si ya estaba en pausa, sigue en pausa.
 - [ ] `Espacio`, `↑` y el clic izquierdo lanzan la bola hacia arriba y el aviso desaparece. Con la bola en juego, pulsarlos otra vez no hace nada.
 - [ ] La bola rebota en las paredes izquierda, derecha y de arriba, y en la pala con un ángulo que depende de dónde la toca (borde izquierdo → hacia la izquierda).
 - [ ] Romper un ladrillo de la fila de arriba suma 60 puntos y uno de la fila de abajo suma 10.
@@ -267,7 +269,7 @@ El cursor sobre el canvas es el normal del navegador: en LADRILLOS no hay imán.
 - **Sí:** `moved` y `pressed` por cuadro, como `hit`. Con `moved` el teclado sigue moviendo la pala aunque el ratón esté encima. *(Decisión mía.)*
 - **Sí:** reglas de la referencia tal cual (muro, puntos, velocidad, ángulos, 3 vidas, mismo muro en cada nivel). *(Respuesta del usuario.)*
 - **Sí:** campo cuadrado de 480×480, sin `resize`. *(Respuesta del usuario.)* En pantalla completa se ve cuadrado y centrado.
-- **No:** pausar al cambiar de pantalla completa (`pauseOnScreenChange`). El campo no cambia y el ratón se recalcula con el tamaño real del canvas. *(Decisión mía.)*
+- **Sí:** pausar al entrar o salir de pantalla completa con la partida en marcha (`pauseOnScreenChange: true`), como BLOQUES. *(Respuesta del usuario durante la implementación: "como en los otros juegos que se implementó".)* Sustituye a la decisión del borrador de no pausar, que hacía que la bola siguiera moviéndose mientras el jugador cambiaba de pantalla.
 - **Sí:** filas por parejas: relleno negro, relleno `#2f3b34` y contorno negro, como las parejas de colores de la referencia. *(Respuesta del usuario.)*
 - **Sí:** las vidas como palas pequeñas de 24×6 en `y = 32`, siguiendo la regla de la guía (la figura del jugador a escala) y sin tocar el muro. *(Decisión mía.)*
 - **Sí:** el aviso pasa a "ESPACIO O CLIC PARA LANZAR", porque el clic también lanza. *(Decisión mía.)*
@@ -295,7 +297,7 @@ El cursor sobre el canvas es el normal del navegador: en LADRILLOS no hay imán.
 | A 270–300 px/s con 3 subpasos la bola puede atravesar la esquina de un ladrillo en un cuadro largo. | Es el comportamiento de la referencia, que se conserva; `dt` está acotado a 0,05 s. |
 | Vaciar el muro o perder las tres bolas a mano es lento de verificar. | Script de Node sobre `lib/arcade/ladrillos.ts` (como en el spec 12) para esas reglas; Playwright para la interfaz. |
 | La fila de `games` hace visible el juego en otros entornos antes del merge. | Se aplica en el último paso; un entorno sin el código muestra el placeholder y no guarda nada. |
-| Las puntuaciones de LADRILLOS (1.260 por muro × niveles) quedan por debajo de BLOQUES en el ranking GLOBAL. | Aceptado y documentado; la normalización va en otro spec. |
+| Las puntuaciones de LADRILLOS (2.100 por muro: 10 ladrillos × 210 puntos por columna; corregido durante la implementación, el borrador decía 1.260) quedan por debajo de BLOQUES en el ranking GLOBAL. | Aceptado y documentado; la normalización va en otro spec. |
 | En móvil no se puede jugar (sin táctil y botonera sin conectar). | Aceptado; va en el spec de controles táctiles. |
 
 ---

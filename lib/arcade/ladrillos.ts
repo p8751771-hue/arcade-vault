@@ -98,6 +98,8 @@ export const ladrillos: GameFactory = (g) => {
 
   return {
     usesPointer: true,
+    // Como BLOQUES: entrar o salir de pantalla completa pausa la partida en marcha.
+    pauseOnScreenChange: true,
 
     update(dt) {
       const half = PADDLE_W / 2;
