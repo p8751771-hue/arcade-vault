@@ -1,54 +1,39 @@
 # Juegos implementados
 
-Juegos jugables de Arcade Vault, tal como están en la tabla `games` de Supabase (4 juegos, ordenados por fecha de alta).
+Juegos de la tabla `games` de Supabase, ordenados por fecha de alta.
 
-| # | Id | Título | Categoría | Spec | Código |
-| - | -- | ------ | --------- | ---- | ------ |
-| 1 | `asteroides` | ASTEROIDES | DISPAROS | `specs/07-juego-asteroides.md` | `lib/arcade/asteroides.ts` |
-| 2 | `bloques` | BLOQUES | PUZLE | `specs/12-juego-bloques.md` | `lib/arcade/bloques.ts` |
-| 3 | `ladrillos` | LADRILLOS | ARCADE | `specs/13-juego-ladrillos.md` | `lib/arcade/ladrillos.ts` |
-| 4 | `culebra` | CULEBRA | ARCADE | `specs/14-juego-culebra.md` | `lib/arcade/culebra.ts`, `lib/arcade/culebra-comidas.ts` |
+| ID | Título | Categoría | Descripción breve | Color (fondo / dibujo) |
+| -- | ------ | --------- | ----------------- | ---------------------- |
+| `asteroides` | ASTEROIDES | DISPAROS | Pilota tu nave y destruye asteroides en el espacio profundo. | `#6e8677` / `#000000` |
+| `bloques` | BLOQUES | PUZLE | Encaja las piezas y completa líneas antes de llegar arriba. | `#6e8677` / `#000000` + `#2f3b34` |
+| `ladrillos` | LADRILLOS | ARCADE | Rompe todos los ladrillos con tu pala sin dejar caer la bola. | `#6e8677` / `#000000` + `#2f3b34` |
+| `culebra` | CULEBRA | ARCADE | Come, crece y esquiva tu propia cola en un tablero cerrado. | `#6e8677` / `#000000` + `#2f3b34` |
 
-Cada juego se juega en `/juegos/<id>/jugar` y tiene su ficha y su ranking en `/juegos/<id>`.
+Los cuatro comparten la misma paleta: ningún juego tiene un color propio.
 
----
+## Paleta
 
-## 1. ASTEROIDES
+| Color | Uso |
+| ----- | --- |
+| `#748c7d` | Fondo de la página |
+| `#8aa293` | Tarjetas, paneles y texto sobre negro |
+| `#6e8677` | Pantalla de juego y campos de texto |
+| `#2f3b34` | Bordes y segundo tono del dibujo |
+| `#000000` | Texto y dibujo principal |
 
-- **Id:** `asteroides`
-- **Categoría:** DISPAROS
-- **Descripción:** Pilota tu nave y destruye asteroides en el espacio profundo.
-- **Descripción larga:** Gira, acelera y dispara en un campo de asteroides sin bordes. Al ser alcanzados, los más grandes se parten en fragmentos más rápidos. Sobrevive a cada oleada con tus tres vidas.
-- **Controles:** ← →: girar · ↑: propulsor · ESPACIO: disparar
-- **Alta en la base de datos:** 2026-11-27
-- **Origen:** portado de `asteroids(G)` en `references/games.js` (spec 07).
+## Por qué importa el color
 
-## 2. BLOQUES
+Las primeras máquinas recreativas no tenían pantallas planas: usaban un tubo de rayos catódicos, el mismo televisor de casa dentro de un mueble. Un haz de electrones recorría la pantalla línea a línea y hacía brillar el fósforo del cristal.
 
-- **Id:** `bloques`
-- **Categoría:** PUZLE
-- **Descripción:** Encaja las piezas y completa líneas antes de llegar arriba.
-- **Descripción larga:** Las piezas caen sin parar: gíralas, muévelas y encájalas para completar líneas. Cuantas más líneas borres a la vez, más puntos consigues. Cada diez líneas la caída se acelera.
-- **Controles:** ← →: mover · ↑ / D: girar · A: girar al revés · ↓: bajar rápido · ESPACIO: caída instantánea
-- **Alta en la base de datos:** 2026-11-28
-- **Origen:** reglas portadas de `tetris(G)` en `references/games.js` (spec 12).
+La paleta imita esa pantalla:
 
-## 3. LADRILLOS
+- El **fondo verde-gris** (`#748c7d`) recuerda al fósforo de un televisor apagado.
+- Las **líneas finas** horizontales (scanlines) son el rastro de aquel barrido.
+- La **franja clara que baja** por la pantalla es el refresco de la imagen.
+- El **texto negro** se lee bien sobre ese tono medio (contraste 5,79:1, cumple WCAG AA). Un texto de color no llegaría a 4,5:1 sobre este fondo, por eso los colores de estado solo se usan en iconos y bordes.
 
-- **Id:** `ladrillos`
-- **Categoría:** ARCADE
-- **Descripción:** Rompe todos los ladrillos con tu pala sin dejar caer la bola.
-- **Descripción larga:** Controla la pala y haz rebotar la bola para destruir el muro de ladrillos. Cada nivel acelera la bola un poco más. Apunta con el borde de la pala para cambiar el ángulo de rebote.
-- **Controles:** ← → o ratón: mover la pala · ESPACIO, ↑ o clic: lanzar la bola
-- **Alta en la base de datos:** 2026-11-29
-- **Origen:** reglas portadas de `arkanoid(G)` en `references/games.js` (spec 13).
+## Tema elegido y por qué
 
-## 4. CULEBRA
+**Tema: televisor antiguo** (monocromo verde-gris con scanlines).
 
-- **Id:** `culebra`
-- **Categoría:** ARCADE
-- **Descripción:** Come, crece y esquiva tu propia cola en un tablero cerrado.
-- **Descripción larga:** Guía a la culebra para comer y crecer sin chocar con las paredes ni contigo misma. Cada cinco bocados subes de nivel y ganas velocidad. Tienes tres vidas.
-- **Controles:** ← ↑ ↓ → o WASD: cambiar de dirección
-- **Alta en la base de datos:** 2026-11-29
-- **Origen:** reglas portadas de `snake(G)` en `references/games.js`, con 10 tipos de comida propios (spec 14). Tiene diálogo de ayuda "?" (tecla H).
+El primer diseño era **neón sobre negro**, inspirado en los rótulos de los salones recreativos. En noviembre de 2026 se cambió por el de televisor antiguo para que el sitio se pareciera más a las pantallas de las máquinas que recuerda, y no solo a sus luces. Además, una paleta de pocos tonos da a todos los juegos la misma identidad visual y garantiza que todo el texto sea legible.
