@@ -1,0 +1,226 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<title>Enjambre · propuesta</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#748c7d}canvas{display:none}</style></head><body>
+<!-- Una imagen por ?img=N (1, 2 o 3). Cada canvas mide 1280 px de ancho y lleva su alto en data-alto. -->
+<canvas id="c1" width="1280" height="1010" data-alto="1010"></canvas>
+<canvas id="c2" width="1280" height="1210" data-alto="1210"></canvas>
+<canvas id="c3" width="1280" height="760" data-alto="760"></canvas>
+<script>
+const INK="#000000",LINE="#2f3b34",SCREEN="#6e8677",BG="#748c7d",SURF="#8aa293",COVER_BG="#2f3b34",MID="#748c7d",LIGHT="#8aa293";
+// '#' = INK, '+' = LINE, 'o' = SCREEN (hueco), '.' = transparente. Se copian fila a fila a lib/arcade/enjambre-sprites.ts
+const SPR={
+zangano1:["#........#","##.####.##",".########.","..#o##o#..","..######..","..######..","...####...","...#..#...","..#....#..",".........."],
+zangano2:["..........","...####...","..######..","..#o##o#..","#.######.#","##.####.##","#..####..#","...#..#...","..#....#..",".........."],
+avispa1:["#...##...#","##.####.##",".#oo##oo#.","..######..","..++++++..","...####...","...++++...","....##....","....##....",".....#...."],
+avispa2:["...####...",".#oo##oo#.","##.####.##","#..####..#","..++++++..","...####...","...++++...","....##....","....##....",".....#...."],
+reina1:["#..#..#..#","##.####.##",".########.",".#oo##oo#.","##########",".##++++##.","..######..","...#..#...","..##..##..",".........."],
+reina2:[".#.#..#.#.",".#.####.#.",".########.",".#oo##oo#.","##########",".##++++##.","..######..","...#..#...","..##..##..",".........."],
+portador1:["#........#","##.####.##",".#oooooo#.",".#o+oo+o#.",".#o++++o#.",".#oooooo#.","##.####.##","...#..#...","..#....#..",".........."],
+portador2:["..........","...####...",".##oooo##.",".#o+oo+o#.","##o++++o##","#.#oooo#.#","..######..","...#..#...","..#....#..",".........."],
+capsula:["##########","#oooooooo#","#oo#oo#oo#","#oo#oo#oo#","#oo#oo#oo#","#oo#oo#oo#","#oo#oo#oo#","#oo#oo#oo#","#oooooooo#","##########"],
+nave:[".....##.....",".....##.....","....####....","....#oo#....","..########..",".##########.","############","####....####","##........##"],
+bomba:["...##...","..#++#..",".#++++#.","#++++++#","#++++++#","#++++++#","#++++++#",".#++++#.","..#++#..","...##..."],
+};
+const F=(s)=>`${s}px "Press Start 2P", monospace`;
+const IMG=[1,2,3].includes(+new URLSearchParams(location.search).get("img"))?+new URLSearchParams(location.search).get("img"):1;
+let x;
+function use(id){const c=document.getElementById(id);c.style.display="block";x=c.getContext("2d");x.imageSmoothingEnabled=false;return c}
+function R(a,b,w,h,c){x.fillStyle=c;x.fillRect(a,b,w,h)}
+function spr(name,px,py,k){const r=SPR[name];r.forEach((row,j)=>[...row].forEach((ch,i)=>{const col=ch==="#"?INK:ch==="+"?LINE:ch==="o"?SCREEN:null;if(col)R(px+i*k,py+j*k,k,k,col)}))}
+function sprC(name,cx,cy,k){const r=SPR[name];spr(name,Math.round(cx-r[0].length*k/2),Math.round(cy-r.length*k/2),k)}
+function txt(s,px,py,sz,col=INK,al="left"){x.font=F(sz);x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py)}
+function otxt(s,px,py,sz,al,lw){x.font=F(sz);x.textAlign=al;x.lineJoin="round";x.lineWidth=lw;x.strokeStyle=SCREEN;x.strokeText(s,px,py);x.fillStyle=INK;x.fillText(s,px,py)}
+function card(bx,by,w,h,bad){R(bx,by,w,h,SURF);x.strokeStyle=bad?INK:LINE;x.lineWidth=bad?4:2;x.strokeRect(bx+1,by+1,w-2,h-2)}
+function bala(cx,cy,k){R(cx-2*k,cy-5*k,4*k,10*k,INK)}
+function ENEMIGO_EXPL(f,cx,cy,k){ // 4 fotogramas de 0,075 s
+ if(f===0)R(cx-4*k,cy-4*k,8*k,8*k,INK);
+ if(f===1){for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])R(cx+a*4*k-1.5*k,cy+b*4*k-1.5*k,3*k,3*k,INK);R(cx-2*k,cy-2*k,4*k,4*k,LINE)}
+ if(f===2){for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])R(cx+a*7*k-1.5*k,cy+b*7*k-1.5*k,3*k,3*k,LINE)}
+ if(f===3){for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])R(cx+a*10*k-k,cy+b*10*k-k,2*k,2*k,LINE)}
+}
+function NAVE_EXPL(f,cx,cy,k){ // 6 fotogramas de 0,15 s
+ const rad=[2,5,9,13,17,21][f],sz=[4,4,4,3,3,2][f],col=f<3?INK:LINE;
+ if(f<2)R(cx-5*k,cy-5*k,10*k,10*k,INK);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4;R(Math.round(cx+Math.cos(a)*rad*k-sz*k/2),Math.round(cy+Math.sin(a)*rad*k-sz*k/2),sz*k,sz*k,col)}
+}
+// recorrido del picado (spec): s entre 0 y 1; x va de x0 a xt al llegar a y=440, más el zigzag
+function picadoX(x0,y0,xt,lado,y){const s=(y-y0)/(500-y0),sn=(440-y0)/(500-y0);return x0+(xt-x0)*Math.min(1,s/sn)+lado*28*Math.sin(3*Math.PI*s)}
+function estela(x0,y0,xt,lado,yEnd){for(let y=y0+14;y<yEnd;y+=14){R(Math.round(picadoX(x0,y0,xt,lado,y))-1,y-1,2,2,LINE)}}
+function hud(ox,oy,score,nivel,vidas,doble){ // HUD del canvas a escala 1, (ox,oy) = esquina superior izquierda del campo
+ x.font=F(12);otxt(score,ox+12,oy+22,12,"left",4);otxt("NIVEL "+nivel,ox+468,oy+22,12,"right",4);
+ for(let i=0;i<vidas;i++){R(ox+10+18*i,oy+34,16,13,SCREEN);spr("nave",ox+12+18*i,oy+36,1)}
+ if(doble!=null)barra(ox,oy+56,doble)
+}
+function barra(ox,oy,t){spr("capsula",ox+12,oy,1);x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(ox+28,oy+3,46,6);R(ox+27,oy+2,Math.round(48*t/12),8,INK)}
+function formacionA(ox,oy,k,sway,quitar){ // pirámide de 26 naves, fotograma por columna
+ const filas=[[2,3,4,5],[1,2,3,4,5,6],[0,1,2,3,4,5,6,7],[0,1,2,3,4,5,6,7]],tipos=["avispa","avispa","zangano","zangano"];
+ filas.forEach((cols,f)=>cols.forEach(c=>{if(quitar&&quitar.some(q=>q[0]===f&&q[1]===c))return;
+  const cx=240+(c-3.5)*36+sway,cy=70+30*f;sprC(tipos[f]+(1+((c+f)%2)),ox+cx*k,oy+cy*k,2*k)}));
+}
+function estrellas(ox,oy,k,w,h){for(let i=0;i<24;i++)R(ox+((i*53)%w)*k,oy+((i*97+30+140)%h)*k,2*k,2*k,LINE)}
+
+document.fonts.load(F(12)).then(()=>{
+if(IMG===1)pagina1();else if(IMG===2)pagina2();else pagina3();
+document.title="listo";
+});
+
+// ---------------------------------------------------------------- imagen 1
+function pagina1(){
+use("c1");R(0,0,1280,1010,BG);
+txt("ENJAMBRE · PROPUESTA",40,48,18);
+txt("Una formación se mece en lo alto y lanza picados (solos o en escuadra) con bombas. Paleta: #000000, #2f3b34 y huecos #6e8677.",40,76,8);
+const fichas=[
+ ["zangano1","ZÁNGANO","40 · picado 80","1 golpe",8,false],
+ ["avispa1","AVISPA","60 · picado 120","1 golpe · lidera",8,false],
+ ["nave","TU NAVE","220 px/s","3 vidas",7,false],
+ ["bala","BALA","4×10 · 420 px/s","máx. 2 a la vez",0,false],
+ ["bomba","BOMBA","8×10 · cae recta","quita 1 vida",8,false]];
+fichas.forEach(([id,nom,l1,l2,k],i)=>{const bx=40+i*240,by=100;card(bx,by,220,212,false);R(bx+20,by+16,180,100,SCREEN);
+ if(id==="bala")bala(bx+110,by+66,6);else sprC(id,bx+110,by+66,k);
+ R(bx+20,by+124,32,24,SCREEN);if(id==="bala")bala(bx+36,by+136,1);else sprC(id,bx+36,by+136,id==="bomba"?1:2);
+ txt("real",bx+62,by+141,7);txt(nom,bx+20,by+174,11);txt(l1,bx+20,by+194,8);txt(l2,bx+20,by+206,7,LINE)});
+txt("SOLO VARIANTE B",40,342,10);
+const fb=[["reina1","REINA","150 · picado 300","2 golpes · corona"],["portador1","PORTADOR","60 · picado 120","suelta una cápsula"],["capsula","CÁPSULA","+100 · doble disparo","12 s · cae a 80 px/s"]];
+fb.forEach(([id,nom,l1,l2],i)=>{const bx=40+i*240,by=354;card(bx,by,220,212,false);R(bx+20,by+16,180,100,SCREEN);sprC(id,bx+110,by+66,8);
+ R(bx+20,by+124,32,24,SCREEN);sprC(id,bx+36,by+136,2);txt("real",bx+62,by+141,7);txt(nom,bx+20,by+174,11);txt(l1,bx+20,by+194,8);txt(l2,bx+20,by+206,7,LINE)});
+// escuadra
+card(760,354,460,212,false);txt("ESCUADRA EN V (3 naves)",780,380,10);R(780,392,420,110,SCREEN);
+sprC("zangano2",960,425,4);sprC("zangano1",1020,425,4);sprC("avispa1",990,452,4);
+sprC("avispa2",1090,425,4);sprC("avispa1",1150,425,4);sprC("reina1",1120,452,4);
+txt("+300",990,490,8,INK,"center");txt("+800 (reina)",1120,490,8,INK,"center");
+txt("abatir a los 3 con balas = bonus",780,522,7);txt("(si uno sale o choca, no hay bonus)",780,540,7,LINE);
+
+// escena
+txt("EN EL CAMPO (variante A, escala 0,75)",40,592,9);
+const ox=40,oy=604,K=0.75;
+x.save();x.beginPath();x.rect(ox,oy,360,360);x.clip();x.translate(ox,oy);x.scale(K,K);
+R(0,0,480,480,SCREEN);estrellas(0,0,1,480,480);
+formacionA(0,0,1,30,[[1,5],[2,4],[2,5],[3,6]]);
+// escuadra en picado (líder avispa + 2 zánganos) y un solitario
+estela(324,100,200,1,300);const ly=300,lx=picadoX(324,100,200,1,ly);
+sprC("avispa2",lx,ly,2);sprC("zangano1",lx-26,ly-16,2);sprC("zangano2",lx+26,ly-16,2);
+estela(360,160,200,-1,370);const sy=370,sx=picadoX(360,160,200,-1,sy);sprC("zangano2",sx,sy,2);
+spr("bomba",Math.round(sx)-4,sy+18,1);spr("bomba",120,300,1);spr("bomba",380,250,1);
+// nave y balas
+sprC("nave",200,440,2);bala(200,396,1);bala(200,346,1);
+// textos y HUD
+txt("+80",70,230,8);x.font=F(8);
+hud(0,0,"1.240",2,3);
+x.restore();
+// panel del picado
+const px=460,py=604;txt("EL PICADO PASO A PASO",px,py-12,9);R(px,py,780,360,SURF);
+const est=[["forma","zangano1","en formación"],["aviso","zangano2","aviso 0,4 s"],["picado","zangano1","picado 150 px/s"],["regreso","zangano2","regreso 140 px/s"]];
+est.forEach(([,id,nom],i)=>{const fx=px+30+i*185;R(fx,py+18,150,64,SCREEN);sprC(id,fx+75,py+50,3);txt(nom,fx,py+100,7);if(i<3)txt(">",fx+160,py+56,12)});
+const l=["1) AVISO: 0,4 s en su sitio, tiembla ±1 px y aletea rápido.",
+"2) PICADO: baja hacia la x que tenías al empezar, con zigzag de ±28 px.",
+"   Nivel 1: 150 px/s; sube 10 px/s por nivel hasta 230 (nivel 9).",
+"3) BOMBAS: la 1.ª a los 0,4 s y luego cada 0,9 a 1,5 s; caen rectas a",
+"   170 px/s (hasta 260). La formación nunca dispara.",
+"4) SALIDA: al pasar y = 500 reaparece por arriba y vuelve a su casilla.",
+"5) CHOQUE con la nave: -1 vida y el enemigo explota sin puntos.",
+"6) ESCUADRA: líder + 2 escoltas en V; sigue el recorrido aunque caiga el líder.",
+"(Los puntos de recorrido de la escena solo lo marcan: en el juego no hay estela.)"];
+l.forEach((s,i)=>txt(s,px+20,py+138+i*26,8));
+}
+
+// ---------------------------------------------------------------- imagen 2
+function portada(c,k){ // devuelve un canvas 96x56 con la portada (rama enjambre de game-cover.tsx)
+ const o=document.createElement("canvas");o.width=96;o.height=56;const g=o.getContext("2d");g.imageSmoothingEnabled=false;
+ const r=(a,b,w,h,col)=>{g.fillStyle=col;g.fillRect(a,b,w,h)};
+ r(0,0,96,56,COVER_BG);for(let i=0;i<22;i++)r((i*37+11)%96,(i*23+5)%36,1,1,MID);
+ const D=(a,b,col)=>{r(a+1,b,1,1,col);r(a+3,b,1,1,col);r(a,b+1,5,4,col);r(a-1,b+2,1,2,col);r(a+5,b+2,1,2,col)};
+ for(let cc=0;cc<6;cc++)for(let f=0;f<3;f++)D(14+9*cc,6+8*f,f===0?LIGHT:MID);
+ [[72,8],[76,11],[79,15],[80,20],[79,25],[76,29]].forEach(([a,b])=>r(a,b,2,2,MID));
+ D(72,34,LIGHT);r(42,41,2,3,LIGHT);r(40,44,6,3,LIGHT);r(38,47,10,3,LIGHT);r(42,30,2,8,LIGHT);r(6,52,84,1,MID);
+ return o}
+function pagina2(){
+use("c2");R(0,0,1280,1210,BG);
+txt("ENJAMBRE · PORTADA, HUD Y ANIMACIONES",40,48,18);
+txt("La portada usa solo los cuatro tonos de game-cover.tsx. Las animaciones avanzan en update: se congelan en pausa.",40,76,8);
+// portada
+txt("PORTADA 96×56 (×4)",40,108,9);const cv=portada();x.imageSmoothingEnabled=false;x.drawImage(cv,40,118,384,224);x.strokeStyle=LINE;x.lineWidth=2;x.strokeRect(39,117,386,226);
+txt("tamaño real",450,108,9);x.drawImage(cv,450,118,96,56);
+txt("formación de 3 filas de 6,",450,200,7);txt("un picado con estela,",450,218,7);txt("tu nave y su bala.",450,236,7);
+// HUD A y B
+txt("HUD DEL CANVAS (escala 1) · variante A: puntuación, nivel y vidas",610,108,9);
+x.save();x.beginPath();x.rect(610,118,480,66);x.clip();R(610,118,480,66,SCREEN);hud(610,118,"1.240",2,3);x.restore();x.strokeStyle=LINE;x.lineWidth=2;x.strokeRect(609,117,482,68);
+txt("SOLO VARIANTE B · hasta 5 vidas y la barra del doble disparo (12 s)",610,214,9);
+x.save();x.beginPath();x.rect(610,224,480,86);x.clip();R(610,224,480,86,SCREEN);hud(610,224,"18.540",9,5,7.5);x.restore();x.strokeStyle=LINE;x.lineWidth=2;x.strokeRect(609,223,482,88);
+// animaciones
+txt("ANIMACIONES",40,384,9);R(40,396,1200,372,SURF);
+txt("ALETEO: 2 fotogramas",60,424,8);txt("0,5 s en formación",60,512,7);txt("0,1 s en aviso y picado",60,528,7);
+[["zangano1"],["zangano2"],["avispa1"],["avispa2"]].forEach(([id],i)=>{R(60+i*70,436,56,52,SCREEN);sprC(id,88+i*70,462,4)});
+txt("BALANCEO: ±56 px (6,3 s)",400,424,8);
+[-56,0,56].forEach((d,i)=>{R(400+i*130,436,120,52,SCREEN);sprC("avispa1",460+i*130+d*0.9,462,2);txt(d>0?"+56":d<0?"-56":"0",430+i*130,504,7)});
+txt("AVISO: ±1 px / 0,05 s",790,424,8);
+[-1,0,1].forEach((d,i)=>{R(790+i*70,436,56,52,SCREEN);sprC("zangano2",818+i*70+d*3,462,4);txt(d>0?"+1":d<0?"-1":"0",808+i*70,504,7)});
+txt("EXPLOSIÓN ENEMIGA: 4 × 0,075 s",60,552,8);
+for(let f=0;f<4;f++){R(60+f*70,564,56,56,SCREEN);ENEMIGO_EXPL(f,88+f*70,592,2);txt(String(f+1),84+f*70,636,7)}
+txt("EXPLOSIÓN DE LA NAVE: 6 × 0,15 s",400,552,8);
+for(let f=0;f<6;f++){R(400+f*80,564,70,70,SCREEN);NAVE_EXPL(f,435+f*80,599,1.4);txt(String(f+1),431+f*80,650,7)}
+txt("NAVE TRAS REAPARECER: 2 s",60,678,8);
+for(let f=0;f<4;f++){R(60+f*70,690,56,52,SCREEN);if(f%2===0)sprC("nave",88+f*70,716,2)}
+txt("TEXTO FLOTANTE: 20 px/s, 0,8 s",400,678,8);
+for(let f=0;f<3;f++){R(400+f*90,690,76,52,SCREEN);otxt("+80",438+f*90,724-f*8,8,"center",4)}
+txt("CARTEL DE OLEADA: 1,6 s",750,678,8);R(750,690,230,52,SCREEN);otxt("OLEADA 2",865,724,16,"center",6);
+txt("FONDO: 24 px/s",1000,678,8);R(1000,690,200,52,SCREEN);for(let i=0;i<8;i++)R(1010+i*24,696+((i*13)%34),2,2,LINE);
+
+// variante B
+txt("SOLO VARIANTE B",40,806,12);R(40,818,1200,372,SURF);x.strokeStyle=INK;x.lineWidth=3;x.strokeRect(41.5,819.5,1197,369);
+txt("ESCUADRA DE REINA",60,848,8);R(60,860,220,128,SCREEN);
+sprC("avispa2",132,884,4);sprC("avispa1",208,884,4);sprC("reina1",170,918,4);otxt("+800",170,970,8,"center",4);
+txt("REINA: 2 GOLPES",300,848,8);
+for(let f=0;f<4;f++){R(300+f*70,860,56,52,SCREEN);if(f!==1)sprC(f<2?"reina1":"reina2",328+f*70,886,4);txt(["1.º","parp.","0,3 s","2.º"][f],306+f*70,928,7)}
+txt("tras el 1.º impacto parpadea",300,956,7);txt("0,3 s; el 2.º la destruye",300,972,7);
+txt("PORTADOR > CÁPSULA > DOBLE DISPARO",600,848,8);
+R(600,860,86,64,SCREEN);sprC("portador1",643,892,4);txt(">",698,898,12);R(722,860,86,64,SCREEN);sprC("capsula",765,880,2);txt("cae 80 px/s",726,914,7);txt(">",820,898,12);
+R(844,860,150,64,SCREEN);sprC("nave",919,905,2);bala(913,874,1);bala(925,874,1);
+R(600,934,394,44,SCREEN);barra(600,948,9);txt("barra del HUD",720,962,7);
+txt("2 balas (x-6 y x+6), hasta 4 a la vez, 12 s",600,994,7);
+// reto
+txt("RETO (cada 4 niveles)",1020,848,8);
+R(1020,860,200,200,SCREEN);
+const kr=200/480,fx=(l,t)=>Math.round(1020+(240+l*180*Math.cos(1.1*t))*kr),fy=(t)=>860+Math.round((-20+120*t)*kr);
+for(const l of[1,-1])for(let t=0;t<4.3;t+=0.2)R(fx(l,t)-1,fy(t)-1,2,2,LINE);
+for(let n=0;n<5;n++){sprC("zangano"+(1+n%2),fx(1,2.6-0.3*n),fy(2.6-0.3*n),1);sprC("zangano"+(1+n%2),fx(-1,1.3-0.3*n),fy(1.3-0.3*n),1)}
+txt("20 zánganos, 4 grupos de 5",1020,1082,7);txt("+100 cada uno",1020,1100,7);txt("+1.000 si caen los 20",1020,1118,7);txt("sin disparos ni daño",1020,1136,7);
+txt("CARTELES (1,2 s)",60,1040,8);
+R(60,1052,300,128,SCREEN);otxt("VIDA EXTRA",210,1088,12,"center",4);otxt("PERFECTO +1.000",210,1120,12,"center",4);otxt("RETO",210,1156,12,"center",4);
+txt("VIDA EXTRA: a los 10.000 y cada 20.000 (máx. 5 vidas)",400,1070,8);txt("Cápsula recogida: +100 y barra a 12 s.",400,1096,8);
+txt("Reto: OLEADA 4, 8, 12… con RETO debajo.",400,1122,8);
+}
+
+// ---------------------------------------------------------------- imagen 3
+function box(bx,by,w,hh,label,sz=10,fill=null){if(fill){R(bx,by,w,hh,fill)}x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(bx+1,by+1,w-2,hh-2);if(label)txt(label,bx+w/2,by+hh/2+sz/2,sz,INK,"center")}
+function pagina3(){
+use("c3");R(0,0,1280,760,BG);
+txt("ENJAMBRE · AYUDA \"?\" (SOLO VARIANTE B)",40,44,16);
+txt("El botón \"?\" y la tecla H abren este diálogo (spec 14) también en pantalla completa; la partida queda en pausa.",40,70,8);
+const bx0=275,by0=92;
+box(bx0,by0,156,50,null);txt("PUNTUACIÓN",bx0+13,by0+16,7);txt("1.240",bx0+13,by0+38,12);
+box(bx0+167,by0,78,50,null);txt("VIDAS",bx0+180,by0+16,7);txt("3",bx0+180,by0+38,12);
+box(bx0+256,by0,78,50,null);txt("NIVEL",bx0+269,by0+16,7);txt("2",bx0+269,by0+38,12);
+box(bx0,by0+61,334,54,null);txt("JUGADOR",bx0+13,by0+78,7);txt("INVITADO",bx0+13,by0+100,11);
+box(bx0+344,by0,62,115,"?",16,null);x.strokeStyle=INK;x.lineWidth=2;x.setLineDash([4,3]);x.strokeRect(bx0+338,by0-6,74,127);x.setLineDash([]);txt("AYUDA",bx0+375,by0+136,7,INK,"center");box(bx0+416,by0,186,115,"PANTALLA COMPLETA",10);box(bx0+612,by0,82,115,"PAUSA",10);box(bx0+704,by0,82,115,"SALIR",10);
+R(0,240,1280,520,LINE);
+const dx=190,dy=262,dw=900,dh=470;
+R(dx,dy,dw,dh,SURF);x.strokeStyle=INK;x.lineWidth=3;x.strokeRect(dx+1.5,dy+1.5,dw-3,dh-3);
+txt("ENJAMBRE: NAVES Y OBJETOS",dx+28,dy+40,14);txt("Partida en pausa",dx+dw-28,dy+40,8,LINE,"right");
+R(dx+28,dy+54,dw-56,2,INK);
+const rows=[["zangano1","ZÁNGANO","40 / 80","1 golpe · el más común · pica solo o de escolta"],
+["avispa1","AVISPA","60 / 120","1 golpe · lidera escuadras de zánganos"],
+["reina1","REINA","150 / 300","2 golpes · lidera escuadras de avispas"],
+["portador1","PORTADOR","60 / 120","1 golpe · al caer suelta una cápsula"],
+["capsula","CÁPSULA","+100","recógela con la nave: doble disparo 12 s"]];
+rows.forEach(([id,n,pts,ef],i)=>{const ry=dy+70+i*40;R(dx+28,ry,32,32,SCREEN);spr(id,dx+29,ry+1,3);
+ txt(n,dx+76,ry+21,10);txt(pts,dx+270,ry+21,10);txt(ef,dx+420,ry+20,8)});
+const gy=dy+300;R(dx+28,gy-10,dw-56,1,INK);
+txt("Los puntos van en formación / en picado. Abatir a los tres de una escuadra:",dx+28,gy+10,8);
+txt("+300 (+800 si la lidera una REINA).",dx+28,gy+28,8);
+txt("Cada 4.ª oleada es de reto: 20 zánganos que no atacan, +100 cada uno y +1.000 si caen todos.",dx+28,gy+50,8);
+txt("Vida extra a los 10.000 y cada 20.000 puntos (máximo 5). Una bomba o un choque con un picado: -1 vida.",dx+28,gy+72,8);
+box(dx+dw-268,dy+dh-66,240,44,"SEGUIR JUGANDO",10,INK);txt("SEGUIR JUGANDO",dx+dw-148,dy+dh-38,10,SURF,"center");
+txt("Esc, H o el botón cierran; el juego vuelve al estado que tenía.",dx+28,dy+dh-38,8,LINE);
+}
+</script></body></html>
