@@ -71,6 +71,12 @@ It comes from https://github.com/anthropics/skills, installed with `npx skills a
 
 Project skills at a glance: `/spec` and `/spec-impl` (spec workflow, `.agents/skills/`, pinned in `skills-lock.json`), `/frontend-design` (UI design, same layout) and `/add-game` (game specs, only in `.claude/skills/add-game/`).
 
+## Agents
+
+Project subagents live in `.claude/agents/` (the planned list is in `references/agents/list-agents.md`).
+
+- `game-planner` (`@game-planner`): plans and decides which new game fits the platform. Priority criteria chosen by the user: category diversity (a genre outside the 4 of the CHECK needs a migration in the spec), feasibility in 2D canvas with the current engine, and classic recognition (the mechanics of an iconic arcade, always under a generic own name and look); the TV palette, a numeric score and novelty are hard filters. It proposes 2–3 candidates with one recommendation and then writes that game's spec `specs/NN-juego-<id>.md` in `Borrador` following `/add-game` exactly (reads its `SKILL.md`, `plantilla-spec.md`, `guia-integracion.md` and the `/spec` skill; as a subagent it cannot ask, so its choices are marked "(Decisión mía.)" and the rest goes to open questions). It writes no code, never touches Supabase, never approves a spec and never writes a second spec while the previous one is still a draft; after a human approves it, `/spec-impl` implements it. It remembers past suggestions with `memory: local` (`.claude/agent-memory-local/game-planner/MEMORY.md`, git-ignored) and keeps the versioned TO DO `references/game-suggestions-todo.md` in sync (sections Recomendado ahora / Pendientes / Elegidos / Implementados / Descartados; edits made by hand there win on its next run). Several can run in parallel (e.g. one category each): each still appends its own candidates to the TO DO and its memory (re-read first, append-only `Edit`, retry if the file changed, rename on an id clash) and writes no spec; the caller checks for id clashes at the end.
+
 ## MCP servers
 
 `.mcp.json` (versioned) registers the Supabase MCP server (HTTP, scoped to the project's Supabase project). Use it to inspect tables, apply migrations and regenerate `lib/supabase/database.types.ts`; every schema change must also be saved as a file in `supabase/migrations/`.
