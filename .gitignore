@@ -45,3 +45,6 @@ next-env.d.ts
 .mcp-evidencias/*
 !.mcp-evidencias/.gitkeep
 .playwright-mcp/*
+
+# Memoria local de los subagentes (memory: local)
+.claude/agent-memory-local/
