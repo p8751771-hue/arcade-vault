@@ -20,7 +20,11 @@ import {
   type RadialAction,
   type RadialItem,
 } from "@/components/radial-menu";
-import { useView3D, type SavedScore } from "@/components/use-view-3d";
+import {
+  expectedCamera,
+  useView3D,
+  type SavedScore,
+} from "@/components/use-view-3d";
 import {
   ARCADE_GAMES,
   ARCADE_SKINS_3D,
@@ -34,7 +38,15 @@ import {
   type RunningGame,
 } from "@/lib/arcade/engine";
 import { submitScore } from "@/lib/api";
-import type { Game } from "@/lib/games";
+import {
+  DIFFICULTY_SHORT,
+  gameModeOf,
+  modeIdFor,
+  modeLabel,
+  type Game,
+  type ModeId,
+} from "@/lib/games";
+import { ModeChangeDialog, ModeHudBox } from "@/components/mode-badge";
 import type { MagnetState } from "@/lib/magnet";
 import {
   PLAYER_NAME_MAX,
@@ -72,6 +84,9 @@ function currentAspect(): number {
 }
 
 const LOADING_MS = 1100;
+// Spec 19: la modalidad de la partida se cierra con el primer punto o a los 3 s.
+const MODE_GRACE_MS = 3000;
+const serverCamera = () => "general" as const;
 const TYPING_MS = 70;
 const SAVED_MESSAGE = "PUNTUACIÓN GUARDADA";
 
@@ -214,6 +229,14 @@ export function PlayScreen({ game }: { game: Game }) {
   const [hud, setHud] = useState(INITIAL_HUD);
   const [finalScore, setFinalScore] = useState(0);
 
+  // Spec 19: modalidad de la partida: la de la vista y la cámara de juego. Se
+  // cierra al acabar la gracia (primer punto o 3 s): desde entonces cambiar de
+  // vista o de cámara pide confirmación y reinicia, así que la modalidad viva
+  // es siempre la de la partida. Va en estado porque se calcula con datos de
+  // `useView3D`, que la necesita para el top del monumento.
+  const [runMode, setRunMode] = useState<ModeId>("2d");
+  const [graceOver, setGraceOver] = useState(false);
+
   // Spec 10: el imán. El estado vive aquí porque el diálogo pausa el juego y se
   // pinta dentro del <main>; la capa de la pantalla gestiona el puntero y el
   // temporizador de 10 s. El motor y los juegos no saben nada de esto.
@@ -262,7 +285,10 @@ export function PlayScreen({ game }: { game: Game }) {
     const canvas = canvasRef.current;
     if (!loaded || !factory || !canvas) return;
     const running = startGame(factory, canvas, {
-      score: (value) => setHud((h) => ({ ...h, score: value })),
+      score: (value) => {
+        setHud((h) => ({ ...h, score: value }));
+        if (value > 0) setGraceOver(true); // spec 19: el primer punto cierra la modalidad
+      },
       lives: (value) => setHud((h) => ({ ...h, lives: value })),
       level: (value) => setHud((h) => ({ ...h, level: value })),
       over: (value) => {
@@ -287,6 +313,7 @@ export function PlayScreen({ game }: { game: Game }) {
       setRunning(null);
     };
   }, [loaded, factory]);
+
 
   // Spec 16: vista 3D. Solo con una escena en el registro (o la de prueba) y
   // con un juego real; la escena se carga con `import()` al activar la vista.
@@ -321,8 +348,24 @@ export function PlayScreen({ game }: { game: Game }) {
     gameCanvas: canvasRef,
     over: phase === "over",
     saved,
+    rankingMode: runMode,
   });
   const in3d = scene3d !== null;
+
+  // Spec 19: la cámara de la escena solo se conoce al cargarla; antes vale la
+  // que elegirá (`expectedCamera`).
+  const pendingCamera = useSyncExternalStore(
+    noSubscribe,
+    expectedCamera,
+    serverCamera,
+  );
+  const liveMode = modeIdFor(want3d, scene3d ? camera3d : pendingCamera);
+  if (liveMode !== runMode) setRunMode(liveMode);
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setTimeout(() => setGraceOver(true), MODE_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [running]);
   // En la cámara libre el botón izquierdo gira la cámara: sin imán.
   const libreCamera = in3d && camera3d === "libre";
   // Spec 17: en 3D el imán solo existe si se encendió desde el menú radial.
@@ -330,11 +373,41 @@ export function PlayScreen({ game }: { game: Game }) {
     (phase === "running" || phase === "paused") &&
     !usesPointer &&
     (!in3d || (magnet3d && !libreCamera && !flying));
+  // Spec 19: con la partida contando (gracia terminada), cambiar de modalidad
+  // pide confirmación y reinicia; antes, cambia sin preguntar.
+  const runModeInfo = gameModeOf(game, runMode);
+  const [modeChange, setModeChange] = useState<{
+    mode: ModeId;
+    apply: () => void;
+  } | null>(null);
+  const counting = graceOver && (phase === "running" || phase === "paused");
+  const changeMode = useCallback(
+    (target: ModeId, apply: () => void) => {
+      if (!counting || target === runMode) apply();
+      else setModeChange({ mode: target, apply });
+    },
+    [counting, runMode],
+  );
+
   // Cambiar de vista corta un efecto del imán en marcha (su capa se desmonta).
   const toggleView = useCallback(() => {
-    setMagnet((m) => (m === "active" ? "idle" : m));
-    toggleView3d();
-  }, [toggleView3d]);
+    if (!available3d) return;
+    changeMode(
+      modeIdFor(!want3d, scene3d ? camera3d : pendingCamera),
+      () => {
+        setMagnet((m) => (m === "active" ? "idle" : m));
+        toggleView3d();
+      },
+    );
+  }, [
+    available3d,
+    changeMode,
+    want3d,
+    scene3d,
+    camera3d,
+    pendingCamera,
+    toggleView3d,
+  ]);
 
   // Spec 17: modo libre. Entrar pausa la partida (y corta el imán); al salir la
   // cámara vuelve a la de juego y la partida sigue en pausa hasta pulsar P.
@@ -402,7 +475,7 @@ export function PlayScreen({ game }: { game: Game }) {
     ).map(
       ([kind, label, name]): RadialItem => ({
         action: kind,
-        label: [label],
+        label: [label, DIFFICULTY_SHORT[gameModeOf(game, modeIdFor(true, kind)).difficulty]],
         name,
         active: !flying && camera3d === kind,
         disabled: !scene3d?.cameras.some((c) => c.kind === kind),
@@ -439,8 +512,10 @@ export function PlayScreen({ game }: { game: Game }) {
       case "tercera":
       case "primera":
       case "general":
-        pauseIfFlying();
-        selectCamera(action satisfies CameraKind);
+        changeMode(modeIdFor(true, action), () => {
+          pauseIfFlying();
+          selectCamera(action satisfies CameraKind);
+        });
         break;
       case "iman":
         if (magnet3d) setMagnet((m) => (m === "active" ? "idle" : m));
@@ -464,9 +539,10 @@ export function PlayScreen({ game }: { game: Game }) {
         magnet === "dialog" ||
         helpOpen ||
         flying ||
-        radialOpen,
+        radialOpen ||
+        modeChange !== null,
     );
-  }, [phase, magnet, helpOpen, flying, radialOpen]);
+  }, [phase, magnet, helpOpen, flying, radialOpen, modeChange]);
 
   // React → Canvas: la proporción de la pantalla. Se recalcula al entrar y salir
   // de pantalla completa y mientras se redimensiona la ventana: al entrar, el
@@ -505,6 +581,7 @@ export function PlayScreen({ game }: { game: Game }) {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       // Spec 11: escribir el nombre en el modal no debe pausar ni cambiar de pantalla.
       if (isTyping(e.target)) return;
+      if (modeChange) return; // spec 19: el aviso de modalidad tiene sus teclas
       // Spec 17: la tecla del menú radial lo abre (también en modo libre).
       if (e.code === radialKey) {
         openRadial(true);
@@ -538,6 +615,7 @@ export function PlayScreen({ game }: { game: Game }) {
     exitFly,
     radialKey,
     openRadial,
+    modeChange,
   ]);
 
   // Solo para los placeholders: un juego real termina por sí mismo.
@@ -559,6 +637,8 @@ export function PlayScreen({ game }: { game: Game }) {
     setMagnet("idle");
     setHelpOpen(false);
     setRadial(null);
+    setGraceOver(false); // spec 19: la partida nueva elige su modalidad
+    setModeChange(null);
     setPhase("loading");
   };
 
@@ -578,7 +658,7 @@ export function PlayScreen({ game }: { game: Game }) {
     try {
       // Solo un juego con motor guarda en la base: el fin simulado de un
       // placeholder no escribe nada en `scores`.
-      if (factory) await submitScore(game.id, name, finalScore);
+      if (factory) await submitScore(game.id, runMode, name, finalScore);
     } catch (error) {
       console.error("[jugar] no se pudo guardar la puntuación", error);
       if (run === saveRun.current) {
@@ -650,6 +730,13 @@ export function PlayScreen({ game }: { game: Game }) {
                 {player}
               </div>
             </div>
+            {factory && (
+              <ModeHudBox
+                mode={runModeInfo}
+                ranked={runModeInfo.ranked}
+                className="flex-[2_1_120px]"
+              />
+            )}
           </div>
           <div className={`flex flex-wrap gap-2.5 ${has3d ? "ml-auto" : ""}`}>
             {help && (
@@ -960,6 +1047,17 @@ export function PlayScreen({ game }: { game: Game }) {
 
       {help && helpOpen && <GameHelpDialog help={help} onClose={closeHelp} />}
 
+      {modeChange && (
+        <ModeChangeDialog
+          mode={gameModeOf(game, modeChange.mode)}
+          onConfirm={() => {
+            modeChange.apply();
+            restart();
+          }}
+          onCancel={() => setModeChange(null)}
+        />
+      )}
+
       {phase === "over" && (
         <div
           // Spec 16: en 3D sin velo y abajo a la izquierda, para ver el monumento.
@@ -989,8 +1087,20 @@ export function PlayScreen({ game }: { game: Game }) {
             <div className="font-pixel text-[clamp(24px,7vw,36px)] text-crt-ink">
               {formatScore(finalScore)}
             </div>
+            {factory && (
+              <div className="font-pixel text-[9px] leading-[1.6] text-crt-ink-2">
+                {modeLabel(runModeInfo)}
+              </div>
+            )}
 
-            {(saveState === "idle" || saveState === "error") && (
+            {factory && !runModeInfo.ranked && (
+              <p className="m-0 text-base text-crt-ink-2">
+                Esta modalidad no tiene ranking en este juego: la puntuación no
+                se guarda.
+              </p>
+            )}
+            {(saveState === "idle" || saveState === "error") &&
+              (!factory || runModeInfo.ranked) && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

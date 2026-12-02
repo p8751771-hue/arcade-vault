@@ -51,6 +51,29 @@ export interface Game {
   controls: string;
 }
 
+/**
+ * Las cuatro modalidades con su dificultad por defecto (copia de `modes` de la
+ * base). Solo para nombrar una modalidad que el juego no tiene (la escena de
+ * prueba `?skin3d=prueba`): una partida así no tiene ranking.
+ */
+export const MODE_DEFAULTS: Readonly<Record<ModeId, GameMode>> = {
+  "2d": { id: "2d", name: "2D", difficulty: 1 },
+  "3d-general": { id: "3d-general", name: "3D GENERAL", difficulty: 2 },
+  "3d-tercera": { id: "3d-tercera", name: "3D TERCERA", difficulty: 3 },
+  "3d-primera": { id: "3d-primera", name: "3D PRIMERA", difficulty: 4 },
+};
+
+/** La modalidad tal como la tiene el juego, o la de catálogo (`ranked: false`). */
+export function gameModeOf(
+  game: Pick<Game, "modes">,
+  id: ModeId,
+): GameMode & { ranked: boolean } {
+  const own = game.modes.find((m) => m.id === id);
+  return own
+    ? { ...own, ranked: true }
+    : { ...MODE_DEFAULTS[id], ranked: false };
+}
+
 /** Modalidad de la cabina: vista 2D, o vista 3D con su cámara de juego. */
 export function modeIdFor(view3d: boolean, camera: string): ModeId {
   if (!view3d) return "2d";

@@ -23,7 +23,7 @@ import type {
   Scene3DLoader,
 } from "@/lib/arcade/3d/types";
 import type { RunningGame } from "@/lib/arcade/engine";
-import type { GameId } from "@/lib/games";
+import type { GameId, ModeId } from "@/lib/games";
 import type { ScoreEntry } from "@/lib/scores";
 import { fetchTopScoresClient } from "@/lib/scores-client";
 import {
@@ -82,6 +82,21 @@ function toRows(entries: ScoreEntry[], saved: SavedScore | null): RankingRow[] {
   return rows;
 }
 
+/**
+ * Spec 19: la cámara con la que arrancará la escena antes de que cargue (la de
+ * `initialCamera` sin conocer aún sus cámaras), para saber la modalidad de la
+ * partida desde el primer cuadro. Solo en el cliente.
+ */
+export function expectedCamera(): CameraKind {
+  if (reducedMotion()) return "general";
+  const remembered = readCamera();
+  return remembered === "general" ||
+    remembered === "tercera" ||
+    remembered === "primera"
+    ? remembered
+    : "tercera";
+}
+
 function initialCamera(cameras: readonly CameraInfo[]): CameraKind {
   const has = (kind: CameraKind | null) =>
     !!kind && cameras.some((c) => c.kind === kind);
@@ -100,6 +115,7 @@ export function useView3D({
   gameCanvas,
   over,
   saved,
+  rankingMode,
 }: {
   gameId: GameId;
   gameTitle: string;
@@ -113,6 +129,8 @@ export function useView3D({
   over: boolean;
   /** Puntuación guardada con éxito en esta partida (para destacarla). */
   saved: SavedScore | null;
+  /** Spec 19: modalidad de la partida; el monumento enseña su top. */
+  rankingMode: ModeId;
 }) {
   // Vista pedida: la recordada en `av_view` (leída en el cliente, después de
   // hidratar) hasta que se pulsa el botón o V.
@@ -228,7 +246,7 @@ export function useView3D({
   useEffect(() => {
     if (!scene) return;
     let cancelled = false;
-    fetchTopScoresClient(gameId)
+    fetchTopScoresClient(gameId, rankingMode)
       .then((entries) => {
         if (!cancelled)
           scene.setRanking({ status: "ok", rows: toRows(entries, saved) });
@@ -240,7 +258,7 @@ export function useView3D({
     return () => {
       cancelled = true;
     };
-  }, [scene, gameId, saved]);
+  }, [scene, gameId, rankingMode, saved]);
 
   // Fin de partida: viaje al monumento.
   useEffect(() => {
