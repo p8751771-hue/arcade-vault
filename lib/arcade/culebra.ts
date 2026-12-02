@@ -22,7 +22,7 @@ const SCREEN = "#6e8677"; // crt-well: igual que la pantalla de la cabina
 export const N = 20;
 export const S = 24;
 const START_LIVES = 3;
-const MAX_QUEUE = 3; // giros encolados como mucho
+export const MAX_QUEUE = 3; // giros encolados como mucho
 const BITES_PER_LEVEL = 5;
 
 // Colores de los sprites: los tres del lienzo.
@@ -72,6 +72,8 @@ export interface CulebraSnapshot {
   readonly snake: readonly CulebraCell[];
   /** Dirección actual en lógico: [1, 0] derecha, [0, -1] arriba. */
   readonly dir: CulebraCell;
+  /** Cola de giros aún sin aplicar, en orden (≤ 3; incluye los de 180°). */
+  readonly pending: readonly CulebraCell[];
   readonly main: CulebraFoodView | null;
   readonly extra: CulebraFoodView | null;
   /** Reloj de las animaciones del juego (solo avanza en `update`). */
@@ -219,6 +221,9 @@ export const culebra: GameFactory = (g) => {
     },
     get dir() {
       return dir;
+    },
+    get pending() {
+      return pend;
     },
     get main() {
       return main;

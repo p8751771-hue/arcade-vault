@@ -18,6 +18,7 @@ import {
   FLOAT_OFFSETS,
   FLOAT_STEP,
   HUD,
+  MAX_QUEUE,
   N,
   S,
   type CulebraFoodView,
@@ -55,6 +56,20 @@ import { createStage, WALL_HEIGHT, WALL_THICKNESS } from "./kit/stage";
 import { createCulebraEvents } from "./culebra-eventos";
 import { createKeyRose, ROSE_DIRS } from "./culebra-rosa";
 import type { CameraInfo, Scene3DContext, Scene3DFactory } from "./types";
+
+// Teclas relativas (spec 18): W A S D llegan al motor como flechas.
+const KEY_ALIAS: Readonly<Record<string, string>> = {
+  KeyW: "ArrowUp",
+  KeyA: "ArrowLeft",
+  KeyS: "ArrowDown",
+  KeyD: "ArrowRight",
+};
+const RELATIVE_KEYS: ReadonlySet<string> = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+]);
 
 const CAMERAS: readonly CameraInfo[] = [
   { kind: "general", label: "GENERAL", name: "cámara general" },
@@ -443,9 +458,54 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     hud.resize(cssWidth, cssHeight, renderer.getPixelRatio());
   };
 
+  // ------------------------------------------------------------ teclas relativas
+  // En TERCERA y PRIMERA ← / → giran respecto a la cabeza (spec 18). Se traducen
+  // a la flecha absoluta antes del motor: el juego no cambia.
+  const relativeKeys = () =>
+    (rig.kind === "tercera" || rig.kind === "primera") && !snap.ended;
+  // Giros traducidos desde el último cuadro: el motor aún no los ha pasado a la
+  // cola del juego (`pending`); se vacía en cada `render`.
+  const injected: (readonly [number, number])[] = [];
+  /** Dirección que tendrá la culebra tras los giros encolados (como el juego:
+   *  como mucho MAX_QUEUE, y los de 180° se ignoran). */
+  const plannedDir = (): [number, number] => {
+    let dx = snap.dir[0];
+    let dy = snap.dir[1];
+    let n = 0;
+    for (const queue of [snap.pending, injected])
+      for (const [qx, qy] of queue) {
+        if (n++ >= MAX_QUEUE) return [dx, dy];
+        if (qx === -dx && qy === -dy) continue;
+        dx = qx;
+        dy = qy;
+      }
+    return [dx, dy];
+  };
+  const arrowOf = (dx: number, dy: number) =>
+    dx > 0
+      ? "ArrowRight"
+      : dx < 0
+        ? "ArrowLeft"
+        : dy < 0
+          ? "ArrowUp"
+          : "ArrowDown";
+  const mapKey = (code: string): string | null | undefined => {
+    const key = KEY_ALIAS[code] ?? code;
+    if (!RELATIVE_KEYS.has(key) || !relativeKeys()) return undefined;
+    if (key === "ArrowUp" || key === "ArrowDown") return null; // recto / atrás
+    const [dx, dy] = plannedDir();
+    // Lógico con la y hacia abajo: izquierda de (dx, dy) = (dy, −dx).
+    const turn =
+      key === "ArrowLeft" ? ([dy, -dx] as const) : ([-dy, dx] as const);
+    injected.push(turn);
+    return arrowOf(turn[0], turn[1]);
+  };
+
   return {
     cameras: CAMERAS,
+    mapKey,
     render(dt) {
+      injected.length = 0; // el motor ya los pasó a `pending` (o los descartó en pausa)
       const now = performance.now();
       const realDt = Math.min(MAX_REAL_DT, (now - last) / 1000);
       if (perf.sample((now - last) / 1000)) applyPerf(perf.level);
@@ -500,7 +560,8 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
 
       // Ayudas: rosa e indicadores en todas las cámaras salvo la general.
       const helpers = rig.kind !== "general" && !snap.ended;
-      if (rose.update(rig.camera, dir, occupied, helpers)) hud.invalidate();
+      if (rose.update(rig.camera, dir, occupied, helpers, relativeKeys()))
+        hud.invalidate();
       markers.begin();
       const main = snap.main;
       if (main) {

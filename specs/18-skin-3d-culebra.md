@@ -13,7 +13,7 @@ Promovido desde `specs/skin-3d/culebra/` (variante B); la propuesta, la otra var
 
 La persona pidió una vista 3D **inmersiva** de cada juego (decisión del 2026-12-01): un mundo que se recorre, modelos low-poly con todas sus caras, varias cámaras y el ranking dentro del mundo. El SPEC 16 da el mecanismo común (botón VISTA 3D / tecla V, kit low-poly, cámaras, monumento, HUD, indicadores, carga diferida y fallback) y el SPEC 17 las herramientas (menú radial con Q, modo libre de vuelo, imán apagado en 3D). Este spec dice cómo es CULEBRA dentro de ese mecanismo, en su versión de **inmersión completa** (la variante B que eligió la persona): mundo, modelos, cámaras, ayudas y monumento, más escenario, eventos animados, partículas low-poly y sacudidas, siempre dentro de la paleta.
 
-CULEBRA es el juego más directo de pasar a 3D: el tablero es una rejilla fija de 20 × 20 casillas, el campo siempre es cuadrado (no implementa `resize`, spec 09) y no usa el ratón. Lo nuevo y lo difícil es la **primera persona**: la culebra gira 90° de golpe en cada paso y las teclas de CULEBRA son **absolutas** (↑ es "hacia arriba del tablero", no "seguir recto"). Este spec mantiene las teclas absolutas y añade una ayuda dentro de la marca, la **rosa de teclas**, para que se entiendan desde cualquier cámara.
+CULEBRA es el juego más directo de pasar a 3D: el tablero es una rejilla fija de 20 × 20 casillas, el campo siempre es cuadrado (no implementa `resize`, spec 09) y no usa el ratón. Lo nuevo y lo difícil es la **primera persona**: la culebra gira 90° de golpe en cada paso y las teclas de CULEBRA son **absolutas** (↑ es "hacia arriba del tablero", no "seguir recto"). En TERCERA y PRIMERA este spec las vuelve **relativas a la cabeza** (← / → giran), traduciéndolas antes del motor sin cambiar reglas, y añade la **rosa de teclas** para que se entiendan desde cualquier cámara.
 
 **Referencia visual:** [`diseno.md`](skin-3d/culebra/diseno.md) (aspecto compartido con la variante A) y las imágenes:
 
@@ -48,7 +48,7 @@ Este apartado integra el "Ajuste al kit real" que la carpeta añadió el 2026-12
 
 **Fuera de alcance (para specs futuros):**
 
-- Cualquier cambio de reglas, velocidades, comidas, puntos o teclas de CULEBRA. En particular, **teclas relativas** en primera persona (← / → para girar respecto a la cabeza).
+- Cualquier cambio de reglas, velocidades, comidas o puntos de CULEBRA. Las **teclas relativas** de TERCERA y PRIMERA no cambian reglas: la escena traduce la tecla antes del motor (ver "Teclas relativas en tercera y primera persona").
 - Deslizar la culebra entre casillas: los modelos saltan de casilla en casilla como en 2D (ver "Decisiones").
 - Un sector del menú radial para la órbita `libre` (pregunta abierta del SPEC 17).
 - Sonido y vibración.
@@ -191,17 +191,27 @@ Las cuatro del SPEC 16 en `cameras`, en este orden: **GENERAL, TERCERA, PRIMERA,
 
 **Pantalla completa y campo panorámico (spec 09):** CULEBRA no implementa `resize`, así que el campo es siempre 480 × 480 y el contenedor de pantalla completa es cuadrado. Las cámaras no tienen que adaptarse a un ancho mayor; la general recalcula su distancia en `resize` como dice el kit.
 
-### Teclas absolutas en primera y tercera persona
+### Teclas relativas en tercera y primera persona
 
-Las teclas no cambian: ↑ / W mueve hacia el **norte** del recinto, ↓ / S al sur, ← / A al oeste y → / D al este, con la misma cola de 3 giros y el giro de 180° ignorado. **No** se pasan a teclas relativas: cambiaría qué hace cada tecla (una regla), la cola de giros dejaría de ser la misma y el ranking compartido mezclaría dos juegos distintos. *(Decisión mía.)*
+*(Cambio de la persona, 2026-12-02, tras probar la rama: con teclas absolutas, mirando al este ↑ giraba "a la izquierda" en pantalla y se percibía como un fallo.)*
 
-Cómo se entiende en primera persona:
+En **TERCERA** y **PRIMERA** las direcciones son **relativas a la cabeza**: ← / A gira 90° a la izquierda, → / D gira 90° a la derecha, ↑ / W y ↓ / S no hacen nada (seguir recto ya es lo que hace la culebra; dar la vuelta lo ignora el juego). En GENERAL, LIBRE, vuelo y 2D siguen siendo absolutas (↑ = norte), como antes.
+
+- **Las reglas no cambian.** La escena traduce la tecla a la flecha absoluta **antes** de que llegue al motor (`Scene3D.mapKey`, opcional, ver abajo): el juego recibe un `ArrowUp` / `ArrowDown` / `ArrowLeft` / `ArrowRight` normal, con la misma cola de 3 giros, la misma velocidad y el mismo giro de 180° ignorado. CULEBRA (`lib/arcade/culebra.ts`) no cambia salvo un getter de solo lectura `pending` (la cola de giros) en el snapshot.
+- **Giro respecto a la dirección prevista:** "izquierda" se calcula sobre la dirección que tendrá la culebra tras los giros ya encolados (los de `pending` y los traducidos desde el último cuadro, saltando los de 180° que el juego ignorará). Así ←← encadenado da media vuelta en dos pasos, como se espera.
+- **Repetición de tecla** (mantenerla pulsada) no encola giros: solo cuenta la pulsación. Soltar la tecla suelta también la flecha traducida en el motor.
+- **No se traduce** con la partida terminada, con el menú radial abierto, en el modo libre ni con el foco en un campo de texto.
+- **Contrato (`lib/arcade/3d/types.ts`):** `Scene3D.mapKey?(code: string): string | null | undefined`. `undefined`: la tecla pasa tal cual; `null`: se descarta; un código: la cabina la cambia por ese código (`KeyboardEvent` sintético en `window`, que el motor trata como cualquier otro). La cabina (`components/use-view-3d.ts`) la aplica en fase de captura y no conoce ningún juego.
+- **Ranking:** sigue compartido con 2D (pregunta abierta del SPEC 16). Las teclas relativas no dan ninguna información extra: solo cambian qué tecla produce cada giro.
+
+Cómo se entiende:
 
 1. **Rosa de teclas** (HUD, abajo a la izquierda, en todas las cámaras salvo GENERAL, también en vuelo, y nunca con la partida terminada): una placa `#6e8677` de 80 × 80 lógicos con borde negro de 2 px en `(12, H − 92)`, con una marca negra de la cabeza en el centro (cuadrado de 10 y hocico triangular hacia donde avanza en pantalla) y las **cuatro teclas** (teclas de 22 × 22 con su flecha dibujada como en el teclado) colocadas **donde cae su dirección en la pantalla** con la cámara activa. La de arriba de la rosa es siempre "hacia delante en pantalla". Estados de cada tecla:
    - **Seguir recto** (la de `dir`): relleno negro, flecha `#8aa293`.
    - **Atrás** (la contraria, que el juego ignora): borde `#2f3b34` discontinuo, flecha `#2f3b34`.
    - **Casilla ocupada** (la casilla vecina en esa dirección es muro, cuerpo o cola; en CULEBRA chocar con la cola también mata, porque el choque se mira antes de quitarla): cruz negra de 2,5 px encima.
    - El resto: fondo `#8aa293`, borde y flecha negros.
+   - **Con teclas relativas** (TERCERA y PRIMERA) cada tecla de la rosa lleva la flecha de la tecla que la produce: ↑ en la de seguir recto, ← en la de la izquierda de la cabeza, → en la de la derecha y ↓ en la de atrás (discontinua). Las posiciones no cambian.
    La rosa gira con el giro real de la cámara (también durante las transiciones y en la libre), así que nunca miente. Se calcula cada cuadro sin crear objetos y la textura del HUD solo se redibuja si cambia la dirección, una casilla vecina o la cámara gira más de 1°. *(Decisión mía: también en vuelo, porque orienta.)*
 2. **El monumento al norte**, visible por encima del muro: mirar hacia él es mirar hacia ↑.
 
@@ -302,6 +312,7 @@ Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` 
 - [x] En la general el norte (fila 0) queda al fondo: ↑ mueve la culebra hacia el fondo de la pantalla. Verificado: con ↑ la culebra va hacia el fondo (`.mcp-evidencias/spec18/03-general.png`).
 - [ ] En primera persona la cabeza no se ve y el ojo se desliza (no salta) al avanzar, salvo con movimiento reducido. **Sin marcar:** la cabeza no se ve en primera persona (`.mcp-evidencias/spec18/05-primera-escenario.png`), pero el deslizamiento del ojo (0,08 s) no se midió; con WebGL por software (12 fps) no se distingue de un salto.
 - [x] La rosa de teclas aparece en TERCERA, PRIMERA, LIBRE y vuelo, no en GENERAL; la tecla de arriba de la rosa es la que mueve la culebra hacia delante en pantalla, la contraria sale discontinua y las vecinas ocupadas llevan cruz (prueba con la culebra pegada a un muro y a su cuerpo). Verificado: rosa en TERCERA, PRIMERA y vuelo, no en GENERAL; con la cabeza pegada al muro norte y a su cuerpo salen las cruces en ↑ y ↓ y la tecla → discontinua (`.mcp-evidencias/spec18/18-rosa-ocupadas.png`).
+- [x] En TERCERA y PRIMERA, ← gira la culebra a su izquierda y → a su derecha desde cualquier dirección (también encadenando dos giros antes del siguiente paso), ↑ y ↓ no la giran y mantener una tecla no encola más de un giro; en GENERAL y en 2D las flechas siguen siendo absolutas. La rosa lleva ↑ en la tecla de seguir recto, ← a la izquierda de la cabeza y → a la derecha. Verificado con Playwright (2026-12-02) leyendo el snapshot: TERCERA, desde el este, ← → ↑ ↓ D dan norte, este, igual, igual, sur; PRIMERA con A D W S → igual; ←← seguidas desde el este dan oeste; mantener ← da un solo giro; GENERAL ↑ ← dan norte y oeste (absolutas). Rosa: `.mcp-evidencias/spec18/27-relativas-tercera.png`.
 - [ ] Con la comida fuera de cámara sale su indicador en el borde; con la extra oculta por el parpadeo, el suyo también se oculta. **Sin marcar:** los indicadores salen en el borde con la comida fuera de cámara (`.mcp-evidencias/spec18/04-tercera-rosa.png`), pero el ocultado durante el parpadeo de la extra solo se comprobó en el código (misma función `extraHidden` que oculta el modelo).
 
 **Escenario y eventos**
@@ -334,7 +345,7 @@ Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` 
 ## Decisiones tomadas y descartadas
 
 - **Sí:** las cuatro cámaras del kit sin sustituir ninguna. CULEBRA tiene un personaje que avanza: la tercera y la primera persona tienen sentido.
-- **Sí:** teclas absolutas también en primera persona, con la rosa de teclas. *(Decisión mía.)* **No:** teclas relativas (cambian las reglas y la cola de giros).
+- **Sí:** teclas relativas a la cabeza en TERCERA y PRIMERA, traducidas a flechas absolutas antes del motor (decidido por la persona el 2026-12-02). **No:** teclas absolutas en esas cámaras (la primera versión de este spec): con la cámara girada, ↑ giraba hacia un lado de la pantalla y se percibía como un fallo. **No:** tercera persona que no gira (no resuelve la primera persona).
 - **Sí:** la general mira desde el sur para que ↑ sea "al fondo", como "arriba" en 2D. *(Decisión mía.)*
 - **Sí:** modelos que saltan de casilla en casilla como en 2D; solo la cámara se suaviza. *(Decisión mía.)* **No:** deslizar los segmentos entre casillas: haría falta mostrar la culebra con hasta un paso (0,132 s en el nivel 1) de retraso respecto a la lógica, o adelantarla a una casilla donde todavía no está.
 - **Sí:** muro de 32 (pared baja del kit + una hilada). *(Decisión mía.)* El borde mata: se ve como un muro, y en primera persona cierra el recinto sin tapar el monumento.
@@ -355,7 +366,7 @@ Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` 
 | Riesgo | Mitigación |
 | --- | --- |
 | La primera persona marea con giros de 90° cada pocos pasos | Giro amortiguado de 0,1 s; general a un sector del menú radial; general inicial con movimiento reducido. |
-| Las teclas absolutas confunden en primera persona | Rosa de teclas siempre visible en esa cámara y monumento al norte. Si aun así no se entiende, se propone en un spec aparte (con su pregunta de ranking). |
+| Cambiar de cámara cambia qué hace cada tecla (relativas en TERCERA y PRIMERA, absolutas en el resto) | La rosa de teclas enseña en cada cámara qué flecha produce cada giro; la GENERAL no tiene rosa porque en ella coinciden pantalla y tablero. |
 | Reescribir en sitio las aristas del cuerpo | Comprobado en `three@0.187.0`: `LineSegmentsGeometry.setPositions` usa el `Float32Array` recibido; basta `needsUpdate` e `instanceCount`. Alternativa de 1 px con `setDrawRange` en el mismo kit. |
 | Jugar en primera persona es más difícil y comparte ranking con 2D | Pregunta abierta del SPEC 16; no se cambia el esquema. |
 | La escena modifica el estado | Getters y tipos `readonly`; script con semilla fija en el paso 1. |

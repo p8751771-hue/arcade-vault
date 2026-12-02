@@ -88,6 +88,13 @@ export interface Scene3D extends GameView {
   resize(cssWidth: number, cssHeight: number): void;
   /** Libera geometrías, materiales, texturas, controles y el `WebGLRenderer`. */
   dispose(): void;
+  /**
+   * Opcional (spec 18): traduce una tecla pulsada (`KeyboardEvent.code`) antes
+   * de que llegue al motor, p. ej. teclas relativas a la cámara. `undefined`:
+   * pasa tal cual; `null`: se descarta; un código: la cabina la sustituye por
+   * ese código. No cambia las reglas: el juego recibe una tecla suya normal.
+   */
+  mapKey?(code: string): string | null | undefined;
 }
 
 export type Scene3DFactory = (ctx: Scene3DContext) => Scene3D;
