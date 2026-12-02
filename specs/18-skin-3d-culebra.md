@@ -4,6 +4,7 @@
 > **Depende de:** SPEC 04, SPEC 07, SPEC 08, SPEC 09, SPEC 14, SPEC 16 (skin 3D base), SPEC 17 (menú radial y modo libre)
 > **Fecha:** 2026-12-02
 > **Objetivo:** Convertir el tablero de CULEBRA en un recinto amurallado low-poly que se recorre con las cámaras del SPEC 16 (general, tercera, primera y libre) y el modo libre del SPEC 17, con la culebra y las 10 comidas como modelos con volumen, el ranking como monumento al norte del recinto, y además un escenario rico (torres, almenas, plaza, árboles) y animaciones de cada evento, sin cambiar ninguna regla.
+> **Nota (spec 19, 2026-12-02):** CULEBRA tiene cuatro modalidades con su propio ranking (2D FÁCIL, 3D GENERAL NORMAL, 3D TERCERA DIFÍCIL, 3D PRIMERA MUY DIFÍCIL) y su cámara LIBRE en órbita se retiró. Los criterios que la nombran describen la versión de este spec.
 
 ---
 
