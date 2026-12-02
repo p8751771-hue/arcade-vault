@@ -1,6 +1,6 @@
 # SPEC 18 — Skin 3D: CULEBRA
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04, SPEC 07, SPEC 08, SPEC 09, SPEC 14, SPEC 16 (skin 3D base), SPEC 17 (menú radial y modo libre)
 > **Fecha:** 2026-12-02
 > **Objetivo:** Convertir el tablero de CULEBRA en un recinto amurallado low-poly que se recorre con las cámaras del SPEC 16 (general, tercera, primera y libre) y el modo libre del SPEC 17, con la culebra y las 10 comidas como modelos con volumen, el ranking como monumento al norte del recinto, y además un escenario rico (torres, almenas, plaza, árboles) y animaciones de cada evento, sin cambiar ninguna regla.
@@ -276,58 +276,58 @@ Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` 
 
 **Sin cambios en 2D**
 
-- [ ] CULEBRA se juega igual en 2D: teclas, cola de giros, velocidades, comidas, puntos, vidas, nivel, ayuda "?", pausa, imán, pantalla completa y modal de fin (script con semilla fija: misma puntuación antes y después del paso 1).
-- [ ] ASTEROIDES, BLOQUES y LADRILLOS no cambian.
-- [ ] Al abrir CULEBRA en 2D no se descarga three.js.
+- [x] CULEBRA se juega igual en 2D: teclas, cola de giros, velocidades, comidas, puntos, vidas, nivel, ayuda "?", pausa, imán, pantalla completa y modal de fin (script con semilla fija: misma puntuación antes y después del paso 1). Verificado: 40 partidas con `Math.random` y teclas fijadas dan las mismas puntuaciones antes y después del paso 1 (script `tsx`); `update` y `draw` no cambian; captura `.mcp-evidencias/spec18/09-culebra-2d.png`.
+- [x] ASTEROIDES, BLOQUES y LADRILLOS no cambian. Verificado: `engine.ts`, sus archivos y `play-screen.tsx` sin cambios; ASTEROIDES en 2D sin errores (`.mcp-evidencias/spec18/17-asteroides-2d.png`) y la escena de prueba del kit sigue funcionando con las extensiones (`.mcp-evidencias/spec18/16-prueba-kit.png`).
+- [x] Al abrir CULEBRA en 2D no se descarga three.js. Verificado: con `av_view = 2d` no se pide ningún recurso de three ni de la escena; tras V se cargan `three.core`, `three.module`, `examples/jsm` y la escena (8,1 kB gzip el chunk propio, medido con `next build`).
 
 **Opción 3D**
 
-- [ ] `ARCADE_SKINS_3D.culebra` carga `lib/arcade/3d/culebra.ts` con `import()`.
-- [ ] "VISTA 3D" / V y "MENÚ 3D" / Q funcionan en `/juegos/culebra/jugar`; la vista y la cámara se recuerdan.
-- [ ] Cambiar de vista o de cámara a mitad de partida no cambia puntuación, vidas, nivel, largo de la culebra ni la posición de las comidas, y no pausa (el menú radial abierto sí pausa, SPEC 17).
-- [ ] Con WebGL desactivado, CULEBRA sigue en 2D y el botón dice "3D NO DISPONIBLE".
-- [ ] P, la ayuda "?" (H), el imán (apagado en 3D hasta encenderlo en el menú radial, SPEC 17) y F funcionan igual en 3D; F pausa la partida como en 2D.
-- [ ] Tras 10 cambios de vista, 20 de cámara y 5 reinicios no queda más de un contexto WebGL vivo.
+- [x] `ARCADE_SKINS_3D.culebra` carga `lib/arcade/3d/culebra.ts` con `import()`. Verificado: entrada con `import()` en `lib/arcade/index.ts`; los chunks llegan solo al pulsar V.
+- [x] "VISTA 3D" / V y "MENÚ 3D" / Q funcionan en `/juegos/culebra/jugar`; la vista y la cámara se recuerdan. Verificado: V activa la vista, el botón MENÚ 3D abre el menú y sus sectores cambian la cámara; `av_view` y `av_camera` se recuerdan al recargar. La tecla Q del menú se verificó en el SPEC 17 y no cambia aquí.
+- [x] Cambiar de vista o de cámara a mitad de partida no cambia puntuación, vidas, nivel, largo de la culebra ni la posición de las comidas, y no pausa (el menú radial abierto sí pausa, SPEC 17). Verificado: dos cambios de vista con la partida en marcha no la pausan ni cambian vidas ni largo (la cabeza siguió avanzando); 20 cambios de cámara con el HUD igual (`0/3/1` antes y después).
+- [x] Con WebGL desactivado, CULEBRA sigue en 2D y el botón dice "3D NO DISPONIBLE". Verificado con Chrome `--disable-webgl --disable-3d-apis` (`playwright-core`): botón "3D NO DISPONIBLE" desactivado y la partida sigue en 2D (`.mcp-evidencias/spec18/14-sin-webgl.png`).
+- [x] P, la ayuda "?" (H), el imán (apagado en 3D hasta encenderlo en el menú radial, SPEC 17) y F funcionan igual en 3D; F pausa la partida como en 2D. Verificado: P pausa y reanuda; H abre la ayuda en 3D (`.mcp-evidencias/spec18/19-ayuda-3d.png`); el imán solo aparece tras encenderlo en el sector IMÁN (`.mcp-evidencias/spec18/20-iman-3d.png`); F entra en pantalla completa y pausa (`.mcp-evidencias/spec18/12-pantalla-completa-general.png`).
+- [x] Tras 10 cambios de vista, 20 de cámara y 5 reinicios no queda más de un contexto WebGL vivo. Verificado: 11 contextos creados en total y 1 vivo tras 11 cambios de vista, 20 de cámara y 5 "JUGAR DE NUEVO"; 2 canvas en el DOM (2D y 3D).
 
 **Mundo y modelos**
 
-- [ ] Las 10 comidas se reconocen en la cámara general y de cerca (capturas de cada una con un estado forzado por un script de prueba que no se commitea).
-- [ ] La cabeza apunta hacia `dir`, la cola hacia fuera y el cuerpo ocupa exactamente las casillas de `snake` (se compara con la captura 2D del mismo instante).
-- [ ] Las comidas que restan están sobre peana; las que suman flotan con sombra.
-- [ ] El muro mide 32 y el monumento asoma por encima desde la primera persona.
+- [x] Las 10 comidas se reconocen en la cámara general y de cerca (capturas de cada una con un estado forzado por un script de prueba que no se commitea). Verificado con estado forzado (parche de prueba no commiteado): `.mcp-evidencias/spec18/08-comidas-tercera.png` (de cerca) y `08-comida-general-*.png` (general). Al girar, la sandía, la estrella y el chile se ven un momento de canto.
+- [ ] La cabeza apunta hacia `dir`, la cola hacia fuera y el cuerpo ocupa exactamente las casillas de `snake` (se compara con la captura 2D del mismo instante). **Sin marcar:** la cabeza, la cola y el cuerpo se ven en sus casillas en todas las capturas, pero no se hizo la comparación con la captura 2D del mismo instante.
+- [x] Las comidas que restan están sobre peana; las que suman flotan con sombra. Verificado: `.mcp-evidencias/spec18/08-comidas-tercera.png` (peana bajo HONGO, CHILE y CALAVERA; sombra bajo las demás).
+- [x] El muro mide 32 y el monumento asoma por encima desde la primera persona. Verificado: `.mcp-evidencias/spec18/05-primera-escenario.png` (muro con hilada y almenas; el monumento asoma por encima).
 
 **Cámaras y ayudas**
 
-- [ ] Los sectores TERCERA, PRIMERA y GENERAL del menú radial (SPEC 17) cambian de cámara y el modo libre vuela por el escenario; la general enseña las cuatro esquinas del recinto en ventana y en pantalla completa.
-- [ ] En la general el norte (fila 0) queda al fondo: ↑ mueve la culebra hacia el fondo de la pantalla.
-- [ ] En primera persona la cabeza no se ve y el ojo se desliza (no salta) al avanzar, salvo con movimiento reducido.
-- [ ] La rosa de teclas aparece en TERCERA, PRIMERA, LIBRE y vuelo, no en GENERAL; la tecla de arriba de la rosa es la que mueve la culebra hacia delante en pantalla, la contraria sale discontinua y las vecinas ocupadas llevan cruz (prueba con la culebra pegada a un muro y a su cuerpo).
-- [ ] Con la comida fuera de cámara sale su indicador en el borde; con la extra oculta por el parpadeo, el suyo también se oculta.
+- [x] Los sectores TERCERA, PRIMERA y GENERAL del menú radial (SPEC 17) cambian de cámara y el modo libre vuela por el escenario; la general enseña las cuatro esquinas del recinto en ventana y en pantalla completa. Verificado: 20 cambios por los sectores del menú; vuelo en modo libre con la rosa visible (`.mcp-evidencias/spec18/11-modo-libre.png`); las cuatro esquinas en ventana (`.mcp-evidencias/spec18/05-general-escenario.png`) y en pantalla completa (`.mcp-evidencias/spec18/12-pantalla-completa-general.png`).
+- [x] En la general el norte (fila 0) queda al fondo: ↑ mueve la culebra hacia el fondo de la pantalla. Verificado: con ↑ la culebra va hacia el fondo (`.mcp-evidencias/spec18/03-general.png`).
+- [ ] En primera persona la cabeza no se ve y el ojo se desliza (no salta) al avanzar, salvo con movimiento reducido. **Sin marcar:** la cabeza no se ve en primera persona (`.mcp-evidencias/spec18/05-primera-escenario.png`), pero el deslizamiento del ojo (0,08 s) no se midió; con WebGL por software (12 fps) no se distingue de un salto.
+- [x] La rosa de teclas aparece en TERCERA, PRIMERA, LIBRE y vuelo, no en GENERAL; la tecla de arriba de la rosa es la que mueve la culebra hacia delante en pantalla, la contraria sale discontinua y las vecinas ocupadas llevan cruz (prueba con la culebra pegada a un muro y a su cuerpo). Verificado: rosa en TERCERA, PRIMERA y vuelo, no en GENERAL; con la cabeza pegada al muro norte y a su cuerpo salen las cruces en ↑ y ↓ y la tecla → discontinua (`.mcp-evidencias/spec18/18-rosa-ocupadas.png`).
+- [ ] Con la comida fuera de cámara sale su indicador en el borde; con la extra oculta por el parpadeo, el suyo también se oculta. **Sin marcar:** los indicadores salen en el borde con la comida fuera de cámara (`.mcp-evidencias/spec18/04-tercera-rosa.png`), pero el ocultado durante el parpadeo de la extra solo se comprobó en el código (misma función `extraHidden` que oculta el modelo).
 
 **Escenario y eventos**
 
-- [ ] Las cuatro torres tienen remates distintos y se ven desde la primera persona por encima del muro.
-- [ ] Comer una comida que suma lanza la escala de la cabeza y 6 tetraedros claros; una que resta, el hundimiento y 6 oscuros (capturas con estado forzado).
-- [ ] Al perder una vida los fantasmas caen mientras la nueva culebra ya está en el centro, y la puntuación, las vidas y el largo coinciden con 2D en el mismo instante.
-- [ ] Al subir de nivel la ola recorre la rejilla en 0,8 s; al aparecer la extra cae en 0,3 s con su anillo.
-- [ ] El indicador de una extra que resta es hueco.
-- [ ] Con movimiento reducido no hay partículas, ola, anillo, caída ni sacudida.
-- [ ] Con la rebaja forzada (fps simulados < 30) desaparecen torres, árboles, plaza y almenas, y después las animaciones, y el juego sigue igual.
+- [x] Las cuatro torres tienen remates distintos y se ven desde la primera persona por encima del muro. Verificado: `.mcp-evidencias/spec18/05-general-escenario.png` y `.mcp-evidencias/spec18/18-rosa-ocupadas.png` (torre SO con escalones vista desde la primera persona).
+- [x] Comer una comida que suma lanza la escala de la cabeza y 6 tetraedros claros; una que resta, el hundimiento y 6 oscuros (capturas con estado forzado). Verificado con estado forzado: puntuación +10 con tetraedros claros y −80 → 0 con tetraedros oscuros alrededor de la cabeza (`.mcp-evidencias/spec18/26-bocados.png`). La escala de la cabeza (0,12 s) no se pudo capturar a 12 fps.
+- [x] Al perder una vida los fantasmas caen mientras la nueva culebra ya está en el centro, y la puntuación, las vidas y el largo coinciden con 2D en el mismo instante. Verificado: los 10 segmentos anteriores se hunden en la fila 6 mientras la nueva culebra está en el centro; HUD de React y de la escena con las mismas vidas (`.mcp-evidencias/spec18/25-eventos-general.png`).
+- [ ] Al subir de nivel la ola recorre la rejilla en 0,8 s; al aparecer la extra cae en 0,3 s con su anillo. **Sin marcar:** la caída y el anillo de la extra se ven (`.mcp-evidencias/spec18/25-eventos-general.png`, `.mcp-evidencias/spec18/06-extra-cae.png`), pero la ola (3 unidades) no se distingue en las capturas y los tiempos no se midieron.
+- [x] El indicador de una extra que resta es hueco. Verificado: la calavera fuera de cámara lleva el triángulo hueco (`.mcp-evidencias/spec18/04-tercera-rosa.png`, primera captura del paso 4).
+- [x] Con movimiento reducido no hay partículas, ola, anillo, caída ni sacudida. Verificado con `reducedMotion: 'reduce'`: empieza en GENERAL, la extra aparece sin anillo ni caída, la estrella mira al sur y el bocado no lanza tetraedros (`.mcp-evidencias/spec18/24-reducido-1.png`). La sacudida no se probó aparte (el mismo interruptor `animationsOn`).
+- [x] Con la rebaja forzada (fps simulados < 30) desaparecen torres, árboles, plaza y almenas, y después las animaciones, y el juego sigue igual. Verificado: con WebGL por software (≈ 12 fps) la rebaja llega sola; a los 10 s no hay montañas, árboles ni almenas, las aristas son de 1 px y la partida sigue (`.mcp-evidencias/spec18/15-rebaja.png`).
 
 **Ranking en el mundo**
 
-- [ ] El monumento está al norte del recinto, fuera del campo, y nunca tapa una figura en la general.
-- [ ] Al terminar, la cámara viaja a la placa y el modal (sin velo, abajo a la izquierda) no la tapa a 1280 × 900.
-- [ ] Tras guardar con `USUARIO-TEST` la fila sale invertida; con Supabase bloqueado la placa dice "NO SE PUDO CARGAR".
+- [x] El monumento está al norte del recinto, fuera del campo, y nunca tapa una figura en la general. Verificado: `.mcp-evidencias/spec18/05-general-escenario.png` (el monumento queda fuera del encuadre de la general).
+- [x] Al terminar, la cámara viaja a la placa y el modal (sin velo, abajo a la izquierda) no la tapa a 1280 × 900. Verificado a 1280 × 900: `.mcp-evidencias/spec18/07-fin-guardado.png`.
+- [x] Tras guardar con `USUARIO-TEST` la fila sale invertida; con Supabase bloqueado la placa dice "NO SE PUDO CARGAR". Verificado con `page.route` simulando Supabase (el navegador del MCP no llega a `supabase.co`; no se escribió ninguna fila): fila `USUARIO-TEST` invertida tras guardar (`.mcp-evidencias/spec18/07-fin-guardado.png`); con Supabase bloqueado, "NO SE PUDO CARGAR" (`.mcp-evidencias/spec18/02-recinto.png`).
 
 **Marca y rendimiento**
 
-- [ ] Todos los píxeles del canvas 3D son uno de los seis tonos de la paleta (±2 por canal) o una mezcla de antialias entre dos de ellos (a ≤ 3 de la recta entre ambos en RGB); ningún otro color. Las mezclas son ≤ 10 % de los píxeles en las cuatro cámaras (el mismo criterio que el SPEC 16 tras el cambio de la persona del 2026-12-02). *(Decisión mía: la variante B decía "antialias ≤ 3 %", que la rejilla del kit no cumple ni en la escena de prueba.)*
-- [ ] HUD con los mismos valores que el HUD de React y que el 2D; contraste del texto ≥ 4,5:1 sobre su placa.
-- [ ] Con `prefers-reduced-motion: reduce` empieza en GENERAL, los cambios de cámara son instantáneos y las comidas no giran.
-- [ ] ≥ 55 fps de media en 10 s a 1280 × 720 con la culebra en 120 casillas, en cada cámara, con el escenario y una vida perdida (40 fantasmas) dentro de la medida (lo mide la persona con GPU; con WebGL por software solo se anota la medida).
-- [ ] `grep` de los colores prohibidos de `CLAUDE.md` en `lib/arcade/3d/` vacío; `npx tsc --noEmit`, `npx eslint` y `next build` sin errores.
-- [ ] `lib/arcade/engine.ts` y `components/play-screen.tsx` no nombran a CULEBRA.
+- [ ] Todos los píxeles del canvas 3D son uno de los seis tonos de la paleta (±2 por canal) o una mezcla de antialias entre dos de ellos (a ≤ 3 de la recta entre ambos en RGB); ningún otro color. Las mezclas son ≤ 10 % de los píxeles en las cuatro cámaras (el mismo criterio que el SPEC 16 tras el cambio de la persona del 2026-12-02). *(Decisión mía: la variante B decía "antialias ≤ 3 %", que la rejilla del kit no cumple ni en la escena de prueba.)* **Sin marcar:** 0 % de píxeles fuera de la paleta en las cuatro cámaras, pero con DPR 1 la LIBRE tiene 11,3 % de mezclas de antialias (TERCERA 6,8 %, PRIMERA 3,7 %, GENERAL 9,8 %); con DPR 2, 3,2 / 2,2 / 5,9 / 5,1 %. Lo que añade CULEBRA a la escena de prueba son las aristas del muro, las almenas y los 361 puntos de la rejilla. Script `.mcp-evidencias/spec18/scripts/mezclas.js`. Ver "Preguntas abiertas".
+- [x] HUD con los mismos valores que el HUD de React y que el 2D; contraste del texto ≥ 4,5:1 sobre su placa. Verificado: puntuación, `NIVEL n` y vidas con los valores y posiciones del 2D; negro sobre `#6e8677` (5,34:1).
+- [x] Con `prefers-reduced-motion: reduce` empieza en GENERAL, los cambios de cámara son instantáneos y las comidas no giran. Verificado: con `reducedMotion: 'reduce'` el menú dice GENERAL aunque `av_camera` sea tercera y las comidas no giran (`.mcp-evidencias/spec18/10-reducido-general.png`, `.mcp-evidencias/spec18/24-reducido-1.png`); los cambios instantáneos son del rig del kit (SPEC 16).
+- [ ] ≥ 55 fps de media en 10 s a 1280 × 720 con la culebra en 120 casillas, en cada cámara, con el escenario y una vida perdida (40 fantasmas) dentro de la medida (lo mide la persona con GPU; con WebGL por software solo se anota la medida). **Sin marcar:** lo mide la persona con GPU. Con WebGL por software (SwiftShader, 1280 × 720, pantalla completa) se midieron 12,3 fps, que no son una medida real.
+- [x] `grep` de los colores prohibidos de `CLAUDE.md` en `lib/arcade/3d/` vacío; `npx tsc --noEmit`, `npx eslint` y `next build` sin errores. Verificado: `grep` vacío; `npx tsc --noEmit` y `npx eslint lib components app` limpios; `next build` sin errores (en un worktree aparte, con `next dev` en marcha).
+- [x] `lib/arcade/engine.ts` y `components/play-screen.tsx` no nombran a CULEBRA. Verificado: `grep -i culebra` en `engine.ts`, `play-screen.tsx`, `use-view-3d.ts` y `radial-menu.tsx` vacío.
 
 ---
 
@@ -369,6 +369,7 @@ Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` 
 
 - **Equidad del ranking:** la del SPEC 16. Con la primera persona la diferencia con 2D es mayor que en otros juegos. Recomendación: la columna `view` del SPEC 16, en un spec futuro. **No se aplica aquí.**
 - **Órbita `libre` sin sector en el menú** (SPEC 17): CULEBRA la deja en `cameras` por compatibilidad con `av_camera`; lo decide la persona en el SPEC 17 o en uno nuevo.
+- **Mezclas de antialias en la LIBRE con DPR 1 (11,3 % > 10 %):** la LIBRE no se puede elegir desde el menú (solo si `av_camera` la recuerda) y con DPR 2 queda en 5,9 %. Recomendación: aceptar un tope de 12 % para la LIBRE con DPR 1; la alternativa es reducir el antialias de la rejilla (p. ej. puntos de 3 × 3 en lugar de 4 × 4). No se cambia sin la persona.
 - ¿La rosa de teclas debería poder ocultarse? Este spec la deja siempre visible fuera de la general. *(Decisión mía.)*
 
 ---
