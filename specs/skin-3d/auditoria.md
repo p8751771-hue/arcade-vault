@@ -132,6 +132,8 @@ Propuesta: `specs/skin-3d/culebra/` (spec-a y spec-b en Borrador, sin elegir). R
 
 ## Pendientes
 
+0. **Validación con Playwright (2026-12-01, escena `?skin3d=prueba` en ASTEROIDES):** V y las 4 cámaras funcionan sin cambiar puntuación, vidas ni nivel; vuelta a 2D correcta; pausa en 3D correcta; ~30 fps con WebGL por software (SwiftShader), así que los 60 fps siguen sin medirse en GPU real; paleta 4,31 % fuera en GENERAL (tope 3 %, por la rejilla exterior); **el imán se activa con un clic en GENERAL / TERCERA / PRIMERA** (impedimento). Propuesta nueva: `specs/skin-3d/herramientas/` (menú radial con tecla configurable, modo libre con WASD, Shift, Espacio y C con el juego en pausa, imán apagado por defecto en 3D). Capturas en `.mcp-evidencias/validacion-3d/`.
+
 1. Revisar la rama `spec-16-skin-3d-base` (10 commits sobre `main`) y abrir su PR. Hasta que esté en `main`, la rama de cada juego sale de ella.
 2. Decidir los dos criterios del spec 16 que no se cumplen o no se han podido medir:
    - Paleta ≤ 3 %: la rejilla del suelo exterior (2 400 × 2 400, cada 48) da un 5–7 % de antialias con DPR 1 (1,4–3,6 % con DPR 2). Recomendación: un cambio del spec que limite la rejilla a 600 unidades alrededor del campo o que cuente aparte el antialias de la rejilla.
