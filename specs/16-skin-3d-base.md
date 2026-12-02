@@ -66,6 +66,8 @@ Este spec deja el contrato, el kit de piezas común (materiales, aristas, cámar
 
 **Peso.** three.js solo se descarga al activar la vista 3D (o si está recordada): la cabina lo pide con `import()` y Turbopack lo separa en su chunk. El tamaño real se mide en el paso 2 con `next build` (con `next dev` parado) y se apunta aquí. Tope: **240 kB gzip** para three.js + addons + kit; si se supera, se para y se propone importar solo los módulos usados. *(Decisión mía: 20 kB más que la propuesta anterior por `OrbitControls` y el kit más grande.)*
 
+**Medido (2026-12-01, `next build` en una copia del repositorio, con la escena de prueba):** un solo chunk asíncrono con three.js, los addons, el kit y `prueba.ts`: **627,6 kB sin comprimir, 156,4 kB gzip** (≤ 240 kB). El chunk de la cabina no lo incluye; en 2D (con `next dev`) solo se descarga su cargador de 751 bytes, que lista los chunks pero no los pide.
+
 ### Contrato del motor (`lib/arcade/engine.ts`)
 
 Solo firmas; todo es opcional y un juego sin `snapshot` no cambia en nada.
