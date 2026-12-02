@@ -167,6 +167,13 @@ export function createCulebraEvents(opts: EventsOptions): CulebraEvents {
   root.add(ring);
   const matrix = new Matrix4();
 
+  const placeRing = (r: number) => {
+    for (let k = 0; k < EVENT.ringBits; k++) {
+      const a = (k / EVENT.ringBits) * Math.PI * 2;
+      ring.children[k].position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
+    }
+  };
+
   const burst = (x: number, y: number, material: Material) => {
     for (let k = 0; k < EVENT.bits; k++) {
       const bit = bits[nextBit];
@@ -256,6 +263,7 @@ export function createCulebraEvents(opts: EventsOptions): CulebraEvents {
         if (snap.extra && !prevExtra) {
           fallT = 0;
           ringT = 0;
+          placeRing(EVENT.ringFrom);
           ring.position.set(
             opts.cellX(snap.extra.cell[0]),
             opts.cellY(snap.extra.cell[1]),
@@ -361,11 +369,7 @@ export function createCulebraEvents(opts: EventsOptions): CulebraEvents {
         ring.visible = u < 1;
         if (u >= 1) ringT = -1;
         else {
-          const r = EVENT.ringFrom + (EVENT.ringTo - EVENT.ringFrom) * u;
-          for (let k = 0; k < EVENT.ringBits; k++) {
-            const a = (k / EVENT.ringBits) * Math.PI * 2;
-            ring.children[k].position.set(Math.cos(a) * r, Math.sin(a) * r, 0);
-          }
+          placeRing(EVENT.ringFrom + (EVENT.ringTo - EVENT.ringFrom) * u);
         }
       }
     },
