@@ -855,9 +855,10 @@ export function PlayScreen({ game }: { game: Game }) {
                 MODO LIBRE · JUEGO EN PAUSA
               </span>
               <span className="flex max-w-[360px] flex-wrap justify-center gap-x-2 border-2 border-crt-line bg-crt-surface px-2 py-1 font-pixel text-[7px] leading-[1.8] text-crt-ink">
-                {FLY_HINTS.map((hint) => (
+                {FLY_HINTS.map((hint, i) => (
                   <span key={hint} className="whitespace-nowrap">
                     {hint}
+                    {i < FLY_HINTS.length - 1 ? " ·" : ""}
                   </span>
                 ))}
               </span>
