@@ -39,11 +39,13 @@ import { disposeAll } from "./kit/dispose";
 import { createEdgeKit } from "./kit/edges";
 import { createFacetMaterial } from "./kit/facet-material";
 import { createHud, drawPlatedText } from "./kit/hud";
+import { createOffscreenMarkers, MARKER_NEAR } from "./kit/offscreen-markers";
 import { css, PALETTE_3D } from "./kit/palette";
 import { createPerfMonitor } from "./kit/perf";
 import { createRankingBoard } from "./kit/ranking-board";
 import { createRenderer } from "./kit/renderer";
 import { createStage, WALL_HEIGHT, WALL_THICKNESS } from "./kit/stage";
+import { createKeyRose, ROSE_DIRS } from "./culebra-rosa";
 import type { CameraInfo, Scene3DContext, Scene3DFactory } from "./types";
 
 const CAMERAS: readonly CameraInfo[] = [
@@ -65,6 +67,11 @@ const HEAD_HEIGHT = 20;
 /** Las comidas se apoyan a z = 4 (sobre la peana si restan). */
 const FOOD_Z = 4;
 const SHADOW_Z = 0.4;
+/** Primera persona: el ojo va 8 por delante (el hocico) y se suaviza 0,08 s. */
+const EYE_AHEAD = 8;
+const EYE_TAU = 0.08;
+/** Altura del punto que siguen los indicadores (centro de la comida). */
+const MARKER_Z = FOOD_Z + 8;
 
 /** Centro de una casilla en lógico. */
 const cellCenter = (c: number) => c * S + S / 2;
@@ -158,6 +165,7 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
 
   // Reescribe instancias y aristas del cuerpo; solo al dar un paso.
   let lastHead: unknown = null;
+  let occupied = 0;
   let lastLength = -1;
   const placeSnake = () => {
     const snake = snap.snake;
@@ -193,6 +201,17 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     body.count = n;
     body.instanceMatrix.needsUpdate = true;
     bodyEdges.commit(n * BODY_EDGES);
+
+    // Casillas vecinas de la cabeza ocupadas (muro, cuerpo o cola) para la rosa.
+    occupied = 0;
+    for (let k = 0; k < 4; k++) {
+      const nx = head[0] + ROSE_DIRS[k][0];
+      const ny = head[1] + ROSE_DIRS[k][1];
+      let busy = nx < 0 || ny < 0 || nx >= N || ny >= N;
+      for (let i = 1; i < snake.length && !busy; i++)
+        busy = snake[i][0] === nx && snake[i][1] === ny;
+      if (busy) occupied |= 1 << k;
+    }
   };
 
   // ------------------------------------------------------------ comidas
@@ -298,10 +317,12 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
 
   // ------------------------------------------------------------ HUD
   const hud = createHud(ctx.font, field);
+  const rose = createKeyRose();
+  const markers = createOffscreenMarkers(hud, 2);
   let shownScore = -1;
   let shownLives = -1;
   let shownLevel = -1;
-  hud.setPainter((g, W, _H, font) => {
+  hud.setPainter((g, W, H, font) => {
     const top = HUD.textY - HUD.fontPx;
     drawPlatedText(
       g,
@@ -327,10 +348,14 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
       g.fillStyle = css("ink");
       g.fillRect(x, HUD.lifeY, HUD.life, HUD.life);
     }
+    rose.paint(g, H);
   });
   const perf = createPerfMonitor();
 
   const target: CameraTarget = { x: 0, y: 0, z: 0, heading: 0, alive: true };
+  let eyeX = 0;
+  let eyeY = 0;
+  let eyeReady = false;
   let last = performance.now();
   let cssWidth = 1;
   let cssHeight = 1;
@@ -374,12 +399,48 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
       }
 
       const head = snap.snake[0];
-      target.x = cellCenter(head[0]);
-      target.y = cellCenter(head[1]);
-      target.heading = Math.atan2(snap.dir[1], snap.dir[0]);
+      const dir = snap.dir;
+      const hx = cellCenter(head[0]);
+      const hy = cellCenter(head[1]);
+      // Ojo de la primera persona: el hocico, suavizado para no saltar 24.
+      const ex = hx + dir[0] * EYE_AHEAD;
+      const ey = hy + dir[1] * EYE_AHEAD;
+      if (!eyeReady || ctx.reducedMotion()) {
+        eyeX = ex;
+        eyeY = ey;
+        eyeReady = true;
+      } else {
+        const k = 1 - Math.exp(-realDt / EYE_TAU);
+        eyeX += (ex - eyeX) * k;
+        eyeY += (ey - eyeY) * k;
+      }
+      const firstPerson = rig.kind === "primera";
+      target.x = firstPerson ? eyeX : hx;
+      target.y = firstPerson ? eyeY : hy;
+      target.heading = Math.atan2(dir[1], dir[0]);
       target.alive = !snap.ended;
       rig.update(realDt, target, dt === 0);
       headGroup.visible = !rig.hidesTarget;
+
+      // Ayudas: rosa e indicadores en todas las cámaras salvo la general.
+      const helpers = rig.kind !== "general" && !snap.ended;
+      if (rose.update(rig.camera, dir, occupied, helpers)) hud.invalidate();
+      markers.begin();
+      const main = snap.main;
+      if (main) {
+        const fx = cellCenter(main.cell[0]);
+        const fy = cellCenter(main.cell[1]);
+        const near = Math.hypot(fx - hx, fy - hy) < MARKER_NEAR;
+        markers.point(fx, sy(fy), MARKER_Z, near, main.type.base < 0);
+      }
+      const extra = snap.extra;
+      if (extra && !extraHidden(extra)) {
+        const fx = cellCenter(extra.cell[0]);
+        const fy = cellCenter(extra.cell[1]);
+        const near = Math.hypot(fx - hx, fy - hy) < MARKER_NEAR;
+        markers.point(fx, sy(fy), MARKER_Z, near, extra.type.base < 0);
+      }
+      markers.end(rig.camera, helpers);
 
       renderer.clear();
       renderer.render(scene, rig.camera);
@@ -406,6 +467,7 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     },
     resize,
     dispose() {
+      markers.dispose();
       hud.dispose();
       board.dispose();
       edges.dispose();
