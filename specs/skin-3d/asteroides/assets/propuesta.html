@@ -1,0 +1,406 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#748c7d}canvas{display:none}canvas.on{display:block}</style></head><body>
+<canvas id="c1" width="1280" height="1530" data-alto="1530"></canvas>
+<canvas id="c2" width="1280" height="1560" data-alto="1560"></canvas>
+<canvas id="c3" width="1280" height="1350" data-alto="1350"></canvas>
+<script>
+// ASTEROIDES 3D · imágenes de propuesta. Solo los 6 tonos de la marca (spec 04).
+// El 3D se ilustra con una proyección en perspectiva hecha a mano en Canvas 2D (sin WebGL):
+// vértices reales, caras ordenadas por profundidad y tono por cara cuantizado como el shader del kit.
+const INK="#000000",INK2="#0e1511",LINE="#2f3b34",SCREEN="#6e8677",BG="#748c7d",SURF="#8aa293";
+const F=(s)=>`${s}px "Press Start 2P", monospace`;
+const N=Math.min(3,Math.max(1,Number(new URLSearchParams(location.search).get("img")||"1")));
+document.getElementById("c"+N).classList.add("on");
+
+function kit(x){
+  const t=(s,px,py,sz,col=INK,al="left")=>{x.font=F(sz);x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py)};
+  const rect=(bx,by,w,h,fill,stroke,lw=2,dash=null)=>{if(fill){x.fillStyle=fill;x.fillRect(bx,by,w,h)}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.setLineDash(dash||[]);x.strokeRect(bx+lw/2,by+lw/2,w-lw,h-lw);x.setLineDash([])}};
+  const poly=(pts,fill,stroke,lw=2)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.lineJoin="round";x.stroke()}};
+  const arrow=(x1,y1,x2,y2,dash=null)=>{x.strokeStyle=INK;x.fillStyle=INK;x.lineWidth=2;x.setLineDash(dash||[]);x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();x.setLineDash([]);const a=Math.atan2(y2-y1,x2-x1);x.beginPath();x.moveTo(x2,y2);x.lineTo(x2-10*Math.cos(a-0.45),y2-10*Math.sin(a-0.45));x.lineTo(x2-10*Math.cos(a+0.45),y2-10*Math.sin(a+0.45));x.closePath();x.fill()};
+  const lines=(arr,px,py,sz=8,gap=18,col=INK)=>arr.forEach((l,i)=>t(l,px,py+i*gap,sz,col));
+  return {t,rect,poly,arrow,lines};
+}
+
+// ─────────────── Mini motor 3D de ilustración ───────────────
+// Escena: 1 unidad = 1 px lógico, z hacia arriba. x igual que la lógica; y de escena = H - y lógica
+// (la cámara general mira desde el borde de abajo del 2D hacia el de arriba).
+const H=480,ZF=48; // ZF: plano de vuelo (altura del centro de nave, rocas y balas)
+const BAND=160;    // franja de envoltura visible en TERCERA y PRIMERA
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=(a)=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const LIGHT=norm([-0.35,0.45,0.82]);
+function tone(n,kind){const d=dot(n,LIGHT);
+  if(kind==="oscuro")return d>=0.75?LINE:d>=0.35?INK2:INK;
+  return d>=0.75?SURF:d>=0.35?BG:LINE}
+
+function makeCam(eye,target,fovDeg,vx,vy,vw,vh,near=2){
+  const f=norm(sub(target,eye));let r=cross(f,[0,0,1]);if(Math.hypot(...r)<1e-6)r=[1,0,0];r=norm(r);const u=cross(r,f);
+  const focal=(vh/2)/Math.tan(fovDeg*Math.PI/360);
+  return {eye,f,r,u,focal,vx,vy,vw,vh,near,
+    toCam(p){const v=sub(p,eye);return [dot(v,r),dot(v,u),dot(v,f)]},
+    proj(c){return [vx+vw/2+c[0]/c[2]*focal,vy+vh/2-c[1]/c[2]*focal]}};
+}
+function clipNear(pts,near){const out=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
+  const ai=a[2]>=near,bi=b[2]>=near;if(ai)out.push(a);
+  if(ai!==bi){const t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}}return out}
+// Planos de recorte del campo (en el mundo), como los clipping planes del kit.
+function clipAxis(pts,ax,v,keepGreater){const out=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
+  const ai=keepGreater?a[ax]>=v:a[ax]<=v,bi=keepGreater?b[ax]>=v:b[ax]<=v;if(ai)out.push(a);
+  if(ai!==bi){const t=(v-a[ax])/(b[ax]-a[ax]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t])}}return out}
+function clipBox(pts,box){if(!box)return pts;let p=clipAxis(pts,0,box[0],true);if(p.length<3)return p;p=clipAxis(p,0,box[1],false);if(p.length<3)return p;
+  p=clipAxis(p,1,box[2],true);if(p.length<3)return p;return clipAxis(p,1,box[3],false)}
+
+function mesh(faces,center,kind="claro",tag="",lw=2){return {faces,center,kind,tag,lw}}
+function boxM(cx,cy,z0,sx,sy,sz,kind,tag){const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z1=z0+sz;const P=(a,b,c)=>[a,b,c];
+  return mesh([[P(x0,y0,z0),P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0)],[P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1)],[P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x0,y1,z0),P(x0,y1,z1),P(x0,y0,z1)],[P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)]],[cx,cy,z0+sz/2],kind,tag)}
+function prismM(n,r,cx,cy,z0,h,rot=0,kind,tag){const b=[],tp=[];for(let i=0;i<n;i++){const a=rot+i*2*Math.PI/n;b.push([cx+r*Math.cos(a),cy+r*Math.sin(a),z0]);tp.push([cx+r*Math.cos(a),cy+r*Math.sin(a),z0+h])}
+  const f=[b.slice().reverse(),tp];for(let i=0;i<n;i++){const j=(i+1)%n;f.push([b[i],b[j],tp[j],tp[i]])}return mesh(f,[cx,cy,z0+h/2],kind,tag)}
+function pyramidM(base,apex,kind,tag){const f=[base.slice()];for(let i=0;i<base.length;i++)f.push([base[i],base[(i+1)%base.length],apex]);
+  const c=mul(base.reduce((s,p)=>add(s,p),[0,0,0]),1/base.length);return mesh(f,[c[0],c[1],(c[2]+apex[2])/2],kind,tag)}
+function icoM(cx,cy,cz,r,kind,tag,squash=1){const g=(1+Math.sqrt(5))/2;const v=[[-1,g,0],[1,g,0],[-1,-g,0],[1,-g,0],[0,-1,g],[0,1,g],[0,-1,-g],[0,1,-g],[g,0,-1],[g,0,1],[-g,0,-1],[-g,0,1]].map((p,i)=>{const q=mul(norm(p),r*(0.8+0.25*((i*7)%5)/4));return add([q[0],q[1],q[2]*squash],[cx,cy,cz])});
+  const I=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+  return mesh(I.map(t=>t.map(i=>v[i])),[cx,cy,cz],kind,tag)}
+
+// ── Escenario común del kit (spec base) ──
+function wallsM(FW){const o=[],seg=80;for(let s=0;s<FW;s+=seg){const w=Math.min(seg,FW-s);o.push(boxM(s+w/2,-6,0,w,12,16));o.push(boxM(s+w/2,H+6,0,w,12,16))}
+  for(let s=0;s<H;s+=seg){o.push(boxM(-6,s+seg/2,0,12,seg,16));o.push(boxM(FW+6,s+seg/2,0,12,seg,16))}return o}
+function horizonM(FW){const o=[];for(let i=0;i<16;i++){const a=i*2*Math.PI/16+0.1,cx=FW/2+1100*Math.cos(a),cy=H/2+1100*Math.sin(a);
+  const h=60+((i*53)%121),r=120+((i*37)%60);const b=[0,1,2,3].map(k=>{const aa=a+Math.PI/4+k*Math.PI/2;return [cx+r*Math.cos(aa),cy+r*Math.sin(aa),0]});
+  o.push(pyramidM(b,[cx+((i*17)%30)-15,cy,h],"oscuro"))}return o}
+// Monumento del ranking del kit: peana octogonal de 2 escalones + monolito; cara frontal hacia -y (hacia el campo).
+function monumentM(mx,my){const out=[];out.push(prismM(8,150,mx,my,0,12,Math.PI/8,"oscuro"));out.push(prismM(8,128,mx,my,12,12,Math.PI/8,"oscuro"));
+  const x0=mx-120,x1=mx+120,y0=my-20,y1=my+20,z0=24,z1=24+300,zt=24+340;const P=(a,b,c)=>[a,b,c];
+  out.push(mesh([[P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1)],[P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x0,y1,z0),P(x0,y1,z1),P(x0,y0,z1)],[P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)],
+    [P(x0,y0,z1),P(x1,y0,z1),P(mx,y0,zt)],[P(x0,y1,z1),P(x1,y1,z1),P(mx,y1,zt)],
+    [P(x0,y0,z1),P(mx,y0,zt),P(mx,y1,zt),P(x0,y1,z1)],[P(x1,y0,z1),P(mx,y0,zt),P(mx,y1,zt),P(x1,y1,z1)]],[mx,my,180],"claro","monolito"));
+  return out}
+
+// ── Modelos de ASTEROIDES ──
+function rng(seed){let s=(seed*7919)%233280;return ()=>{s=(s*9301+49297)%233280;return s/233280}}
+// Contorno 2D de la roca: 8–11 puntos, radio 0,75–1,15 del nominal (como makeRock del juego).
+function rockShape(r,seed){const R=rng(seed),n=8+Math.floor(R()*4),rad=[];for(let i=0;i<n;i++)rad.push(r*(0.75+0.4*R()));return {n,rad}}
+// Roca facetada: ecuador = contorno 2D exacto; anillo alto y bajo a 0,55 del radio y ±0,42 de altura; vértices arriba y abajo a ±0,6 r.
+function rockM(cx,cy,r,seed,spin=0,tag="roca"){const {n,rad}=rockShape(r,seed),R=rng(seed+50),E=[],U=[],L=[];
+  for(let i=0;i<n;i++){const a=spin+i*2*Math.PI/n,c=Math.cos(a),s=Math.sin(a),q=rad[i];
+    E.push([cx+c*q,cy+s*q,ZF]);U.push([cx+c*q*0.55,cy+s*q*0.55,ZF+0.42*q]);L.push([cx+c*q*0.55,cy+s*q*0.55,ZF-0.42*q])}
+  const A=[cx+(R()-0.5)*r*0.3,cy+(R()-0.5)*r*0.3,ZF+0.6*r],B=[cx+(R()-0.5)*r*0.3,cy+(R()-0.5)*r*0.3,ZF-0.6*r],f=[];
+  for(let i=0;i<n;i++){const j=(i+1)%n;f.push([E[i],E[j],U[j],U[i]]);f.push([U[i],U[j],A]);f.push([E[j],E[i],L[i],L[j]]);f.push([L[j],L[i],B])}
+  const m=mesh(f,[cx,cy,ZF],"claro",tag,r>30?2.5:2);m.equator=E;m.r=r;m.c=[cx,cy];return m}
+// Nave: el contorno 2D (nariz 14, alas -10/±9, muesca -6) es su "ecuador"; lomo +6 y quilla -3.
+const SHIP_LOCAL={N:[14,0,0],Wl:[-10,-9,0],Wr:[-10,9,0],M:[-6,0,0],T:[-3,0,6],K:[-3,0,-3]};
+function shipPt(p,x,y,hd,roll=0,z=ZF){const d=[Math.cos(hd),Math.sin(hd)],s=[-Math.sin(hd),Math.cos(hd)];
+  const ly=p[1]*Math.cos(roll)-p[2]*Math.sin(roll),lz=p[1]*Math.sin(roll)+p[2]*Math.cos(roll);
+  return [x+p[0]*d[0]+ly*s[0],y+p[0]*d[1]+ly*s[1],z+lz]}
+function shipM(x,y,hd,roll=0,z=ZF){const V={};for(const k in SHIP_LOCAL)V[k]=shipPt(SHIP_LOCAL[k],x,y,hd,roll,z);
+  const f=[[V.N,V.Wl,V.T],[V.N,V.T,V.Wr],[V.Wl,V.M,V.T],[V.M,V.Wr,V.T],[V.N,V.K,V.Wl],[V.N,V.Wr,V.K],[V.Wl,V.K,V.M],[V.M,V.K,V.Wr]];
+  return mesh(f,shipPt([-2,0,1],x,y,hd,roll,z),"oscuro","nave")}
+function shipOutline(x,y,hd,z=ZF){return ["N","Wl","M","Wr"].map(k=>shipPt(SHIP_LOCAL[k],x,y,hd,0,z))}
+function flameM(x,y,hd,len){const b=[[-6,-4,0],[-6,4,0],[-6,0,3]].map(p=>shipPt(p,x,y,hd));return pyramidM(b,shipPt([-6-len,0,0],x,y,hd),"oscuro","llama")}
+function bulletM(x,y,r=3){const P=(a,b,c)=>[x+a,y+b,ZF+c];const v=[P(r,0,0),P(-r,0,0),P(0,r,0),P(0,-r,0),P(0,0,r),P(0,0,-r)];
+  const I=[[0,2,4],[2,1,4],[1,3,4],[3,0,4],[2,0,5],[1,2,5],[3,1,5],[0,3,5]];return mesh(I.map(t=>t.map(i=>v[i])),[x,y,ZF],"oscuro","bala",1.5)}
+
+// ── Estado de ejemplo (mismo instante en todas las vistas). Coordenadas de escena. ──
+const HD=60*Math.PI/180;
+const SHIP={x:250,y:260,hd:HD};
+const ROCKS=[{x:360,y:395,r:40,s:11},{x:90,y:380,r:40,s:12},{x:300,y:478,r:40,s:13},{x:400,y:28,r:20,s:14},
+  {x:200,y:173,r:20,s:15},{x:380,y:230,r:20,s:16},{x:440,y:450,r:10,s:17},{x:60,y:150,r:10,s:18},{x:150,y:330,r:10,s:19}];
+const BULLETS=[[270,295],[295,338],[320,381]];
+const HUDV={score:"1.230",level:2,lives:3};
+const ROWS=[[1,"JUGADOR-A","18.400"],[2,"JUGADOR-B","15.120"],[3,"USUARIO-TEST","12.730"],[4,"JUGADOR-C","11.050"],[5,"JUGADOR-D","9.800"],[6,"JUGADOR-E","8.410"],[7,"JUGADOR-F","7.220"],[8,"JUGADOR-G","6.900"],[9,"JUGADOR-H","5.130"],[10,"JUGADOR-I","4.480"]];
+
+// Copias de envoltura: la misma roca vista al otro lado del borde, solo dentro de la franja.
+function withGhosts(list,FW){const out=[];for(const o of list)for(const dx of [-FW,0,FW])for(const dy of [-H,0,H]){
+  const cx=o.x+dx,cy=o.y+dy,r=o.r||3;if(cx<-BAND-r||cx>FW+BAND+r||cy<-BAND-r||cy>H+BAND+r)continue;out.push({...o,x:cx,y:cy,ghost:dx!==0||dy!==0})}return out}
+// Desplazamiento toroidal más corto (para indicadores y radar).
+function torus(o,FW,s){let dx=o.x-s.x,dy=o.y-s.y;dx-=FW*Math.round(dx/FW);dy-=H*Math.round(dy/H);return [dx,dy]}
+
+// ── Mundo ──
+// opt: FW, band (franja visible), box (recorte jugable), hideShip, wire (rocas que tapan la nave → solo aristas),
+//      silhouette (silueta de la nave siempre encima), plate, monument, extra (mallas), ship, rocks, bullets, flame, shadows
+function drawWorld(x,k,cam,opt){
+  const FW=opt.FW,s=opt.ship;
+  x.save();x.beginPath();x.rect(cam.vx,cam.vy,cam.vw,cam.vh);x.clip();
+  x.fillStyle=SURF;x.fillRect(cam.vx,cam.vy,cam.vw,cam.vh);
+  const fillW=(pts,fill,stroke,lw,box=null,dash=null)=>{const w=clipBox(pts,box);if(w.length<3)return;const c=clipNear(w.map(p=>cam.toCam(p)),cam.near);if(c.length<3)return;
+    if(dash)x.setLineDash(dash);k.poly(c.map(p=>cam.proj(p)),fill,stroke,lw);x.setLineDash([])};
+  const seg=(a,b,col,lw,dash=null)=>{let A=cam.toCam(a),B=cam.toCam(b);if(A[2]<cam.near&&B[2]<cam.near)return;
+    if(A[2]<cam.near){const t=(cam.near-A[2])/(B[2]-A[2]);A=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,cam.near]}
+    if(B[2]<cam.near){const t=(cam.near-B[2])/(A[2]-B[2]);B=[B[0]+(A[0]-B[0])*t,B[1]+(A[1]-B[1])*t,cam.near]}
+    const p=cam.proj(A),q=cam.proj(B);x.strokeStyle=col;x.lineWidth=lw;x.setLineDash(dash||[]);x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);x.stroke();x.setLineDash([])};
+  // suelo exterior 2400×2400 con rejilla cada 48
+  const cx0=FW/2,cy0=H/2,G=1200;
+  for(let gx=-G;gx<G;gx+=400)for(let gy=-G;gy<G;gy+=400)fillW([[cx0+gx,cy0+gy,0],[cx0+gx+400,cy0+gy,0],[cx0+gx+400,cy0+gy+400,0],[cx0+gx,cy0+gy+400,0]],BG,null);
+  for(let g=-G;g<=G;g+=48){seg([cx0+g,cy0-G,0],[cx0+g,cy0+G,0],LINE,1);seg([cx0-G,cy0+g,0],[cx0+G,cy0+g,0],LINE,1)}
+  // franja de envoltura (TERCERA y PRIMERA): suelo #6e8677 rayado #2f3b34 cada 24 y borde discontinuo
+  if(opt.band){const B=BAND,rects=[[-B,FW+B,H,H+B],[-B,FW+B,-B,0],[-B,0,0,H],[FW,FW+B,0,H]];
+    for(const r of rects){fillW([[r[0],r[2],0.2],[r[1],r[2],0.2],[r[1],r[3],0.2],[r[0],r[3],0.2]],SCREEN,null);
+      for(let c=r[0]+r[2];c<=r[1]+r[3];c+=24){const xa=Math.max(r[0],c-r[3]),xb=Math.min(r[1],c-r[2]);if(xb>xa)seg([xa,c-xa,0.3],[xb,c-xb,0.3],LINE,1)}}
+    fillW([[-B,-B,0.4],[FW+B,-B,0.4],[FW+B,H+B,0.4],[-B,H+B,0.4]],null,INK,2,null,[8,6])}
+  // suelo del campo
+  fillW([[0,0,0.5],[FW,0,0.5],[FW,H,0.5],[0,H,0.5]],SCREEN,INK,2);
+  // sombras: el contorno 2D exacto en el suelo (rocas #2f3b34, nave #000)
+  const box=opt.box;
+  const rocks=(opt.rocks||[]).map(o=>({o,m:rockM(o.x,o.y,o.r,o.s,o.spin||0)}));
+  if(opt.shadows!==false){for(const {m} of rocks)fillW(m.equator.map(p=>[p[0],p[1],1]),LINE,null,0,box);
+    if(s&&!opt.hideShip)fillW(shipOutline(s.x,s.y,s.hd,1.2),INK,null,0,box)}
+  // objetos ordenados de lejos a cerca
+  const objs=[...horizonM(FW),...(opt.walls===false?[]:wallsM(FW)),...(opt.extra||[])];
+  if(opt.monument)objs.push(...monumentM(opt.monument[0],opt.monument[1]));
+  const wireSet=new Set();
+  if(opt.wire&&s){const eye=cam.eye,ship=[s.x,s.y,ZF];
+    for(const {o,m} of rocks){const c=[o.x,o.y,ZF],v=sub(ship,eye),t=Math.max(0,Math.min(1,dot(sub(c,eye),v)/dot(v,v)));const d=Math.hypot(...sub(c,add(eye,mul(v,t))));if(d<o.r*0.6+6&&t>0.05)wireSet.add(m)}}
+  for(const {m} of rocks)objs.push(m);
+  if(s&&!opt.hideShip){objs.push(shipM(s.x,s.y,s.hd,s.roll||0));if(opt.flame)objs.push(flameM(s.x,s.y,s.hd,opt.flame))}
+  const items=[];
+  for(const o of objs)for(const f of o.faces){
+    let n=norm(cross(sub(f[1],f[0]),sub(f[2],f[0])));const fc=mul(f.reduce((a,p)=>add(a,p),[0,0,0]),1/f.length);
+    if(dot(n,sub(fc,o.center))<0)n=mul(n,-1);
+    const jug=["roca","nave","llama","bala"].includes(o.tag);
+    const wire=wireSet.has(o);
+    if(!wire&&dot(n,sub(cam.eye,fc))<=0)continue;
+    const cc=f.map(p=>cam.toCam(p));const depth=cc.reduce((a,c)=>a+c[2],0)/cc.length;
+    items.push({depth,draw:()=>wire?fillW(f,null,INK,1.5,jug?box:null,[5,4]):fillW(f,tone(n,o.kind),INK,o.lw,jug?box:null)});
+    if(o.tag==="monolito"&&opt.plate&&Math.abs(n[1]+1)<1e-3)items.push({depth:depth-0.01,draw:()=>opt.plate(cam)});
+  }
+  items.sort((a,b)=>b.depth-a.depth).forEach(i=>i.draw());
+  // balas y silueta de la nave: siempre encima (depthTest: false en la escena real)
+  for(const b of (opt.bullets||[])){const m=bulletM(b[0],b[1]);const its=[];for(const f of m.faces){let n=norm(cross(sub(f[1],f[0]),sub(f[2],f[0])));const fc=mul(f.reduce((a,p)=>add(a,p),[0,0,0]),1/3);if(dot(n,sub(fc,m.center))<0)n=mul(n,-1);if(dot(n,sub(cam.eye,fc))<=0)continue;its.push({d:f.reduce((a,p)=>a+cam.toCam(p)[2],0)/3,f,n})}
+    its.sort((a,b)=>b.d-a.d).forEach(i=>fillW(i.f,tone(i.n,"oscuro"),INK,1.5,box))}
+  if(s&&!opt.hideShip&&opt.silhouette!==false)fillW(shipOutline(s.x,s.y,s.hd),null,INK,2,box);
+  x.restore();
+}
+function rankingPlate(x,k,MON,rows,highlight,title="ASTEROIDES",state=null){return (cam)=>{
+  const fy=MON[1]-20.5,cs=[[MON[0]-108,fy,338],[MON[0]+108,fy,338],[MON[0]-108,fy,50],[MON[0]+108,fy,50]].map(p=>cam.toCam(p));
+  if(cs.some(q=>q[2]<cam.near))return;const TL=cam.proj(cs[0]),TR=cam.proj(cs[1]),BL=cam.proj(cs[2]);
+  x.save();x.setTransform((TR[0]-TL[0])/480,(TR[1]-TL[1])/480,(BL[0]-TL[0])/640,(BL[1]-TL[1])/640,TL[0],TL[1]);
+  plateContent(x,k,rows,highlight,title,state);x.restore()}}
+function plateContent(x,k,rows,highlight,title,state){
+  x.fillStyle=SURF;x.fillRect(0,0,480,640);x.strokeStyle=INK;x.lineWidth=6;x.strokeRect(3,3,474,634);
+  k.t(title,240,64,26,INK,"center");x.fillStyle=INK;x.fillRect(30,88,420,6);
+  if(state){state.split("\n").forEach((l,i)=>k.t(l,240,300+i*44,22,INK,"center"));return}
+  rows.forEach((r,i)=>{const y=134+i*48;
+    if(i===highlight){x.fillStyle=INK;x.fillRect(18,y-32,444,44)}
+    const col=i===highlight?SURF:INK;k.t(String(r[0]),48,y,20,col,"right");k.t(r[1],70,y,20,col);k.t(r[2],452,y,20,col,"right")})}
+
+// ── Cámaras (cifras de spec-a.md) ──
+function generalCam(FW,vx,vy,vw,vh,fov=40,pitch=30){const th=pitch*Math.PI/180,c=[FW/2,H/2,0];
+  const fits=(d)=>{const cam=makeCam([c[0],c[1]-d*Math.sin(th),d*Math.cos(th)],c,fov,vx,vy,vw,vh);
+    for(const p of [[0,0,72],[FW,0,72],[0,H,72],[FW,H,72],[0,0,0],[FW,0,0],[0,H,0],[FW,H,0]]){const q=cam.proj(cam.toCam(p));if(q[0]<vx+8||q[0]>vx+vw-8||q[1]<vy+8||q[1]>vy+vh-8)return null}return cam};
+  let lo=200,hi=5000;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fits(m))hi=m;else lo=m}return fits(hi)}
+function terceraCam(s,vx,vy,vw,vh){const d=[Math.cos(s.hd),Math.sin(s.hd),0];return makeCam(add(add([s.x,s.y,ZF],mul(d,-110)),[0,0,70]),add([s.x,s.y,ZF],mul(d,120)),65,vx,vy,vw,vh)}
+function primeraCam(s,vx,vy,vw,vh){const d=[Math.cos(s.hd),Math.sin(s.hd),0],e=add([s.x,s.y,ZF+5],mul(d,4));return makeCam(e,add(e,[d[0]*100,d[1]*100,-10.5]),80,vx,vy,vw,vh,1)}
+function libreCam(FW,vx,vy,vw,vh,az=-2.25,polDeg=60,dist=900,c=null){const pol=polDeg*Math.PI/180;c=c||[FW/2,H/2,40];
+  return makeCam([c[0]+dist*Math.sin(pol)*Math.cos(az),c[1]+dist*Math.sin(pol)*Math.sin(az),c[2]+dist*Math.cos(pol)],c,50,vx,vy,vw,vh)}
+function rankingCam(MON,vx,vy,vw,vh){return makeCam([MON[0]+60,MON[1]-600,210],[MON[0],MON[1],190],45,vx,vy,vw,vh)}
+
+// ── HUD 3D: mismos valores y posiciones que el HUD 2D, con placa #6e8677 ──
+function traceShip2(x,px,py,ang,kk){const P=[[14,0],[-10,-9],[-6,0],[-10,9]].map(p=>[px+(p[0]*Math.cos(ang)-p[1]*Math.sin(ang))*kk,py+(p[0]*Math.sin(ang)+p[1]*Math.cos(ang))*kk]);
+  x.beginPath();P.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath()}
+function hud3(x,k,cam,s,FW,o={}){const L=(v)=>v*s,vx=cam.vx,vy=cam.vy,sz=Math.max(6,Math.round(12*s));
+  x.save();x.beginPath();x.rect(cam.vx,cam.vy,cam.vw,cam.vh);x.clip();
+  x.font=F(sz);const w1=x.measureText(HUDV.score).width,lv="NIVEL "+HUDV.level,w2=x.measureText(lv).width;
+  x.fillStyle=SCREEN;x.fillRect(vx+L(8),vy+L(8),w1+L(8),L(19));k.t(HUDV.score,vx+L(12),vy+L(22),sz);
+  x.fillStyle=SCREEN;x.fillRect(vx+cam.vw-L(12)-w2-L(4),vy+L(8),w2+L(8),L(19));k.t(lv,vx+cam.vw-L(12),vy+L(22),sz,INK,"right");
+  x.fillStyle=SCREEN;x.fillRect(vx+L(8),vy+L(34),L(18*HUDV.lives+4),L(20));
+  x.strokeStyle=INK;x.lineWidth=Math.max(1,1.5*s);for(let i=0;i<HUDV.lives;i++){traceShip2(x,vx+L(12+8+i*18),vy+L(44),-Math.PI/2,0.6*s);x.stroke()}
+  if(o.label){const lw=x.measureText(o.label).width;const bx=vx+cam.vw/2-lw/2-L(6),by=vy+cam.vh-L(30);
+    x.fillStyle=SCREEN;x.fillRect(bx,by,lw+L(12),L(20));x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(bx,by,lw+L(12),L(20));k.t(o.label,vx+cam.vw/2,by+L(15),sz,INK,"center")}
+  if(o.radar)radar(x,k,vx+L(12+28),vy+cam.vh-L(12+28),L(28),o.radar,s);
+  if(o.cross){const cx=vx+cam.vw/2,cy=vy+cam.vh/2;x.strokeStyle=INK;x.lineWidth=2;[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>{x.beginPath();x.moveTo(cx+d[0]*L(4),cy+d[1]*L(4));x.lineTo(cx+d[0]*L(12),cy+d[1]*L(12));x.stroke()})}
+  x.restore()}
+// Radar de proximidad: octógono de 8 sectores (arriba = hacia donde apunta la nave); sector negro = roca a < 120.
+function radar(x,k,cx,cy,R,lit,s){x.fillStyle=SCREEN;x.fillRect(cx-R-4*s,cy-R-4*s,2*R+8*s,2*R+8*s);
+  for(let i=0;i<8;i++){const a0=-Math.PI/2-(i*45+22.5)*Math.PI/180,a1=-Math.PI/2-(i*45-22.5)*Math.PI/180;
+    k.poly([[cx,cy],[cx+R*Math.cos(a0),cy+R*Math.sin(a0)],[cx+R*Math.cos(a1),cy+R*Math.sin(a1)]],lit[i]?INK:SCREEN,INK,Math.max(1,1.5*s))}
+  const r2=R*0.42;k.poly([...Array(8)].map((_,i)=>[cx+r2*Math.cos(Math.PI/8+i*Math.PI/4),cy+r2*Math.sin(Math.PI/8+i*Math.PI/4)]),SCREEN,INK,Math.max(1,1.5*s));
+  x.strokeStyle=INK;x.lineWidth=Math.max(1,1.5*s);traceShip2(x,cx,cy,-Math.PI/2,0.55*s);x.stroke()}
+function radarSectors(s,rocks,FW){const lit=Array(8).fill(false);for(const o of rocks){const [dx,dy]=torus(o,FW,s);if(Math.hypot(dx,dy)-o.r>=120)continue;
+  let rel=Math.atan2(dy,dx)-s.hd;rel=Math.atan2(Math.sin(rel),Math.cos(rel));lit[((Math.round(rel/(Math.PI/4))%8)+8)%8]=true}return lit}
+// Indicadores del kit: triángulo negro de 14 px en el borde, hacia la roca más cercana fuera de cuadro (máx. 8).
+function markers(x,k,cam,s,FW,rocks){const cx=cam.vx+cam.vw/2,cy=cam.vy+cam.vh/2,m=18*s.k;
+  const list=rocks.map(o=>{const [dx,dy]=torus(o,FW,s.ship||SHIP);return {p:[(s.ship||SHIP).x+dx,(s.ship||SHIP).y+dy,ZF],d:Math.hypot(dx,dy)-o.r}}).sort((a,b)=>a.d-b.d).slice(0,8);
+  for(const it of list){const c=cam.toCam(it.p);let sx,sy;
+    if(c[2]>cam.near){[sx,sy]=cam.proj(c);if(sx>cam.vx&&sx<cam.vx+cam.vw&&sy>cam.vy&&sy<cam.vy+cam.vh)continue}
+    let dx=c[0],dy=-c[1];if(c[2]>cam.near){dx=sx-cx;dy=sy-cy}
+    const a=Math.atan2(dy,dx),hw=cam.vw/2-m,hh=cam.vh/2-m,t=Math.min(hw/Math.abs(Math.cos(a)||1e-6),hh/Math.abs(Math.sin(a)||1e-6));
+    const px=cx+Math.cos(a)*t,py=cy+Math.sin(a)*t,L=14*s.k;const near=it.d<120;
+    k.poly([[px+Math.cos(a)*L,py+Math.sin(a)*L],[px+Math.cos(a+2.4)*L*0.8,py+Math.sin(a+2.4)*L*0.8],[px+Math.cos(a-2.4)*L*0.8,py+Math.sin(a-2.4)*L*0.8]],INK,INK,near?3:1)}}
+// Vista 2D de referencia (la del juego, sin cambios).
+function draw2D(x,k,vx,vy,S,FW=480){const s=S/480;x.save();x.beginPath();x.rect(vx,vy,S*FW/480,S);x.clip();
+  x.fillStyle=SCREEN;x.fillRect(vx,vy,S*FW/480,S);const P=(px,py)=>[vx+px*s,vy+(H-py)*s];
+  for(const o of ROCKS){const {n,rad}=rockShape(o.r,o.s);x.strokeStyle=INK;x.lineWidth=(o.r>30?3:o.r>16?2:1.5)*s;
+    for(const dx of [-FW,0,FW])for(const dy of [-H,0,H]){x.beginPath();for(let i=0;i<n;i++){const a=i*2*Math.PI/n,p=P(o.x+dx+Math.cos(a)*rad[i],o.y+dy+Math.sin(a)*rad[i]);i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])}x.closePath();x.stroke()}}
+  const sp=P(SHIP.x,SHIP.y);x.lineWidth=2*s;traceShip2(x,sp[0],sp[1],-SHIP.hd,s);x.stroke();
+  x.fillStyle=INK;for(const b of BULLETS){const p=P(b[0],b[1]);x.fillRect(p[0]-2*s,p[1]-2*s,4*s,4*s)}
+  const sz=Math.max(6,Math.round(12*s));k.t(HUDV.score,vx+12*s,vy+22*s,sz);k.t("NIVEL "+HUDV.level,vx+S*FW/480-12*s,vy+22*s,sz,INK,"right");
+  x.lineWidth=1.5*s;for(let i=0;i<HUDV.lives;i++){traceShip2(x,vx+(20+i*18)*s,vy+44*s,-Math.PI/2,0.6*s);x.stroke()}
+  x.restore()}
+function scan(x,sx,sy,sw,sh){x.fillStyle="rgba(0,0,0,0.08)";for(let yy=sy;yy<sy+sh;yy+=4)x.fillRect(sx,yy,sw,1)}
+function wrapText(l,n){const out=[];let cur="";for(const w of l.split(" ")){if((cur+" "+w).trim().length>n){out.push(cur);cur=w}else cur=(cur+" "+w).trim()}if(cur)out.push(cur);return out}
+
+document.fonts.load(F(12)).then(()=>{
+const FW=480,MON=[FW/2,H+600];
+const sceneOpt=(extra)=>Object.assign({FW,ship:SHIP,rocks:ROCKS,bullets:BULLETS,monument:MON,plate:null,flame:11},extra);
+
+// ───────────── Imagen 1: las cuatro cámaras ─────────────
+if(N===1){const c=document.getElementById("c1"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1530);
+k.t("ASTEROIDES 3D · LA MISMA JUGADA DESDE LAS 4 CÁMARAS (TECLA C)",40,48,16);
+k.t("Nave en el centro apuntando arriba a la derecha, 9 rocas (una cruza el borde de arriba), 3 balas, una roca mediana justo detrás.",40,76,8);
+const plate=rankingPlate(x,k,MON,ROWS,-1);
+// GENERAL grande
+const GS=560;k.rect(40,100,GS+16,GS+16,SURF,INK,2);
+const gc=generalCam(FW,48,108,GS,GS);drawWorld(x,k,gc,sceneOpt({box:[0,FW,0,H],plate}));hud3(x,k,gc,GS/480,FW,{label:"GENERAL"});scan(x,48,108,GS,GS);
+k.t("1) GENERAL",40,700,10);
+// 2D de referencia
+const RS=300;k.rect(640,100,RS+16,RS+16,SURF,INK,2);draw2D(x,k,648,108,RS);scan(x,648,108,RS,RS);
+k.t("2D DE REFERENCIA",968,124,10);x.fillStyle=INK;x.fillRect(968,134,272,2);
+k.lines(["La vista 2D no cambia.","Mismas reglas, teclas,","puntuación y campo lógico","(480 de alto, ancho del","spec 09). La roca que cruza","el borde de arriba asoma","por el de abajo: el campo","envuelve."],968,160,7,19);
+k.lines(["GENERAL: todo el campo, quieta, inclinada 30° desde la vertical, FOV 40°.",
+ "Recorta en los bordes del campo, como el 2D (sin franja de envoltura).",
+ "Encuadra las 4 esquinas a la altura máxima (72 = 48 + 24) con 8 px.",
+ "Sin indicadores ni radar: lo ve todo. Inicial con movimiento reducido.",
+ "",
+ "PLANO DE VUELO z = 48: nave, rocas y balas flotan a 48 sobre el",
+ "suelo; ninguna toca la pared baja del kit (16). En el suelo, la",
+ "SOMBRA de cada figura es su contorno 2D exacto (rocas #2f3b34,",
+ "nave #000): la posición real en el plano del juego, desde cualquier ángulo.",
+ "",
+ "El monumento del ranking está lejos, detrás del borde de arriba",
+ "(y lógica -600), de cara al campo; se ve al fondo en todas."],640,450,7,19);
+// TERCERA, PRIMERA, LIBRE
+const S=372,row=730,xs=[40,446,852];const sc=S/480;
+const views=[
+ ["2) TERCERA","TERCERA",terceraCam(SHIP,xs[0]+8,row+8,S,S),{band:true,box:[-BAND,FW+BAND,-BAND,H+BAND],rocks:withGhosts(ROCKS,FW),bullets:withGhosts(BULLETS.map(b=>({x:b[0],y:b[1],r:3})),FW).map(b=>[b.x,b.y]),wire:true,plate},true,true,false,
+  ["Detrás y encima de la nave: 110 atrás,","70 arriba, mira 120 por delante, FOV 65°.","Gira con la nariz (amortiguado 0,15 s).","Franja de envoltura de 160: se ve lo que","hay al otro lado del borde (la roca de","abajo asoma arriba). Indicador de la roca","de detrás y radar abajo a la izquierda."]],
+ ["3) PRIMERA","PRIMERA",primeraCam(SHIP,xs[1]+8,row+8,S,S),{band:true,box:[-BAND,FW+BAND,-BAND,H+BAND],rocks:withGhosts(ROCKS,FW),bullets:withGhosts(BULLETS.map(b=>({x:b[0],y:b[1],r:3})),FW).map(b=>[b.x,b.y]),hideShip:true,plate},true,true,true,
+  ["Desde la cabina: ojo 4 por delante del","centro y 5 sobre el plano de vuelo,","mira 6° hacia abajo, FOV 80°, near 1.","La nave se oculta; mira en el centro.","Lo de atrás no se ve: indicadores en el","borde (contorno de 3 px si está a menos","de 120) y radar de 8 sectores."]],
+ ["4) LIBRE","LIBRE",libreCam(FW,xs[2]+8,row+8,S,S),{box:[0,FW,0,H],plate},false,true,false,
+  ["Órbita con el ratón alrededor del campo","(izquierdo gira, rueda acerca; 150-1.600,","polar 5°-85°). Recorta como la general.","Con radar (sin indicadores). Sin imán.","Se puede ir al monumento en mitad de la","partida."]]];
+views.forEach((v,i)=>{const ox=xs[i];k.rect(ox,row,S+16,S+16,SURF,INK,2);const cam=v[2];
+  drawWorld(x,k,cam,sceneOpt(v[3]));
+  if(v[4])markers(x,k,cam,{k:sc,ship:SHIP},FW,ROCKS);
+  hud3(x,k,cam,sc,FW,{label:v[1],radar:v[5]?radarSectors(SHIP,ROCKS,FW):null,cross:v[6]});scan(x,ox+8,row+8,S,S);
+  k.t(v[0],ox,row+S+42,10);k.lines(v[7],ox,row+S+66,7,18)});
+// ayudas
+const ay=1324;k.t("AYUDAS DE VISIÓN (TERCERA, PRIMERA Y LIBRE). NINGUNA CAMBIA LAS REGLAS",40,ay,10);
+k.rect(40,ay+14,1200,170,SURF,LINE,2);
+const lit=radarSectors(SHIP,ROCKS,FW);radar(x,k,110,ay+100,52,lit,1.9);
+k.lines(["RADAR (HUD, abajo izquierda): 8 sectores de 45°,","arriba = hacia donde apunta la nave. Un sector se","pone negro si una roca está a menos de 120 (borde","de la roca, distancia toroidal). Aquí: detrás","(mediana a 80) y a la derecha (mediana a 113)."],190,ay+44,7,19);
+k.lines(["INDICADORES (kit): triángulo negro de 14 px en el","borde de la pantalla, hacia las 8 rocas más cercanas","fuera de cuadro; contorno de 3 px a menos de 120.","Apuntan a la copia más cercana (por el borde","que envuelve si es más corto)."],620,ay+44,7,19);
+k.t("Datos de ejemplo. Sin balanceo ni sacudidas en la variante A.",190,ay+158,7,INK2);
+}
+
+// ───────────── Imagen 2: modelos low-poly ─────────────
+if(N===2){const c=document.getElementById("c2"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1560);
+k.t("ASTEROIDES 3D · MODELOS LOW-POLY (CARAS EN LA PALETA, ARISTAS NEGRAS)",40,48,15);
+k.t("Cada modelo sale de la forma 2D del juego: desde arriba se ve exactamente el contorno del 2D (la colisión no cambia).",40,76,8);
+// panel de modelo: objetos centrados en el origen a ZF
+const panel=(px,py,pw,ph,meshes,eye,target,fov,cap)=>{k.rect(px,py,pw,ph,SCREEN,INK,2);const cam=makeCam(eye,target,fov,px+2,py+2,pw-4,ph-28);
+  x.save();x.beginPath();x.rect(px+2,py+2,pw-4,ph-4);x.clip();const its=[];
+  for(const m of meshes)for(const f of m.faces){let n=norm(cross(sub(f[1],f[0]),sub(f[2],f[0])));const fc=mul(f.reduce((a,p)=>add(a,p),[0,0,0]),1/f.length);if(dot(n,sub(fc,m.center))<0)n=mul(n,-1);if(dot(n,sub(cam.eye,fc))<=0)continue;
+    its.push({d:f.reduce((a,p)=>a+cam.toCam(p)[2],0)/f.length,f,n,m})}
+  its.sort((a,b)=>b.d-a.d).forEach(i=>k.poly(i.f.map(p=>cam.proj(cam.toCam(p))),tone(i.n,i.m.kind),INK,2));
+  x.restore();k.t(cap,px+10,py+ph-10,7)};
+const sec=(y,t)=>{k.t(t,40,y,11);x.fillStyle=INK;x.fillRect(40,y+10,1200,2)};
+// NAVE
+sec(110,"NAVE (OSCURO) · 8 TRIÁNGULOS · 24 × 18 × 9");
+const sm=shipM(0,0,0,0,0),fl=flameM(0,0,0,11);
+panel(40,130,250,220,[sm],[-40,-46,40],[0,0,0],30,"3/4 desde atrás");
+panel(300,130,250,220,[sm,fl],[34,-50,26],[-4,0,0],30,"de lado, con llama");
+panel(560,130,250,220,[shipM(0,0,0,18*Math.PI/180,0)],[60,30,46],[0,0,0],30,"alabeo 18° al girar");
+k.lines(["Ecuador = contorno 2D: nariz (14,0), alas","(-10,±9), muesca (-6,0). Lomo (-3,0,+6) y","quilla (-3,0,-3). Material \"oscuro\":","arriba #2f3b34, lados #0e1511 / #000.",
+ "Sombra: el contorno en #000 en el suelo.","Silueta del contorno en negro 2 px","SIEMPRE ENCIMA (depthTest false):","nunca la tapa una roca.",
+ "Parpadeo invulnerable: regla del 2D.","Llama: pirámide \"oscuro\" de 3 caras,","largo 8-14 (11 fijo con mov. reducido)."],830,150,7,18);
+// ROCAS
+sec(390,"ROCAS (CLARO) · BIPIRÁMIDE FACETADA SOBRE EL CONTORNO 2D · 6n TRIÁNGULOS (n = 8-11)");
+const rg=rockM(0,0,40,11,0),rm=rockM(0,0,20,15,0),rp=rockM(0,0,10,17,0);
+const Z=(m)=>{m.faces=m.faces.map(f=>f.map(p=>[p[0],p[1],p[2]-ZF]));m.center=[0,0,0];return m};
+panel(40,410,280,240,[Z(rockM(0,0,40,11,0))],[110,-150,120],[0,0,0],32,"grande r 40 · 3/4");
+panel(330,410,280,240,[Z(rockM(0,0,40,11,0))],[0,-205,30],[0,0,0],32,"grande · de lado");
+panel(620,410,200,240,[Z(rockM(0,0,20,15,0))],[60,-80,60],[0,0,0],32,"mediana r 20");
+panel(830,410,170,240,[Z(rockM(0,0,10,17,0))],[30,-40,30],[0,0,0],32,"pequeña r 10");
+k.lines(["Ecuador: los 8-11 puntos","del juego (0,75-1,15 r).","Anillos a 0,55 del radio","y ±0,42 de alto; vértices","a ±0,6 r. Grande: 48 de","alto (z 24 a 72).","Sombra #2f3b34 = contorno.","Quietas en A. SOLO B: giro","en z de 0,3-0,9 rad/s (nada","con movimiento reducido)."],1012,430,7,18);
+// BALA, sombras, franja
+sec(690,"BALA (OSCURO) · OCTAEDRO r 3 · SIEMPRE ENCIMA      SOMBRAS Y FRANJA DE ENVOLTURA");
+panel(40,710,200,200,[Z(bulletM(0,0,3))],[9,-12,8],[0,0,0],30,"bala (8 caras)");
+k.lines(["El cuadrado de 4×4 del","2D pasa a octaedro.","Hasta 5 a la vez","(regla del juego)."],254,740,7,18);
+// esquema de sombras vista cenital
+k.rect(470,710,770,200,SURF,LINE,2);
+{const cam=makeCam([240,140,520],[240,240,0],38,480,716,360,188);
+ drawWorld(x,k,cam,{FW:480,ship:SHIP,rocks:withGhosts(ROCKS,480),bullets:[],band:true,box:[-BAND,480+BAND,-BAND,H+BAND],walls:true,flame:0,silhouette:false});}
+k.lines(["Desde arriba se ve el 2D:","sombras = contornos del","2D. Alrededor, la","franja de 160 (rayada","#2f3b34, borde","discontinuo) repite lo","que hay al otro lado.","Solo en TERCERA y","PRIMERA."],856,740,7,18);
+// LECTURA invulnerable
+sec(950,"LECTURA: NAVE INVULNERABLE ENCIMA DE UNA ROCA GRANDE (EL FALLO DE LA PROPUESTA ANTERIOR)");
+const sInv={x:250,y:260,hd:HD},rInv=[{x:243,y:247,r:40,s:11},{x:330,y:380,r:20,s:16}];
+const p1=terceraCam(sInv,48,978,372,300);k.rect(40,970,388,316,SURF,INK,2);
+drawWorld(x,k,p1,{FW:480,ship:sInv,rocks:rInv,bullets:[],box:[0,480,0,H],silhouette:false,flame:0});
+const tcam=makeCam(add(add([sInv.x,sInv.y,ZF],mul([Math.cos(HD),Math.sin(HD),0],-110)),[0,0,70]),add([sInv.x,sInv.y,ZF],mul([Math.cos(HD),Math.sin(HD),0],120)),65,464,978,372,300);
+k.rect(456,970,388,316,SURF,INK,2);
+drawWorld(x,k,tcam,{FW:480,ship:sInv,rocks:rInv,bullets:[],box:[0,480,0,H],wire:true,flame:0});
+k.t("SIN AYUDA: la roca tapa la nave",40,1308,8);k.t("CON AYUDA (VARIANTES A Y B)",456,1308,8);
+k.lines(["1) La silueta de la nave (su","contorno, 2 px negro) se dibuja","siempre encima.","2) Una roca entre la cámara y","la nave pasa a SOLO ARISTAS","discontinuas (sin caras).","3) La sombra #000 de la nave","sigue en el suelo.","Ninguna cambia la colisión."],866,996,7,19);
+// SOLO VARIANTE B
+const by=1340;k.rect(40,by,1200,200,SURF,INK,2,[10,6]);k.t("SOLO VARIANTE B",60,by+28,11);
+const shards=[];const R=rng(5);for(let i=0;i<6;i++){const a=i*Math.PI/3+0.3,d=26+R()*16,cx=Math.cos(a)*d,cy=Math.sin(a)*d,s=7;
+  shards.push(pyramidM([[cx-s,cy-s*0.6,-4],[cx+s,cy-s*0.4,-4],[cx,cy+s,-3]],[cx+R()*4,cy,s+2],"claro","frag"))}
+panel(60,by+40,230,150,shards,[60,-110,90],[0,0,0],38,"esquirlas (6 tetraedros)");
+const deb=[icoM(-40,0,0,30,"oscuro","d",0.7),icoM(40,30,10,20,"oscuro","d",0.8)];
+panel(300,by+40,230,150,deb,[0,-200,80],[0,10,0],38,"cinturón de escombros");
+k.lines(["Esquirlas: al romperse una roca, 6 tetraedros","\"claro\" de r/4 salen 0,5 s a 80-140 u/s.","Nave perdida: sus 4 caras de arriba se separan","0,8 s y la cámara tiembla 0,25 s (4 u).",
+ "Cinturón: 20 rocas de decorado \"oscuro\" a 700-950","del centro, una vuelta cada 240 s. Marco de cabina","en PRIMERA. Anillo de proximidad en el suelo.","Nada de esto con movimiento reducido (salvo el marco)."],560,by+56,7,18);
+}
+
+// ───────────── Imagen 3: monumento del ranking ─────────────
+if(N===3){const c=document.getElementById("c3"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1350);
+k.t("ASTEROIDES 3D · EL MONUMENTO DEL RANKING Y EL VIAJE AL TERMINAR",40,48,16);
+k.t("Escenario en pantalla completa panorámica (campo de 853 × 480, spec 09) visto con la cámara LIBRE.",40,76,8);
+const PW=853,PM=[PW/2,H+600],k2=PW/480;
+const procks=ROCKS.map(o=>({...o,x:o.x*k2})),ps={...SHIP,x:SHIP.x*k2};
+const vx=48,vy=108,vw=1184,vh=560;k.rect(40,100,vw+16,vh+16,SURF,INK,2);
+const lc=makeCam([PW/2+560,-720,640],[PW/2,H/2+380,110],40,vx,vy,vw,vh);
+const debris=[];for(let i=0;i<20;i++){const a=i*2*Math.PI/20+0.2,d=700+((i*97)%250);debris.push(icoM(PW/2+d*Math.cos(a),H/2+d*Math.sin(a),40+((i*53)%160),18+((i*31)%40),"oscuro","dec",0.75))}
+drawWorld(x,k,lc,{FW:PW,ship:ps,rocks:procks,bullets:BULLETS.map(b=>[b[0]*k2,b[1]]),monument:PM,plate:rankingPlate(x,k,PM,ROWS,2),box:[0,PW,0,H],flame:11,extra:debris});
+const s3=vw/PW*0.75;hud3(x,k,lc,1.15,PW,{label:"LIBRE",radar:radarSectors(ps,procks,PW)});scan(x,vx,vy,vw,vh);
+k.rect(vx+vw-300,vy+10,290,40,SURF,INK,2,[6,4]);k.t("SOLO VARIANTE B:",vx+vw-290,vy+27,8);k.t("rocas \"oscuro\" del cinturón",vx+vw-290,vy+43,7);
+k.lines(["MONUMENTO del kit (peana 300 × 80 × 24, monolito 240 × 340 × 40, placa 216 × 288) en x = W/2, y lógica = -600: detrás del borde de",
+ "arriba, fuera del campo y de la franja de envoltura (160), de cara al campo. Con el campo ancho se recoloca en x = W/2 (fieldResize)."],40,712,7,19);
+// pose de ranking
+const ry=770,RS=470;k.rect(40,ry,RS+16,RS+16,SURF,INK,2);
+const rc=rankingCam(MON,48,ry+8,RS,RS);drawWorld(x,k,rc,{FW:480,ship:SHIP,rocks:ROCKS,bullets:[],monument:MON,plate:rankingPlate(x,k,MON,ROWS,2),box:[0,480,0,H],flame:0});scan(x,48,ry+8,RS,RS);
+const mx=56,mw=200,mh=150,my=ry+RS-mh-6;k.rect(mx,my,mw,mh,SURF,INK,3);k.t("FIN DEL JUEGO",mx+mw/2,my+24,8,INK,"center");
+k.t("12.730",mx+mw/2,my+50,12,INK,"center");k.t("TU NOMBRE",mx+12,my+74,6,INK2);k.rect(mx+12,my+80,mw-24,22,SCREEN,INK,2);k.t("USUARIO-TEST",mx+18,my+96,7);
+k.rect(mx+12,my+110,mw-24,26,INK,INK,2);k.t("GUARDAR PUNTUACIÓN",mx+mw/2,my+127,6,SURF,"center");
+k.lines(["POSE DE RANKING: ojo (W/2 + 60, y 0, z 210),","mira a (W/2, -600, 190), FOV 45°. Modal de la","cabina en 3D: sin velo, abajo a la izquierda."],40,ry+RS+40,7,18);
+// planta del viaje
+const px0=560,py0=ry;k.t("PLANTA: VIAJE DE CÁMARA AL TERMINAR (1,2 S; INSTANTÁNEO CON MOV. REDUCIDO)",px0,py0+4,8);
+k.rect(px0,py0+16,680,270,SURF,LINE,2);
+const z=0.17,ox=px0+200,oy=py0+175;const P=(wx,ly)=>[ox+(wx-240)*z,oy+(ly-240)*z]; // ly = y lógica (arriba = 0)
+k.poly([P(-160,-160),P(640,-160),P(640,640),P(-160,640)],null,INK,1);
+k.poly([P(0,0),P(480,0),P(480,480),P(0,480)],SCREEN,INK,2);k.t("CAMPO",P(-170,240)[0],P(-170,240)[1]+4,7,INK,"right");
+const mp=P(240,-600);k.rect(mp[0]-42,mp[1]-8,84,16,BG,INK,2);k.t("MONUMENTO",mp[0]+50,mp[1]+4,7);
+const sp=P(250,220);x.fillStyle=INK;x.beginPath();x.arc(sp[0],sp[1],5,0,7);x.fill();k.t("NAVE",sp[0]-8,sp[1]-6,6,INK,"right");
+const tp=P(250-55,220+95);x.beginPath();x.arc(tp[0],tp[1],5,0,7);x.fill();k.t("TERCERA",tp[0]-8,tp[1]+12,6,INK,"right");
+const rp=P(300,0);x.beginPath();x.arc(rp[0],rp[1],6,0,7);x.fill();k.t("RANKING",rp[0]+10,rp[1]+4,7);
+x.strokeStyle=INK;x.lineWidth=2;x.setLineDash([6,4]);x.beginPath();x.moveTo(tp[0],tp[1]);x.quadraticCurveTo(tp[0]+60,tp[1]-10,rp[0],rp[1]);x.stroke();x.setLineDash([]);
+k.arrow(rp[0],rp[1],mp[0]+6,mp[1]+10,[3,3]);k.t("franja 160",P(-150,640)[0]+4,P(-150,640)[1]-6,6);
+k.lines(["1) Fin de partida: la cámara sale de","   la que estaba puesta (aquí TERCERA).","2) Viaja 1,2 s (smoothstep) a la pose","   de RANKING, sobre el borde de arriba.","3) Mira al monumento de frente.","4) JUGAR DE NUEVO: escena nueva y","   vuelta a la cámara elegida."],px0+330,py0+50,7,20);
+// estados de la placa
+const sy2=ry+300;k.t("ESTADOS DE LA PLACA (MISMOS DATOS QUE /SALON-DE-LA-FAMA, SIN CACHÉ)",px0,sy2,8);
+const plates=[[null,"CARGANDO"],[null,"NO SE PUDO\nCARGAR"],[null,"SIN\nPUNTUACIONES"],["hl",""]];
+plates.forEach((p,i)=>{const bx=px0+i*172,by=sy2+14,sc2=0.3;x.save();x.translate(bx,by);x.scale(sc2,sc2);
+  if(p[0]==="hl")plateContent(x,k,[...ROWS.slice(0,9),[10,"JUGADOR-I","4.480"]],-1,"ASTEROIDES",null);else plateContent(x,k,[],-1,"ASTEROIDES",p[1]);x.restore();
+  if(p[0]==="hl"){x.save();x.translate(bx,by);x.scale(sc2,sc2);x.fillStyle=INK;x.fillRect(18,600,444,34);k.t("TU PUNTUACIÓN · 1.230",240,626,18,SURF,"center");x.restore()}});
+k.lines(["Fila recién guardada invertida (barra #000, texto #8aa293);","si no entra en el top 10, fila 11 \"TU PUNTUACIÓN\".","Nombres de la placa: datos de ejemplo."],px0,sy2+228,7,18);
+}
+document.title="listo";
+});
+</script></body></html>

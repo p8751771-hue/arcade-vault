@@ -1,0 +1,363 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#748c7d}canvas{display:none}canvas.on{display:block}</style></head><body>
+<canvas id="c1" width="1280" height="1760" data-alto="1760"></canvas>
+<canvas id="c2" width="1280" height="1740" data-alto="1740"></canvas>
+<canvas id="c3" width="1280" height="1580" data-alto="1580"></canvas>
+<script>
+// BLOQUES 3D · imágenes de propuesta. Solo los 6 tonos de la marca (spec 04).
+// El 3D se ilustra con una proyección en perspectiva hecha a mano en Canvas 2D
+// (sin WebGL): vértices reales, caras ordenadas por profundidad, tono por cara
+// cuantizado como el material del kit, aristas negras.
+const INK="#000000",INK2="#0e1511",LINE="#2f3b34",SCREEN="#6e8677",BG="#748c7d",SURF="#8aa293";
+const F=(s)=>`${s}px "Press Start 2P", monospace`;
+const N=Math.min(3,Math.max(1,Number(new URLSearchParams(location.search).get("img")||"1")));
+document.getElementById("c"+N).classList.add("on");
+
+function kit(x){
+  const t=(s,px,py,sz,col=INK,al="left")=>{x.font=F(sz);x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py)};
+  const rect=(bx,by,w,h,fill,stroke,lw=2,dash=null)=>{if(fill){x.fillStyle=fill;x.fillRect(bx,by,w,h)}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.setLineDash(dash||[]);x.strokeRect(bx+lw/2,by+lw/2,w-lw,h-lw);x.setLineDash([])}};
+  const poly=(pts,fill,stroke,lw=2)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.lineJoin="round";x.stroke()}};
+  const arrow=(x1,y1,x2,y2,dash=null)=>{x.strokeStyle=INK;x.fillStyle=INK;x.lineWidth=2;x.setLineDash(dash||[]);x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();x.setLineDash([]);const a=Math.atan2(y2-y1,x2-x1);x.beginPath();x.moveTo(x2,y2);x.lineTo(x2-10*Math.cos(a-0.45),y2-10*Math.sin(a-0.45));x.lineTo(x2-10*Math.cos(a+0.45),y2-10*Math.sin(a+0.45));x.closePath();x.fill()};
+  const lines=(arr,px,py,sz=7,gap=17,col=INK)=>arr.forEach((l,i)=>t(l,px,py+i*gap,sz,col));
+  return {t,rect,poly,arrow,lines};
+}
+
+// ─────────────── Mini motor 3D de ilustración ───────────────
+// Escena de BLOQUES: x a la derecha, y hacia el fondo (lejos de quien mira la
+// torre de frente), z hacia arriba. 1 unidad = 1 px lógico. Pozo: x ∈ [-120,120],
+// z ∈ [24,504], y ∈ [-12,12]. Columna i → x = -120 + 24i + 12; fila j → z = 492 - 24j.
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=(a)=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const LIGHT=norm([-0.35,0.45,0.82]);
+function tone(n,kind){if(kind==="pantalla")return SCREEN;if(kind==="tinta")return INK;const d=dot(n,LIGHT);
+  if(kind==="oscuro")return d>=0.75?LINE:d>=0.35?INK2:INK;
+  return d>=0.75?SURF:d>=0.35?BG:LINE}
+
+function makeCam(eye,target,fovDeg,vx,vy,vw,vh,sx=0,sy=0){
+  const f=norm(sub(target,eye));let r=cross(f,[0,0,1]);if(Math.hypot(...r)<1e-6)r=[1,0,0];r=norm(r);const u=cross(r,f);
+  const focal=(vh/2)/Math.tan(fovDeg*Math.PI/360);
+  return {eye,target,fov:fovDeg,f,r,u,focal,vx,vy,vw,vh,near:2,
+    toCam(p){const v=sub(p,eye);return [dot(v,r),dot(v,u),dot(v,f)]},
+    proj(c){return [vx+vw/2+sx+c[0]/c[2]*focal,vy+vh/2+sy-c[1]/c[2]*focal]}};
+}
+function clipNear(pts,near){const out=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
+  const ai=a[2]>=near,bi=b[2]>=near;if(ai)out.push(a);
+  if(ai!==bi){const t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}}return out}
+// Encaja una caja en un rectángulo de pantalla: distancia mínima en la dirección `dir`.
+function fitCam(b0,b1,dir,fov,vx,vy,vw,vh,rect){
+  rect=rect||[vx+8,vy+8,vx+vw-8,vy+vh-8];
+  const c=[(b0[0]+b1[0])/2,(b0[1]+b1[1])/2,(b0[2]+b1[2])/2];
+  const sx=(rect[0]+rect[2])/2-(vx+vw/2),sy=(rect[1]+rect[3])/2-(vy+vh/2);
+  const cs=[];for(const X of[b0[0],b1[0]])for(const Y of[b0[1],b1[1]])for(const Z of[b0[2],b1[2]])cs.push([X,Y,Z]);
+  const mk=d=>makeCam(add(c,mul(dir,d)),c,fov,vx,vy,vw,vh,sx,sy);
+  const ok=d=>{const cam=mk(d);return cs.every(p=>{const q=cam.toCam(p);if(q[2]<cam.near)return false;const s=cam.proj(q);return s[0]>=rect[0]&&s[0]<=rect[2]&&s[1]>=rect[1]&&s[1]<=rect[3]})};
+  let lo=1,hi=30000;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(ok(m))hi=m;else lo=m}return mk(hi)}
+
+function mesh(faces,center,kind="claro",o={}){return {faces,center,kind,bias:o.bias||0,front:o.front??-1,dotAt:o.dotAt||null,noStroke:!!o.noStroke}}
+function boxM(cx,cy,z0,sx,sy,sz,kind,o){const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z1=z0+sz;const P=(a,b,c)=>[a,b,c];
+  return mesh([[P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1)],[P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0)],[P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x0,y1,z0),P(x0,y1,z1),P(x0,y0,z1)],[P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)]],[cx,cy,z0+sz/2],kind,o)}
+function prismM(n,r,cx,cy,z0,h,rot,kind,o,sy=1){const b=[],tp=[];for(let i=0;i<n;i++){const a=rot+i*2*Math.PI/n;b.push([cx+r*Math.cos(a),cy+r*sy*Math.sin(a),z0]);tp.push([cx+r*Math.cos(a),cy+r*sy*Math.sin(a),z0+h])}
+  const f=[b.slice().reverse(),tp];for(let i=0;i<n;i++){const j=(i+1)%n;f.push([b[i],b[j],tp[j],tp[i]])}return mesh(f,[cx,cy,z0+h/2],kind,o)}
+function pyramidM(base,apex,kind,o){const f=[base.slice()];for(let i=0;i<base.length;i++)f.push([base[i],base[(i+1)%base.length],apex]);
+  const c=mul(base.reduce((s,p)=>add(s,p),[0,0,0]),1/base.length);return mesh(f,[c[0],c[1],(c[2]+apex[2])/2],kind,o)}
+function xformM(m,fn){m.faces=m.faces.map(f=>f.map(fn));m.center=fn(m.center);return m}
+
+// Celda (pieza que cae y asentadas: el mismo modelo). Cubo 22 + botón 12×12×3 en la cara frontal.
+function cellM(cx,cy,cz,s=1,kind="claro"){return [boxM(cx,cy,cz-11*s,22*s,22*s,22*s,kind),boxM(cx,cy-12.5*s,cz-6*s,12*s,3*s,12*s,kind,{bias:-2})]}
+const CX=(i)=>-120+24*i+12, CZ=(j)=>492-24*j;
+function pieceInfo(p){const w=p.m[0].length,h=p.m.length,top=504-24*p.y,bottom=top-24*h;const cols=[];
+  for(let i=0;i<w;i++)if(p.m.some(r=>r[i]))cols.push(p.x+i);
+  return {cx:-120+24*(p.x+w/2),top,bottom,cz:(top+bottom)/2,cols}}
+
+// Torre: zócalo, jambas en sillares, remates, muro trasero, fondo con puntos, muescas.
+function towerM(st,opt={}){const o=[],dark=opt.dark||(()=>false);
+  o.push(boxM(0,-12,0,304,48,24,"claro",{bias:50}));o.push(boxM(0,24,0,304,24,24,"claro",{bias:60}));
+  {const mw=boxM(0,18,24,272,12,480,"claro",{bias:-2000});mw.faces.splice(0,1);o.push(mw)} // sin cara frontal: la tapa el fondo del pozo
+  for(const sx of[-128,128]){for(let b=0;b<5;b++)o.push(boxM(sx,-4,24+b*96,16,32,96,"claro"));
+    if(!opt.dintel)o.push(pyramidM([[sx-8,-20,504],[sx+8,-20,504],[sx+8,12,504],[sx-8,12,504]],[sx,-4,528],"claro"))}
+  if(opt.dintel){o.push(boxM(0,-4,504,304,32,16,"claro"));for(const sx of[-128,128])o.push(pyramidM([[sx-8,-20,520],[sx+8,-20,520],[sx+8,12,520],[sx-8,12,520]],[sx,-4,544],"claro"))}
+  for(let j=0;j<20;j++)for(let i=0;i<10;i++){const x0=-120+24*i,z1=504-24*j;
+    o.push(mesh([[[x0,12,z1],[x0+24,12,z1],[x0+24,12,z1-24],[x0,12,z1-24]]],[x0+12,40,z1-12],"pantalla",{bias:30,noStroke:true,dotAt:(i>0&&j>0)?[x0,11.9,z1]:null}))}
+  if(st){st.board.forEach((r,j)=>r.forEach((v,i)=>{if(v)o.push(...cellM(CX(i),0,CZ(j),1,dark(j)?"oscuro":"claro"))}));
+    if(st.piece&&!opt.noPiece){const p=st.piece;p.m.forEach((r,j)=>r.forEach((v,i)=>{if(v)o.push(...cellM(CX(p.x+i),0,CZ(p.y+j)))}));
+      if(!opt.noMarks)for(const c of pieceInfo(p).cols){const x0=CX(c);o.push(mesh([[[x0-7,-32,24.5],[x0+7,-32,24.5],[x0,-18,24.5]]],[x0,-25,0],"tinta",{bias:-5}))}}}
+  return o}
+function horizonM(){const o=[];for(let i=0;i<16;i++){const a=i*2*Math.PI/16+0.1,cx=1100*Math.cos(a),cy=100+1100*Math.sin(a);
+  const h=60+((i*53)%121),r=120+((i*37)%60);const b=[0,1,2,3].map(k=>{const aa=a+Math.PI/4+k*Math.PI/2;return [cx+r*Math.cos(aa),cy+r*Math.sin(aa),0]});
+  o.push(pyramidM(b,[cx+((i*17)%30)-15,cy,h],"oscuro"))}return o}
+// Monumento del ranking (kit base) en (430, 220), girado -20° hacia la torre.
+const MON=[430,220],MTH=-20*Math.PI/180;
+const monX=(p)=>{const c=Math.cos(MTH),s=Math.sin(MTH);return [MON[0]+c*p[0]-s*p[1],MON[1]+s*p[0]+c*p[1],p[2]]};
+function monumentM(){const out=[];
+  out.push(xformM(prismM(8,150,0,0,0,12,Math.PI/8,"oscuro",{},0.27),monX));out.push(xformM(prismM(8,128,0,0,12,12,Math.PI/8,"oscuro",{},0.25),monX));
+  const x0=-120,x1=120,y0=-20,y1=20,z0=24,z1=324,zt=364;const P=(a,b,c)=>[a,b,c];
+  out.push(xformM(mesh([[P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1)],[P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x0,y1,z0),P(x0,y1,z1),P(x0,y0,z1)],[P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)],
+    [P(x0,y0,z1),P(x1,y0,z1),P(0,y0,zt)],[P(x0,y1,z1),P(x1,y1,z1),P(0,y1,zt)],
+    [P(x0,y0,z1),P(0,y0,zt),P(0,y1,zt),P(x0,y1,z1)],[P(x1,y0,z1),P(0,y0,zt),P(0,y1,zt),P(x1,y1,z1)]],[0,0,180],"claro",{front:0}),monX));
+  return out}
+const PLATE=[monX([-108,-20.5,338]),monX([108,-20.5,338]),monX([-108,-20.5,50])];
+
+function drawScene(x,k,cam,objs,opt={}){
+  const {plate=null,ground=true,horizon=true,lw=2,sky=SURF}=opt;
+  x.save();x.beginPath();x.rect(cam.vx,cam.vy,cam.vw,cam.vh);x.clip();
+  x.fillStyle=sky;x.fillRect(cam.vx,cam.vy,cam.vw,cam.vh);
+  const fillW=(pts,fill,stroke,l)=>{const c=clipNear(pts.map(p=>cam.toCam(p)),cam.near);if(c.length<3)return;k.poly(c.map(p=>cam.proj(p)),fill,stroke,l)};
+  const seg=(a,b,col,l)=>{let A=cam.toCam(a),B=cam.toCam(b);if(A[2]<cam.near&&B[2]<cam.near)return;
+    if(A[2]<cam.near){const t=(cam.near-A[2])/(B[2]-A[2]);A=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,cam.near]}
+    if(B[2]<cam.near){const t=(cam.near-B[2])/(A[2]-B[2]);B=[B[0]+(A[0]-B[0])*t,B[1]+(A[1]-B[1])*t,cam.near]}
+    const p=cam.proj(A),q=cam.proj(B);x.strokeStyle=col;x.lineWidth=l;x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);x.stroke()};
+  if(ground){const G0=-1200,G1=1200;
+    for(let gx=G0;gx<G1;gx+=480)for(let gy=G0;gy<G1;gy+=480)fillW([[gx,gy,0],[gx+480,gy,0],[gx+480,gy+480,0],[gx,gy+480,0]],BG,null);
+    for(let g=G0;g<=G1;g+=48){seg([g,G0,0],[g,G1,0],LINE,1);seg([G0,g,0],[G1,g,0],LINE,1)}}
+  const all=horizon?[...horizonM(),...objs]:objs;const items=[];
+  for(const o of all)o.faces.forEach((f,fi)=>{
+    let n=norm(cross(sub(f[1],f[0]),sub(f[2],f[0])));const fc=mul(f.reduce((s,p)=>add(s,p),[0,0,0]),1/f.length);
+    if(dot(n,sub(fc,o.center))<0)n=mul(n,-1);
+    if(dot(n,sub(cam.eye,fc))<=0)return;
+    const depth=cam.toCam(fc)[2]+o.bias;
+    items.push({depth,draw:()=>{fillW(f,tone(n,o.kind),o.noStroke?null:INK,lw);
+      if(o.dotAt){const d=o.dotAt;fillW([[d[0]-1,d[1],d[2]+1],[d[0]+1,d[1],d[2]+1],[d[0]+1,d[1],d[2]-1],[d[0]-1,d[1],d[2]-1]],LINE,null)}}});
+    if(plate&&fi===o.front)items.push({depth:depth-0.5,draw:()=>plate(cam)});
+  });
+  items.sort((a,b)=>b.depth-a.depth).forEach(i=>i.draw());
+  x.restore();
+}
+
+// Placa del monumento (CanvasTexture 480×640) con transformación afín sobre la cara frontal.
+const ROWS=[[1,"JUGADOR-A","18.400"],[2,"JUGADOR-B","15.120"],[3,"JUGADOR-C","11.050"],[4,"JUGADOR-D","9.800"],[5,"JUGADOR-E","8.410"],[6,"JUGADOR-F","7.220"],[7,"USUARIO-TEST","4.860"],[8,"JUGADOR-G","4.130"],[9,"JUGADOR-H","3.900"],[10,"JUGADOR-I","2.480"]];
+function plateTex(x,k,mode,hl){x.fillStyle=SURF;x.fillRect(0,0,480,640);x.strokeStyle=INK;x.lineWidth=6;x.strokeRect(3,3,474,634);
+  k.t("BLOQUES",240,64,28,INK,"center");x.fillStyle=INK;x.fillRect(30,88,420,6);
+  if(mode==="ok")ROWS.forEach((r,i)=>{const y=134+i*48;if(i===hl){x.fillStyle=INK;x.fillRect(18,y-32,444,44)}
+    const col=i===hl?SURF:INK;k.t(String(r[0]),48,y,20,col,"right");k.t(r[1],70,y,20,col);k.t(r[2],452,y,20,col,"right")});
+  else{const L=mode==="error"?["NO SE PUDO","CARGAR"]:mode==="vacio"?["SIN","PUNTUACIONES"]:["CARGANDO"];L.forEach((l,i)=>k.t(l,240,300+i*44,24,INK,"center"))}}
+function plateOn(x,k,mode="ok",hl=-1){return (cam)=>{const cs=PLATE.map(p=>cam.toCam(p));if(cs.some(q=>q[2]<cam.near))return;
+  const TL=cam.proj(cs[0]),TR=cam.proj(cs[1]),BL=cam.proj(cs[2]);
+  x.save();x.setTransform((TR[0]-TL[0])/480,(TR[1]-TL[1])/480,(BL[0]-TL[0])/640,(BL[1]-TL[1])/640,TL[0],TL[1]);plateTex(x,k,mode,hl);x.restore()}}
+
+// ───── Estado de ejemplo: la misma jugada en todas las imágenes ─────
+const STACK=["..........","..........","..........","..........","..........","..........","..........","..........","..........","..........",
+"..........","..........","..........","........#.","#......##.","##..#.###.","###.######","####.#####","#########.","##.#######"];
+const toB=(rows)=>rows.map(r=>[...r].map(c=>c==="#"?1:0));
+const ST={board:toB(STACK),piece:{m:[[0,1,0],[1,1,1]],x:4,y:3},next:{m:[[0,0,1],[1,1,1]]},score:"4.860",lines:"23",level:"3",lives:1};
+const OVER=["..........","....##....","#.######.#","##.#######","########.#","#####.####",".#########","######.###","###.######","#######.##",
+"##.#######","####.#####","#########.","#.########",".####.####","######.###","###.######","#######.##","####.#####","##.#######"];
+const STO={board:toB(OVER),piece:{m:[[1,1],[1,1]],x:4,y:0},next:{m:[[1,1,1,1]]},score:"4.860",lines:"23",level:"3",lives:0};
+
+// ───── Cámaras (cifras de spec-a.md) ─────
+const GBOX=[[-152,-36,0],[152,36,528]];
+const GDIR=norm([-Math.sin(18*Math.PI/180)*Math.cos(10*Math.PI/180),-Math.cos(18*Math.PI/180)*Math.cos(10*Math.PI/180),Math.sin(10*Math.PI/180)]);
+function layoutFor(Wl){if(Wl>=600){const bx=Math.round((Wl-240)/2);return {W:Wl,boardX:bx,left:bx/2,right:bx+240+(Wl-bx-240)/2,wide:true,m:72}}
+  const off=(Wl-480)/2;return {W:Wl,boardX:40+off,left:370+off,right:370+off,wide:false,m:32}}
+function generalCam(vx,vy,vw,vh,L){const s=vw/L.W;const rect=[vx+(L.boardX-L.m)*s,vy+8*s,vx+(L.boardX+240+L.m)*s,vy+472*s];
+  return fitCam(GBOX[0],GBOX[1],GDIR,30,vx,vy,vw,vh,rect)}
+function terceraPose(st){const p=pieceInfo(st.piece),x0=clamp(p.cx,-60,60);return {eye:[x0,-300,p.cz+90],look:[x0,0,p.cz-110],fov:60}}
+function primeraPose(st){const p=pieceInfo(st.piece);return {eye:[p.cx,-90,p.top+40],look:[p.cx,0,p.bottom-40],fov:75}}
+const LT=[0,12,264];
+function librePose(az,pol,dist){az*=Math.PI/180;pol*=Math.PI/180;return {eye:[LT[0]+dist*Math.sin(pol)*Math.cos(az),LT[1]+dist*Math.sin(pol)*Math.sin(az),LT[2]+dist*Math.cos(pol)],look:LT,fov:50}}
+const RANK={eye:[MON[0]-Math.sin(-MTH)*0+(-0.342)*560,MON[1]+(-0.940)*560,230],look:[423,201,194],fov:45};
+const camOf=(pose,vx,vy,vw,vh)=>makeCam(pose.eye,pose.look,pose.fov,vx,vy,vw,vh);
+
+// ───── HUD (mismas posiciones que el HUD 2D, placa #6e8677) ─────
+function cell2d(x,px,py,size){x.fillStyle=INK;x.fillRect(px+1,py+1,size-2,size-2);const ins=Math.round(size*5/24);x.strokeStyle=LINE;x.lineWidth=1;x.strokeRect(px+ins+0.5,py+ins+0.5,size-2*ins-1,size-2*ins-1)}
+function hud(x,k,vx,vy,s,st,L,opt={}){
+  const pos=L.wide?{score:40,level:120,lives:200,next:40,nextPiece:60,lines:170}:{next:40,nextPiece:60,lines:150,score:216,level:282,lives:348};
+  const plateT=(t,px,py,sz)=>{x.font=F(sz*s);const w=x.measureText(t).width;x.fillStyle=SCREEN;x.fillRect(vx+px*s-w/2-4*s,vy+(py-sz)*s-4*s,w+8*s,(sz+8)*s);k.t(t,vx+px*s,vy+py*s,sz*s,INK,"center")};
+  const lab=(t,px,py)=>{if(opt.noPlate){k.t(t,vx+px*s,vy+py*s,10*s,INK,"center")}else plateT(t,px,py,10)};
+  const val=(t,px,py)=>{if(opt.noPlate){k.t(t,vx+px*s,vy+(py+26)*s,14*s,INK,"center")}else plateT(t,px,py+26,14)};
+  lab("SIGUIENTE",L.right,pos.next);
+  const nw=st.next.m[0].length*18,nh=st.next.m.length*18;if(!opt.noPlate){x.fillStyle=SCREEN;x.fillRect(vx+(L.right-nw/2-4)*s,vy+(pos.nextPiece-4)*s,(nw+8)*s,(nh+8)*s)}
+  st.next.m.forEach((r,j)=>r.forEach((v,i)=>{if(v)cell2d(x,vx+(L.right-nw/2+i*18)*s,vy+(pos.nextPiece+j*18)*s,18*s)}));
+  lab("LÍNEAS",L.right,pos.lines);val(st.lines,L.right,pos.lines);
+  lab("PUNTUACIÓN",L.left,pos.score);val(st.score,L.left,pos.score);
+  lab("NIVEL",L.left,pos.level);val(st.level,L.left,pos.level);
+  lab("VIDAS",L.left,pos.lives);if(st.lives>0){if(!opt.noPlate){x.fillStyle=SCREEN;x.fillRect(vx+(L.left-10)*s,vy+(pos.lives+6)*s,20*s,20*s)}cell2d(x,vx+(L.left-6)*s,vy+(pos.lives+10)*s,12*s)}
+  if(opt.plano)plano(x,k,vx,vy,s,st,L);
+  if(opt.label)camLabel(x,k,vx,vy,s,L,opt.label);
+}
+// PLANO: el tablero entero a 5 px por celda (lo mismo que enseña la vista 2D).
+function planoAt(L){return L.wide?{cx:L.left,ly:262,my:272}:{cx:36,ly:22,my:30}}
+function plano(x,k,vx,vy,s,st,L){const p=planoAt(L);const mx=p.cx-26,my=p.my;
+  x.fillStyle=SCREEN;x.fillRect(vx+(mx-4)*s,vy+(p.ly-14)*s,60*s,(my-p.ly+14+108)*s);
+  x.font=F(10*s);k.t("PLANO",vx+p.cx*s,vy+p.ly*s,10*s,INK,"center");
+  x.fillStyle=SCREEN;x.fillRect(vx+mx*s,vy+my*s,52*s,102*s);x.strokeStyle=INK;x.lineWidth=Math.max(1,2*s);x.strokeRect(vx+(mx+1)*s,vy+(my+1)*s,50*s,100*s);
+  const fillC=(i,j)=>{x.fillStyle=INK;x.fillRect(vx+(mx+1+i*5+0.5)*s,vy+(my+1+j*5+0.5)*s,4*s,4*s)};
+  st.board.forEach((r,j)=>r.forEach((v,i)=>{if(v)fillC(i,j)}));
+  if(st.piece&&st.lives>0)st.piece.m.forEach((r,j)=>r.forEach((v,i)=>{if(v)fillC(st.piece.x+i,st.piece.y+j)}))}
+function camLabel(x,k,vx,vy,s,L,label){const sz=12*s;x.font=F(sz);const lw=x.measureText(label).width;const cx=vx+(L.boardX+120)*s,by=vy+440*s;
+  x.fillStyle=SCREEN;x.fillRect(cx-lw/2-6*s,by,lw+12*s,22*s);x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(cx-lw/2-6*s,by,lw+12*s,22*s);k.t(label,cx,by+17*s,sz,INK,"center")}
+// Indicador en el borde (kit base): triángulo negro de 14 px lógicos hacia lo que no se ve.
+function marker(x,k,cam,p3,s,near){const cx=cam.vx+cam.vw/2,cy=cam.vy+cam.vh/2,m=18*s;const c=cam.toCam(p3);let sx,sy;
+  if(c[2]>cam.near){[sx,sy]=cam.proj(c);if(sx>cam.vx&&sx<cam.vx+cam.vw&&sy>cam.vy&&sy<cam.vy+cam.vh)return false}
+  let dx=c[2]>cam.near?sx-cx:c[0],dy=c[2]>cam.near?sy-cy:-c[1];
+  const a=Math.atan2(dy,dx),hw=cam.vw/2-m,hh=cam.vh/2-m,t=Math.min(hw/Math.abs(Math.cos(a)||1e-6),hh/Math.abs(Math.sin(a)||1e-6));
+  const px=cx+Math.cos(a)*t,py=cy+Math.sin(a)*t,L=14*s;
+  k.poly([[px+Math.cos(a)*L,py+Math.sin(a)*L],[px+Math.cos(a+2.4)*L*0.8,py+Math.sin(a+2.4)*L*0.8],[px+Math.cos(a-2.4)*L*0.8,py+Math.sin(a-2.4)*L*0.8]],INK,INK,near?3:1);return [px,py]}
+function scan(x,sx,sy,sw,sh){x.fillStyle="rgba(0,0,0,0.08)";for(let yy=sy;yy<sy+sh;yy+=4)x.fillRect(sx,yy,sw,1)}
+// Vista 2D de referencia (lo que dibuja hoy lib/arcade/bloques.ts).
+function draw2d(x,k,vx,vy,s,st,L){x.fillStyle=SCREEN;x.fillRect(vx,vy,L.W*s,480*s);const bx=vx+L.boardX*s;
+  x.fillStyle=LINE;for(let j=1;j<20;j++)for(let i=1;i<10;i++)x.fillRect(bx+(i*24-1)*s,vy+(j*24-1)*s,2*s,2*s);
+  st.board.forEach((r,j)=>r.forEach((v,i)=>{if(v)cell2d(x,bx+i*24*s,vy+j*24*s,24*s)}));
+  st.piece.m.forEach((r,j)=>r.forEach((v,i)=>{if(v)cell2d(x,bx+(st.piece.x+i)*24*s,vy+(st.piece.y+j)*24*s,24*s)}));
+  x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(bx,vy,240*s,480*s);hud(x,k,vx,vy,s,st,L,{noPlate:true})}
+
+// Decorado de la variante B.
+function extrasB(st,level){const o=[];
+  // lanzadera con la pieza siguiente (celdas a 0,75)
+  o.push(prismM(6,8,220,-4,0,528,0,"claro"));o.push(boxM(220,-4,528,96,56,8,"claro"));
+  const m=st.next.m,w=m[0].length*18;m.forEach((r,j)=>r.forEach((v,i)=>{if(v)o.push(...cellM(220-w/2+9+i*18,-4,536+(m.length-j)*18-9,0.75))}));
+  // columna de niveles: una piedra por nivel
+  for(let n=0;n<level;n++)o.push(prismM(8,20,-230,-40,n*20,18,Math.PI/8,"claro"));
+  o.push(pyramidM([[-250,-60,level*20],[-210,-60,level*20],[-210,-20,level*20],[-250,-20,level*20]],[-230,-40,level*20+24],"claro"));
+  // ruinas: montones de cubos de 48 en forma de pieza, al fondo
+  const R=[[-560,520,[[0,0],[1,0],[2,0],[1,1]]],[620,600,[[0,0],[0,1],[0,2],[1,0]]],[-300,760,[[0,0],[1,0],[1,1],[2,1]]],[200,820,[[0,0],[1,0],[0,1],[1,1]]],[-820,260,[[0,0],[0,1],[0,2],[0,3]]]];
+  for(const [rx,ry,cs] of R)for(const [a,b] of cs)o.push(boxM(rx+a*50,ry,b*50,46,46,46,"oscuro"));
+  return o}
+function shardsM(cx,cz,n){const o=[];for(let q=0;q<n;q++){const a=q*2.4,r=18+q*9,px=cx+Math.cos(a)*r,pz=cz+Math.sin(a)*r*0.6,py=-30-q*6,e=8;
+  o.push(pyramidM([[px-e,py-e*0.5,pz-e*0.5],[px+e,py-e*0.3,pz-e*0.6],[px+e*0.2,py+e*0.6,pz-e*0.4]],[px+e*0.1,py,pz+e],"claro"))}return o}
+
+document.fonts.load(F(12)).then(()=>{
+const SQ=layoutFor(480),WD=layoutFor(853);
+
+// ═════════════ Imagen 1: las cámaras ═════════════
+if(N===1){const c=document.getElementById("c1"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1760);
+k.t("BLOQUES 3D · LA TORRE Y SUS CUATRO CÁMARAS (TECLA C)",40,48,18);
+k.t("El pozo de 10×20 se levanta como una torre en una plaza. La pieza cae de verdad hacia abajo. Misma jugada en todas las vistas.",40,76,8);
+// 2D de referencia
+k.t("2D (REFERENCIA, NO CAMBIA)",40,108,9);
+k.rect(40,116,316,316,SURF,INK,2);draw2d(x,k,48,124,300/480,ST,SQ);scan(x,48,124,300,300);
+// 16:9 general
+k.t("PANTALLA COMPLETA 16:9 · GENERAL (853×480)",380,108,9);
+const ws=560/853;k.rect(380,116,576,331,SURF,INK,2);
+{const vx=388,vy=124,vw=560,vh=315;const cam=generalCam(vx,vy,vw,vh,WD);drawScene(x,k,cam,[...towerM(ST,{noMarks:true}),...monumentM()],{plate:plateOn(x,k),lw:1.5});hud(x,k,vx,vy,ws,ST,WD,{label:"GENERAL"});scan(x,vx,vy,vw,vh)}
+k.lines(["• La general encaja la torre","  en el hueco del tablero 2D","  (boardX-72 .. boardX+312),","  y el HUD queda donde está","  en 2D (spec 09).",
+ "• En ventana (480) el hueco es","  boardX-32 .. boardX+272.","• Vista desde 18° a la","  izquierda y 10° por encima,","  FOV 30°: se ven las caras","  laterales y las tapas.",
+ "• Monumento a la derecha,","  detrás de la torre."],980,130,7,18);
+
+const S=380,s=S/480;
+const views=[
+ ["GENERAL",(vx,vy)=>generalCam(vx,vy,S,S,SQ),["Toda la torre, quieta.","18° a la izquierda, 10°","por encima, FOV 30°.","Encaja zócalo y remates","en el hueco del tablero","2D con 8 px de margen.","Inicial con movimiento","reducido. Sin ayudas","(ni muescas ni PLANO)."],{}],
+ ["TERCERA",(vx,vy)=>camOf(terceraPose(ST),vx,vy,S,S),["Grúa detrás y encima de","la pieza: a 300 delante","del pozo, 90 por encima,","mira 110 por debajo de","la pieza. x limitada a","±60. FOV 60°. Sigue con","0,15 s. Inicial por","defecto. PLANO + muescas."],{plano:true}],
+ ["PRIMERA",(vx,vy)=>camOf(primeraPose(ST),vx,vy,S,S),["Desde la pieza, mirando","hacia donde cae: ojo a 90","delante y 40 sobre su","cara de arriba; mira 40","por debajo de su base.","FOV 75°. La pieza NO se","oculta (su giro es parte","del juego). PLANO."],{plano:true}],
+ ["LIBRE",(vx,vy)=>camOf(librePose(-55,62,1000),vx,vy,S,S),["Órbita con el ratón","alrededor del centro de","la torre (0, 12, 264):","izquierdo gira, rueda","acerca. 150–1.600, polar","5–85°. Sin imán. Se","visita el monumento.","PLANO + indicador."],{plano:true}]];
+views.forEach((v,i)=>{const col=i%2,row=Math.floor(i/2),ox=40+col*620,oy=480+row*450;
+  k.rect(ox,oy,S+16,S+16,SURF,INK,2);const vx=ox+8,vy=oy+8;const cam=v[1](vx,vy);
+  drawScene(x,k,cam,[...towerM(ST,{noMarks:i===0}),...monumentM()],{plate:plateOn(x,k),lw:i===0?1.5:2});
+  hud(x,k,vx,vy,s,ST,SQ,{label:v[0],plano:v[3].plano});scan(x,vx,vy,S,S);
+  const tx=ox+S+30;k.t((i+1)+") "+v[0],tx,oy+24,10);x.fillStyle=INK;x.fillRect(tx,oy+34,180,2);k.lines(v[2],tx,oy+60,7,19)});
+
+// Ayudas de visión
+const ay=1400;k.t("AYUDAS DE VISIÓN (NO EN LA GENERAL; NO CAMBIAN NINGUNA REGLA)",40,ay,10);
+// 1) PLANO ampliado
+k.rect(40,ay+16,380,320,SURF,LINE,2);
+{const s3=2.2,vx=50,vy=ay+30;plano(x,k,vx,vy,s3,ST,SQ);
+ k.lines(["PLANO (HUD):","el tablero a 5 px","por celda, con la","pieza. Lo mismo","que enseña la","vista 2D: sin","sombra de","aterrizaje ni","más datos.","","Va en TERCERA,","PRIMERA y LIBRE."],236,ay+70,7,18)}
+// 2) muescas
+k.rect(440,ay+16,380,320,SURF,LINE,2);
+{const cam=makeCam([40,-230,150],[12,-10,40],50,448,ay+24,364,240);drawScene(x,k,cam,towerM(ST),{horizon:false});
+ k.lines(["MUESCAS: triángulo negro en la tapa","del zócalo, delante de cada columna que","ocupa la pieza (alinea en perspectiva)."],456,ay+290,7,17)}
+// 3) indicador en la libre
+k.rect(840,ay+16,400,320,SURF,LINE,2);
+{const vx=848,vy=ay+24,vw=384,vh=240;const cam=makeCam([860,-180,260],[470,260,190],45,vx,vy,vw,vh);
+ drawScene(x,k,cam,[...towerM(ST),...monumentM()],{plate:plateOn(x,k)});
+ marker(x,k,cam,[pieceInfo(ST.piece).cx,0,pieceInfo(ST.piece).cz],1.3,false);
+ k.lines(["INDICADOR: en TERCERA, PRIMERA y LIBRE,","si la pieza que cae sale del encuadre,","triángulo en el borde hacia ella."],856,ay+290,7,17)}
+}
+
+// ═════════════ Imagen 2: modelos ═════════════
+if(N===2){const c=document.getElementById("c2"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1740);
+k.t("BLOQUES 3D · MODELOS LOW-POLY",40,48,18);
+k.t("Caras planas con el tono cuantizado del kit (luz fija arriba-izquierda-fondo) y aristas negras. Sin color por pieza.",40,76,8);
+// CELDA desde 3 ángulos
+k.t("CELDA: PIEZA QUE CAE Y BLOQUES ASENTADOS (EL MISMO MODELO, COMO EN 2D)",40,112,10);
+const angs=[["FRENTE-IZQ.",[-0.45,-0.85,0.35]],["DESDE ARRIBA",[-0.15,-0.55,0.82]],["LADO DERECHO",[0.75,-0.55,0.25]]];
+angs.forEach((a,i)=>{const ox=40+i*250,oy=124;k.rect(ox,oy,236,236,SURF,INK,2);
+  const cam=fitCam([-11,-14,0],[11,11,22],norm(a[1]),18,ox+8,oy+8,220,220,[ox+40,oy+40,ox+196,oy+196]);
+  drawScene(x,k,cam,cellM(0,0,11),{ground:false,horizon:false,lw:3});k.t(a[0],ox+118,oy+226,7,INK,"center")});
+{const ox=800,oy=124;k.rect(ox,oy,150,236,SURF,LINE,2);k.t("2D",ox+75,oy+26,8,INK,"center");cell2d(x,ox+75-36,oy+70,72);
+ k.lines(["celda 2D a x3:","relleno negro,","filete #2f3b34"],ox+14,oy+180,7,16)}
+k.lines(["• Cubo 22×22×22 (1 de hueco","  por lado, como en 2D) +","  botón 12×12×3 en la cara","  frontal: el filete de 2D,","  a 5 del borde.",
+ "• 12 + 10 = 22 triángulos.","• Frente #2f3b34, tapa","  #8aa293, lado izq. #748c7d,","  lado der. #2f3b34.","• Aristas #000 2 px."],970,140,7,18);
+// LAS 7 PIEZAS
+k.t("LAS 7 PIEZAS (MISMAS FORMAS QUE SHAPES DE bloques.ts; SE DISTINGUEN POR LA FORMA)",40,404,10);
+const P7=[["I",[[1,1,1,1]]],["O",[[1,1],[1,1]]],["T",[[0,1,0],[1,1,1]]],["S",[[0,1,1],[1,1,0]]],["Z",[[1,1,0],[0,1,1]]],["J",[[1,0,0],[1,1,1]]],["L",[[0,0,1],[1,1,1]]]];
+P7.forEach((p,i)=>{const ox=40+i*172,oy=416;k.rect(ox,oy,160,170,SURF,INK,2);const m=p[1],w=m[0].length,h=m.length;const o=[];
+  m.forEach((r,j)=>r.forEach((v,ii)=>{if(v)o.push(...cellM(ii*24-w*12+12,0,(h-j)*24-12))}));
+  const cam=fitCam([-w*12,-14,0],[w*12,11,h*24],norm([-0.45,-0.85,0.35]),35,ox+6,oy+6,148,140,[ox+18,oy+18,ox+142,oy+130]);
+  drawScene(x,k,cam,o,{ground:false,horizon:false,lw:2});k.t(p[0]+" · "+(m.flat().filter(Boolean).length*22)+" TRI.",ox+80,oy+158,7,INK,"center")});
+// LA TORRE
+const ty=636;k.t("LA TORRE (ESCENARIO DEL CAMPO; NO ES DECORADO: NUNCA SE QUITA)",40,ty,10);
+k.rect(40,ty+12,520,520,SURF,INK,2);
+{const cam=makeCam([-430,-720,560],[0,0,250],38,48,ty+20,504,504);drawScene(x,k,cam,towerM({board:toB(STACK),piece:ST.piece}),{lw:1.5})}
+const T=[["ZÓCALO","304×72×24, \"claro\" + aristas. Suelo del pozo en z = 24; su tapa lleva las muescas."],
+ ["JAMBAS","2 × 5 sillares de 16×32×96 (una junta cada 4 filas: regla de altura). \"Claro\"."],
+ ["REMATES","2 pirámides de base 16×32 y 24 de alto sobre las jambas."],
+ ["MURO TRASERO","272×12×480, \"claro\". Por detrás es la cara #748c7d."],
+ ["FONDO DEL POZO","plano 240×480 en y = 12, #6e8677 plano (sin sombreado, como el suelo del campo del kit) con 171 puntos 2×2 #2f3b34 en los cruces."],
+ ["MUESCAS","triángulo negro de 14 de base y 14 de fondo en la tapa del zócalo, delante de cada columna de la pieza que cae (1–4), apuntando al pozo."],
+ ["EJES","x a la derecha, y hacia el fondo, z arriba. Columna i: x = -120 + 24i + 12. Fila j: z = 492 - 24j. Pozo y ∈ [-12, 12]."]];
+let yy=ty+40;T.forEach(r=>{k.t(r[0],590,yy,8);const words=r[1].split(" ");let line="",ls=[];words.forEach(w=>{if((line+" "+w).length>58){ls.push(line);line=w}else line=line?line+" "+w:w});ls.push(line);k.lines(ls,590,yy+20,7,16);yy+=30+ls.length*16});
+// SOLO VARIANTE B
+const by=1222;k.rect(36,by-26,1208,500,null,INK,2,[8,5]);k.t("SOLO VARIANTE B · ESCENARIO RICO Y EFECTOS",56,by,10);
+k.rect(56,by+12,560,440,SURF,INK,2);
+{const cam=makeCam([-760,-980,640],[0,60,250],40,64,by+20,544,424);
+ drawScene(x,k,cam,[...towerM(ST,{dintel:true}),...extrasB(ST,3),...shardsM(CX(5),CZ(13),6),...monumentM()],{plate:plateOn(x,k),lw:1.5})}
+{const ox=640,oy=by+12;k.rect(ox,oy,180,180,SURF,INK,2);const sh=shardsM(0,0,1).map(m=>xformM(m,p=>sub(p,[18,-30,0])));const cam=fitCam([-8,-8,-8],[8,8,8],norm([-0.5,-0.8,0.4]),25,ox+6,oy+6,168,150,[ox+40,oy+30,ox+140,oy+130]);drawScene(x,k,cam,sh,{ground:false,horizon:false,lw:3});k.t("ESQUIRLA",ox+90,oy+170,7,INK,"center")}
+k.lines(["• DINTEL 304×32×16 sobre las jambas;","  los remates suben a él (arco de entrada).",
+ "• LANZADERA: poste hexagonal r 8 hasta","  z 528 en x = 220 y plataforma 96×56×8;","  encima, la pieza SIGUIENTE en 3D","  (celdas a 0,75). El HUD la sigue","  enseñando igual.",
+ "• COLUMNA DE NIVELES en x = -230: una","  piedra octogonal (r 20, 18 de alto)","  por nivel, con remate. Decorado.",
+ "• RUINAS: 5 montones de cubos de 46 en","  forma de pieza, \"oscuro\", a 520–820","  detrás. Decorado (se quitan en la rebaja).",
+ "• ESQUIRLA: tetraedro de arista ~16,","  una por celda de cada línea borrada,","  0,7 s; pool de 40."],840,by+40,7,17);
+}
+
+// ═════════════ Imagen 3: ranking ═════════════
+if(N===3){const c=document.getElementById("c3"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1580);
+k.t("BLOQUES 3D · EL MONUMENTO DEL RANKING EN LA PLAZA",40,48,18);
+k.t("Monumento del kit en (430, 220), girado 20° hacia la torre. Siempre en el mundo; al terminar la partida la cámara viaja a él.",40,76,8);
+// vista general de la plaza con el viaje
+k.rect(40,96,1200,540,SURF,INK,2);
+const vx=48,vy=104,vw=1184,vh=524;const cam=makeCam([-520,-1150,760],[160,80,180],42,vx,vy,vw,vh);
+const tp=terceraPose(STO);
+drawScene(x,k,cam,[...towerM(STO),...monumentM()],{plate:plateOn(x,k,"ok",6)});
+const sm=(t)=>t*t*(3-2*t);
+x.strokeStyle=INK;x.lineWidth=2;x.setLineDash([8,6]);x.beginPath();
+for(let i=0;i<=20;i++){const p=lerp(tp.eye,RANK.eye,sm(i/20));const q=cam.proj(cam.toCam(p));i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])}x.stroke();x.setLineDash([]);
+const pe=cam.proj(cam.toCam(tp.eye)),pr=cam.proj(cam.toCam(RANK.eye));
+const dotL=(p,l,dx,dy)=>{x.fillStyle=INK;x.beginPath();x.arc(p[0],p[1],6,0,7);x.fill();x.font=F(8);const w=x.measureText(l).width;x.fillStyle=SURF;x.fillRect(p[0]+dx-4,p[1]+dy-12,w+8,18);k.t(l,p[0]+dx,p[1]+dy,8)};
+dotL(pe,"TERCERA (FIN DE PARTIDA)",12,-10);dotL(pr,"POSE DE RANKING",12,20);
+{const q=cam.proj(cam.toCam(lerp(tp.eye,RANK.eye,0.5)));x.font=F(8);const l="VIAJE 1,2 S (SMOOTHSTEP)";const w=x.measureText(l).width;x.fillStyle=SURF;x.fillRect(q[0]-w/2-4,q[1]+14,w+8,18);k.t(l,q[0],q[1]+26,8,INK,"center")}
+// secuencia
+const sy=680;k.t("EL VIAJE: TERCERA > MONUMENTO (INSTANTÁNEO CON MOVIMIENTO REDUCIDO)",40,sy,10);
+const S=380,s=S/480;
+const frames=[["T = 0 S","fin de partida",{eye:tp.eye,look:tp.look,fov:60}],
+ ["T = 0,6 S","a mitad del viaje",{eye:lerp(tp.eye,RANK.eye,0.5),look:lerp(tp.look,RANK.look,0.5),fov:52.5}],
+ ["T = 1,2 S","pose de ranking: 560 delante de la placa, z 230, FOV 45°",RANK]];
+frames.forEach((f,i)=>{const ox=40+i*410,oy=sy+14;k.rect(ox,oy,S+16,S+16,SURF,INK,2);const fx=ox+8,fy=oy+8;
+  const cm=makeCam(f[2].eye,f[2].look,f[2].fov,fx,fy,S,S);drawScene(x,k,cm,[...towerM(STO),...monumentM()],{plate:plateOn(x,k,"ok",i===2?6:-1)});
+  if(i<2)hud(x,k,fx,fy,s,STO,SQ,{});
+  if(i===2){const mx=fx+8,mw=170,mh=136,my=fy+S-mh-8;k.rect(mx,my,mw,mh,SURF,INK,3);k.t("FIN DEL JUEGO",mx+mw/2,my+22,8,INK,"center");k.t("4.860",mx+mw/2,my+46,11,INK,"center");
+    k.t("TU NOMBRE",mx+12,my+66,6,INK2);k.rect(mx+12,my+72,mw-24,20,SCREEN,INK,2);k.t("USUARIO-TEST",mx+18,my+86,6);k.rect(mx+12,my+100,mw-24,24,INK,INK,2);k.t("GUARDADO",mx+mw/2,my+116,7,SURF,"center")}
+  scan(x,fx,fy,S,S);k.t(f[0],ox,oy+S+40,9);k.t(f[1],ox,oy+S+58,7,INK2)});
+// estados de la placa y B
+const by=1170;k.t("ESTADOS DE LA PLACA (KIT BASE)",40,by,10);
+[["ok",6,"TRAS GUARDAR"],["cargando",-1,"CARGANDO"],["error",-1,"SI SUPABASE FALLA"]].forEach((p,i)=>{const ox=40+i*180,oy=by+14;k.rect(ox,oy,164,230,SURF,LINE,2);
+  x.save();x.translate(ox+22,oy+14);x.scale(120/480,160/640);plateTex(x,k,p[0],p[1]);x.restore();k.t(p[2],ox+82,oy+214,6,INK,"center")});
+k.lines(["• Top 10 real de scores (sin caché): fetchTopScoresClient(\"bloques\").","• Tras guardar con éxito se vuelve a pedir: la fila nueva sale","  invertida (o fila 11 \"TU PUNTUACIÓN\" si no entra).",
+ "• Modal de fin sin velo, abajo a la izquierda (kit base).","• Se puede visitar con la LIBRE durante la partida.","• Nombres de la placa: datos de ejemplo."],40,by+272,7,17);
+k.rect(600,by-6,640,320,null,INK,2,[8,5]);k.t("SOLO VARIANTE B · APAGADO DE LA PILA",620,by+18,9);
+{const fx=620,fy=by+32,fw=260,fh=260;const cm=makeCam(tp.eye,tp.look,60,fx,fy,fw,fh);drawScene(x,k,cm,[...towerM(STO,{dark:(j)=>j>=9}),...monumentM()],{plate:plateOn(x,k)});scan(x,fx,fy,fw,fh)}
+k.lines(["Al terminar, la pila pasa a","material \"oscuro\" fila a fila","de abajo arriba (0,6 s, 30 ms","por fila) y después empieza el","viaje de 1,2 s.","","Con movimiento reducido: sin","apagado; viaje instantáneo.","","(Imagen: a mitad, 0,3 s.)"],900,by+50,7,18);
+}
+document.title="listo";
+});
+</script></body></html>

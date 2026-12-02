@@ -1,0 +1,72 @@
+---
+paths:
+  - "lib/arcade/**"
+  - "lib/magnet.ts"
+  - "lib/player-name.ts"
+  - "components/play-screen.tsx"
+  - "components/use-fullscreen.ts"
+  - "components/game-*.tsx"
+  - "components/magnet/**"
+  - "app/juegos/**"
+---
+
+# Canvas games, the cabin, fullscreen and the magnet
+
+Specs 07–14 hold the full rules of each game; this file keeps the contract and the traps.
+
+## Engine contract (`lib/arcade/`)
+
+Each game lives alone; the route and the engine know none of them. `index.ts` → `ARCADE_GAMES` is the only place that maps a `GameId` to a game (a game becomes playable by being added there; `play-screen.tsx` never names a game). It also holds `GAME_HELP: Partial<Record<GameId, GameHelp>>` (type in `help.ts`).
+
+- `engine.ts` → `startGame(factory, canvas, handlers)`: `requestAnimationFrame` loop with `dt` capped at 0.05 s, keyboard (W A S D alias the arrows; `preventDefault` only while the game runs, so the game-over modal and the buttons keep working with the keyboard), pause and `destroy()`. It hands each game the site font from the `--font-press-start` CSS variable (`GameContext.font`).
+- Two directions only: canvas → React through `GameHandlers` (`score` / `lives` / `level` / `over`, called only when the value changes, so React does not render at 60 fps; plus the engine-driven `field`) and React → canvas through `RunningGame` (`setPaused`, `setScreenAspect`, `destroy`). The game owns its state; React owns pause, the game-over modal and saving. P and the PAUSA button are the app's; a game has no pause control.
+- Look: black strokes on `#6e8677` like Asteroides. Games draw their own HUD inside the canvas and the React HUD stays too (same values).
+- Optional game options, all off by default so Asteroides is unchanged:
+  - `wasdAsArrows?: boolean` (default `true`; with `false` A / D reach the game as `"KeyA"` / `"KeyD"` and W / S are ignored).
+  - `pauseOnScreenChange?: boolean` (default `false`; `play-screen.tsx` listens to `fullscreenchange` and moves `running` → `paused`). On in BLOQUES, LADRILLOS, CULEBRA.
+  - `usesPointer?: boolean` (default `false`): the engine listens to `pointermove` / `pointerdown` **on the canvas** (mouse only, left button only; removed in `destroy()`) and fills `GameContext.pointer` (`x` / `y` in logical field coordinates, `moved` / `pressed` reset every frame, also while paused). Listening on the canvas, not `window`, keeps a click on the fullscreen "VENTANA" button from reaching the game. Pointer games get no magnet. Touch does nothing yet.
+  - `resize(width, height)` (wide playfield, spec 09): see below.
+- `lives` stays `number`: a game without lives is still an open gap (BLOQUES uses `lives(1)` / `lives(0)`).
+- **Ordered keys:** `GameContext.pressed: readonly KeyCode[]` is the engine's own per-frame array of presses in arrival order (same data as `hit`). The engine empties it in place (`pressed.length = 0`) every frame, so it must stay the same array; a game must not keep it.
+- Timers and animation clocks only advance in `update` (frozen while paused).
+- F (fullscreen), P (pause) and, for games with help, H are taken by the cabin: a future game that needs one of them must solve that in its own spec.
+
+## Wide playfield (spec 09)
+
+The logical field is always 480 high (`FIELD_HEIGHT`); its width is `clamp(round(480 × screen aspect), 480, 853)` (`FIELD_MIN_WIDTH` / `FIELD_MAX_WIDTH`). The aspect is the window's in fullscreen and 1 windowed. Opt-in per game: the engine only widens the field when the game implements `resize`. `GameContext.W` / `H` are properties of one mutable object, so a game must read `g.W` every time and never copy it. The engine applies the new aspect at the start of the next frame (setting `canvas.width` clears it; the frame redraws) and tells React with `GameHandlers.field`. Asteroides' `resize` remaps `x` proportionally with 1.5 s of invulnerability; before its first `update` it regenerates the wave instead. Windowed and fullscreen scores are therefore not comparable (both are mixed in the rankings, decided in spec 11).
+
+## Cabin (`components/play-screen.tsx`)
+
+- Starts the engine when loading ends (`loaded = phase !== "loading"`), destroys it on restart and unmount, and uses the real final score (`baseScore / 2` and "SIMULAR FIN DE PARTIDA", only when `NODE_ENV !== "production"`, are for games without an entry in `ARCADE_GAMES`).
+- **Saving a score:** "TU NOMBRE" field (uppercase, max 14; prefilled with `av_player_name`, else the simulated session's name, else empty; button disabled while empty; Enter submits) and "GUARDAR PUNTUACIÓN" → `submitScore`. States `idle` → `saving` → `typing` → `done`, or `error` (name kept, "REINTENTAR", `av_player_name` not written). Only a game in `ARCADE_GAMES` writes to the database. Guards: `saving` ref (no double submit) and `saveRun` counter (a response after "JUGAR DE NUEVO" is discarded). A retry after a lost response can duplicate a row (accepted). The P / F / H shortcuts ignore key presses whose target is an `<input>`.
+- `av_player_name` (`lib/player-name.ts`) is not `av_user`: the remembered name belongs to the device; the simulated session will disappear with real auth. Both helpers tolerate a missing or blocked `localStorage`.
+- **Help "?" (spec 14):** with `GAME_HELP[game.id]`, the top bar shows "?" (`aria-label="Ayuda del juego"`) and H toggles `components/game-help-dialog.tsx` (only while `running` / `paused` and with the magnet dialog closed). While open the run is paused (`setPaused(… || helpOpen)`) and P does nothing; opening it cancels an active magnet effect; game over and restart close it. Build the help from the game's own data (like `culebraHelp` from `FOODS`) so it cannot drift from the rules.
+
+## Fullscreen (`components/use-fullscreen.ts`, spec 08)
+
+`useFullscreen<T>()` → `{ ref, supported, active, toggle }`. The whole `<main>` goes fullscreen (so the modal stays visible) but, while `active`, only the canvas is shown (no cabin frame, React HUD, buttons bar, touch pad, vignette / scanlines or "SIMULAR"). Enter: "PANTALLA COMPLETA" buttons or F (ignored when held or with Ctrl / Meta / Alt). Leave: "VENTANA" over the bottom-right corner (bottom, because the canvas draws "NIVEL n" top-right), F or Esc.
+
+- `active` comes from `fullscreenchange`, never from the click. `supported` uses `useSyncExternalStore` (`false` on the server and while hydrating) to avoid a hydration mismatch.
+- With `cacheComponents` Next keeps the previous route hidden instead of unmounting it, and the browser does not leave fullscreen for a hidden element: the hook calls `document.exitFullscreen()` in an effect cleanup.
+- Layout: windowed cabin width `min(100%, 860px, calc(100svh - 170px))`; fullscreen container has the field's `aspect-ratio` and width `min(100vw, calc(100svh * W / H))`. `<main>` takes `bg-crt-bg` because the browser only draws that element. The canvas is never stretched. The aspect is sent with `setScreenAspect` on entering / leaving, on `resize` while in fullscreen (the window size changes after `fullscreenchange`) and when an engine starts.
+- The pause card says "Pulsa P para reanudar" (REANUDAR is hidden). While the game-over modal is open only F works.
+- Wake Lock is requested on entering, released on leaving / unmounting, requested again on `visibilitychange`; a missing or rejected one is ignored.
+
+## Magnet easter egg (spec 10)
+
+Mouse-only; touches neither the engine nor the games. `lib/magnet.ts`, `components/magnet/` (`magnet-layer`, `magnet-halo`, `magnet-dialog`), `public/cursors/iman.svg`. Only over a game in `ARCADE_GAMES` without `usesPointer`, while `running` / `paused`, and only with `(hover: hover) and (pointer: fine)`.
+
+- Flow: `idle` → left mouse click (`button === 0`, `pointerType === "mouse"`) → `active` 10 s → `dialog` → close → `idle`. The state lives in `play-screen.tsx` because the dialog pauses the game (`setPaused(phase === "paused" || magnet === "dialog")`, P ignored while open). A game over cancels the effect and the dialog never opens; restart resets it.
+- `magnet-halo` is a separate 300×300 canvas that copies the game canvas under the pointer and redraws it distorted; the game canvas is never modified. Full strength 8 s, fade 2 s; with `prefers-reduced-motion` (read live) no wobble and no fade.
+- Cursor on a capture layer (`z-[5]`, below the fullscreen exit button); the halo has `pointer-events: none`. The dialog is a child of `<main>` (shows in fullscreen). Its sources follow `.claude/rules/fuentes-citadas.md`; the flat-panel claim is a physics inference.
+
+## Covers
+
+`components/game-cover.tsx` draws 96×56 covers with only four palette tones (`#0e1511`, `#2f3b34`, `#748c7d`, `#8aa293`), lines pixel by pixel (no antialiasing). An id without a branch draws a neutral background.
+
+## Testing notes
+
+- Overriding `Math.random` with `addInitScript` breaks React in `next dev` (buttons stop reacting): use it only to read the canvas and the HUD, test the modal with normal randomness.
+- In the headless MCP browser the PANTALLA COMPLETA button may not enter fullscreen; the F key does.
+- The Playwright MCP browser only allows `localhost:3000`, so the browser insert to `supabase.co` is blocked: verify the UI flow with `page.route`, the real insert with `supabase-js` from Node. Alternative (spec 13): `playwright-core` from the npx cache driving `/usr/bin/google-chrome` headless, which is not limited. Game state is read from canvas pixels.
+- Magnet: use `page.mouse` for hover and clicks; simulate touch by overriding `matchMedia`.

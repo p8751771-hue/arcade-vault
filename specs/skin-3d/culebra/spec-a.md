@@ -1,0 +1,297 @@
+# SPEC ?? — Skin 3D: CULEBRA (variante A)
+
+> **Estado:** Borrador
+> **Depende de:** SPEC 04, SPEC 07, SPEC 08, SPEC 09, SPEC 14, spec base (`specs/skin-3d/base/`)
+> **Fecha:** 2026-12-01
+> **Objetivo:** Convertir el tablero de CULEBRA en un recinto amurallado low-poly que se recorre con las cuatro cámaras del spec base (general, tercera, primera y libre), con la culebra y las 10 comidas como modelos con volumen y el ranking como monumento al norte del recinto, sin cambiar ninguna regla.
+
+---
+
+## Por qué existe este spec
+
+La persona pidió una vista 3D **inmersiva** de cada juego (decisión del 2026-12-01): un mundo que se recorre, modelos low-poly con todas sus caras, varias cámaras y el ranking dentro del mundo. El spec base (`specs/skin-3d/base/`) da el mecanismo común (botones VISTA 3D / CÁMARA, teclas V / C, kit low-poly, cámaras, monumento, HUD, indicadores, carga diferida y fallback). Este spec dice cómo es CULEBRA dentro de ese mecanismo.
+
+CULEBRA es el juego más directo de pasar a 3D: el tablero es una rejilla fija de 20 × 20 casillas, el campo siempre es cuadrado (no implementa `resize`, spec 09) y no usa el ratón. Lo nuevo y lo difícil es la **primera persona**: la culebra gira 90° de golpe en cada paso y las teclas de CULEBRA son **absolutas** (↑ es "hacia arriba del tablero", no "seguir recto"). Este spec mantiene las teclas absolutas y añade una ayuda dentro de la marca, la **rosa de teclas**, para que se entiendan desde cualquier cámara.
+
+Se apoya en el contrato del spec base (`specs/skin-3d/base/`), todavía en `Borrador`: si ese contrato cambia al aprobarse, este spec se ajusta antes de implementarse. No se implementa hasta que el spec base (`specs/skin-3d/base/`) esté `Implementado`.
+
+**Referencia visual:** [`diseno.md`](diseno.md) (aspecto compartido con la variante B) y las imágenes:
+
+- `specs/skin-3d/culebra/assets/culebra-3d-camaras.png`: la misma jugada en 2D y desde las cuatro cámaras, con la rosa de teclas y los indicadores.
+- `specs/skin-3d/culebra/assets/culebra-3d-modelos.png`: cada modelo low-poly desde dos ángulos, con su ficha (la ficha "SOLO VARIANTE B" no es de este spec).
+- `specs/skin-3d/culebra/assets/culebra-3d-ranking.png`: el monumento, la planta del recinto y el viaje de cámara (el recuadro "SOLO VARIANTE B" no es de este spec).
+
+La fuente de las tres es `specs/skin-3d/culebra/assets/propuesta.html`.
+
+---
+
+## Alcance
+
+**Dentro:**
+
+- `lib/arcade/culebra.ts`: `snapshot()` de solo lectura y `export` de las constantes que la escena necesita (`N`, `S`, `HUD`, `FLOAT_OFFSETS`, `FLOAT_STEP`, `BLINK_STEP`). Las reglas, el dibujo 2D y los avisos no cambian.
+- `lib/arcade/3d/culebra.ts`: la escena (`culebra3d: Scene3DFactory`), con el recinto, los modelos, las cuatro cámaras, las ayudas de visión, el HUD y el monumento.
+- `lib/arcade/3d/culebra-modelos.ts`: las geometrías low-poly de la culebra y de las 10 comidas, construidas en código (sin archivos externos).
+- `lib/arcade/index.ts`: entrada `culebra` en `ARCADE_SKINS_3D`.
+
+**Fuera de alcance (para specs futuros):**
+
+- Cualquier cambio de reglas, velocidades, comidas, puntos o teclas de CULEBRA. En particular, **teclas relativas** en primera persona (← / → para girar respecto a la cabeza).
+- Deslizar la culebra entre casillas: los modelos saltan de casilla en casilla como en 2D (ver "Decisiones").
+- Animaciones de eventos (bocado, vida perdida, subida de nivel), escenario rico (torres, árboles, plaza), partículas y sacudidas: son de la variante B.
+- La ayuda "?" en 3D: el diálogo es de React y no cambia.
+- Control táctil, sonido.
+
+---
+
+## Modelo de datos
+
+### Estado de solo lectura (`lib/arcade/culebra.ts`)
+
+```ts
+export type CulebraCell = readonly [number, number];
+
+export interface CulebraFoodView {
+  readonly type: FoodType; // de culebra-comidas.ts (id, base, kind…)
+  readonly cell: CulebraCell;
+  readonly ttl: number; // Infinity para la de siempre
+}
+
+export interface CulebraSnapshot {
+  readonly snake: readonly CulebraCell[]; // [0] = cabeza, la última = cola
+  readonly dir: CulebraCell; // dirección actual (lógica: [1,0] derecha, [0,-1] arriba)
+  readonly main: CulebraFoodView | null;
+  readonly extra: CulebraFoodView | null;
+  readonly clock: number; // reloj de animaciones del juego (solo avanza en update)
+  readonly score: number;
+  readonly lives: number;
+  readonly level: number;
+  readonly ended: boolean;
+}
+```
+
+`snapshot()` devuelve **un único objeto** creado al arrancar, con getters sobre las variables del juego (`snake`, `dir`, `main`, `extra`, `clock`, `score`, `lives`, `level`, `ended`). No copia nada. La escena no guarda referencias a los arrays entre cuadros (el juego crea una casilla nueva en cada paso y un array nuevo al perder una vida).
+
+**Detección de un paso sin eventos nuevos:** la escena guarda la referencia de `snake[0]` y `snake.length` del cuadro anterior; si cambian, la culebra dio un paso (o reapareció) y se reescriben sus instancias. Ninguna asignación por cuadro.
+
+### Registro (`lib/arcade/index.ts`)
+
+```ts
+export const ARCADE_SKINS_3D: Partial<Record<GameId, Scene3DLoader>> = {
+  culebra: () => import("./3d/culebra").then((m) => m.culebra3d),
+};
+```
+
+### Mundo (1 unidad = 1 px lógico; `z` hacia arriba)
+
+El campo lógico de 480 × 480 es el **suelo del recinto**: la casilla `(cx, cy)` tiene su centro en `(cx × 24 + 12, cy × 24 + 12)` lógicos. El norte del recinto es la fila 0 (arriba en 2D), el este la columna 19.
+
+| Pieza | Forma | Tamaño (unidades) | Tonos | Notas |
+| --- | --- | --- | --- | --- |
+| Escenario común | `createStage(field)` del spec base | suelo exterior, horizonte, cielo | los del kit | sin cambios |
+| Suelo del recinto | el suelo del campo del kit | 480 × 480 | `#6e8677`, borde negro 2 px | — |
+| Puntos de la rejilla | 361 cuadrados planos en cada cruce interior (`(i × 24, j × 24)`, `i, j = 1…19`), `InstancedMesh` | 4 × 4 a `z = 0,3` | `#2f3b34` | en 2D son de 2 × 2; en 3D 4 × 4 para leerse en perspectiva *(Decisión mía.)* |
+| Muro del recinto | la pared baja del kit (16 de alto, 12 de grueso) **más una hilada** de 16 encima, en tramos de 48 | 32 de alto en total | material "claro" + aristas | es la pared que mata, así que se ve como un muro de verdad *(Decisión mía.)* |
+| Monumento del ranking | `createRankingBoard(ctx, { x: 240, y: -300, facingDeg: 90 })` | el del kit | los del kit | al norte, fuera del campo, mirando al sur (al recinto) |
+
+El monumento hace también de **norte**: con 364 de alto asoma por encima del muro (32) desde cualquier punto del recinto, también en primera persona. Su peana (radio 150) deja 138 unidades de hueco hasta el muro norte.
+
+### Modelos low-poly (`lib/arcade/3d/culebra-modelos.ts`)
+
+Origen de cada modelo: centro de su casilla, en el suelo. "Frente" = `+x` local, que se gira hacia donde mira. Tonos: material por caras del kit ("claro": `#8aa293` / `#748c7d` / `#2f3b34`; "oscuro": `#2f3b34` / `#0e1511` / `#000000`), aristas negras de 2 px. Triángulos aproximados.
+
+| Modelo | Forma | Triángulos | Tamaño (an × fo × al) | Material | Cómo se distingue sin color |
+| --- | --- | --- | --- | --- | --- |
+| Cabeza | cuña: perfil de 5 lados (atrás 20 de alto, hocico 10) extruido; 2 ojos (cajas 4 × 4 × 3) arriba | ≈ 40 | 22 × 22 × 20 | "oscuro"; ojos "claro" | la más alta y la más oscura (como la cabeza negra de 2D); el hocico dice hacia dónde va |
+| Cuerpo | prisma de 8 lados (cubo achaflanado), `InstancedMesh` de 400 | 28 | 20 × 20 × 14 | "claro" | bloques iguales con 4 de hueco entre casillas |
+| Cola | cuña baja: 12 de alto junto al cuerpo, 4 en la punta | 12 | 20 × 18 × 12 | "claro" | rampa que acaba la culebra; apunta en la dirección `cola − penúltima` |
+| MANZANA (+10) | esfera 8 × 6 aplastada (0,85) + rabito (prisma 4) + hoja (prisma 4 que se afila) | ≈ 104 | 18 × 18 × 17 | "claro" | redonda con rabito y hoja |
+| CEREZA (+15) | 2 esferas 6 × 4 (radio 5) + 2 rabitos que se unen arriba | ≈ 96 | 10 × 20 × 19 | "claro" | dos bolas colgadas |
+| UVAS (+20) | 6 octaedros (radio 4) en racimo 3-2-1 + rabito | ≈ 60 | 8 × 18 × 21 | "claro" | racimo en triángulo hacia abajo |
+| PLÁTANO (+25) | arco de 6 tramos de prisma de 5 lados (radio 0,6 → 4 → 0,6) | ≈ 96 | 8 × 22 × 13 | "claro" | media luna tumbada |
+| FRESA (+40) | pirámide de 8 caras con la punta abajo + corona de 5 hojas | ≈ 54 | 18 × 18 × 16 | "claro" | cono invertido con corona |
+| SANDÍA (+60) | gajo de pie: segmento circular de 7 tramos extruido 6 + 3 pepitas (cajas 2 × 1 × 2) | ≈ 64 | 20 × 6 × 12 | pulpa "claro", corteza (cara curva) y pepitas "oscuro" | media rodaja con borde oscuro |
+| ESTRELLA (+100) | estrella de 5 puntas bipiramidal (radios 10 y 4,5, grueso 6), de pie | 20 | 20 × 6 × 19 | "claro" | cinco puntas |
+| HONGO (−20) | sombrero (cúpula 8 × 2, radio 10, aplastada 0,7) + pie (prisma 8, radio 4, alto 8) | ≈ 58 | 20 × 20 × 15 | sombrero "oscuro", pie "claro" | seta oscura |
+| CHILE (−40) | cuerno de 4 tramos de prisma de 5 lados que se afila (radio 4 → 0,4) + rabito "claro" | ≈ 76 | 8 × 22 × 13 | "oscuro" | cuerno oscuro curvado |
+| CALAVERA (−80) | cráneo (esfera 8 × 6 aplastada 0,78) + mandíbula (caja 8 × 10 × 4) + 2 cuencas (cajas 2 × 4 × 4) | ≈ 116 | 16 × 16 × 15 | "oscuro"; cuencas "claro" | cráneo oscuro con dos ojos claros |
+| Peana (las que restan) | caja | 12 | 18 × 18 × 3 | "oscuro" | las comidas que restan están sobre una peana negra; las que suman flotan |
+| Sombra (las que suman) | octógono plano a `z = 0,4` | 6 | radio 9 | `#2f3b34` | marca la casilla de lo que flota |
+
+- Las comidas se apoyan a `z = 4` (sobre la peana si restan). Las que suman son "claro" y flotan con sombra; las que restan son "oscuro" y están sobre peana: se distinguen de lejos por **tono de la paleta, peana y forma**, igual que en la ayuda "?" las que restan llevan una barra negra. *(Decisión mía.)*
+- Cada tipo de comida es un `Group` creado una vez al montar la escena (10 grupos); se muestran como mucho dos (la de siempre y la extra). Nada se crea por cuadro.
+- Presupuesto: cuerpo ≤ 400 × 28 = 11 200 triángulos; todo lo demás de CULEBRA < 2 000; el escenario y el monumento del kit aparte. Por debajo de los 40 000 del spec base.
+
+### Aristas del cuerpo
+
+Una sola `LineSegments2` con capacidad para 400 casillas × 24 aristas, cuyo búfer de posiciones se reescribe **en sitio** solo cuando la culebra da un paso (y su número de instancias se ajusta al largo). La cabeza, la cola y las comidas llevan sus aristas como hijos (spec base). Si en `three@0.187.0` no se puede reescribir el búfer de `LineSegmentsGeometry` sin crear otro, se usa la variante `LineSegments` de 1 px del kit para el cuerpo con `setDrawRange` (ver "Riesgos").
+
+### Cámaras
+
+Las cuatro del spec base, en el orden de C: **GENERAL → TERCERA → PRIMERA → LIBRE**. Ninguna se sustituye. La cámara inicial es la del spec base (tercera; general con movimiento reducido).
+
+`CameraTarget` que la escena pasa al rig en cada cuadro:
+
+- `x`, `y`: centro de la casilla de la cabeza. En primera persona, 8 unidades por delante (el hocico) y **suavizado por la escena** con constante 0,08 s, para que el ojo no salte 24 unidades en cada paso (sin suavizado con movimiento reducido). *(Decisión mía.)*
+- `z`: 0.
+- `heading`: `atan2(dir[1], dir[0])` (sentido lógico).
+- `alive`: `!ended`.
+
+| Cámara | Qué ve | Valores (opciones de `createCameraRig`) |
+| --- | --- | --- |
+| General | Todo el recinto, quieta, **desde el sur**: la fila 0 queda al fondo, igual que arriba en 2D. | `pitchDeg` 30, `fovDeg` 40 (los del kit). Altura máxima para el encuadre: 24. |
+| Tercera | Detrás y encima de la cabeza; ve el cuerpo y lo que tiene delante. | `back` 120 (5 casillas), `up` 130, `ahead` 96 (4 casillas), `fovDeg` 60. Amortiguado de 0,15 s del kit. Junto al muro, la cámara queda fuera del recinto pero por encima (130 > 32). |
+| Primera | Desde el hocico, mirando hacia donde avanza; la cabeza se oculta. | `eye` 16 (0,8 × 20), `fovDeg` 75, mirada horizontal; el suelo se ve desde 21 unidades por delante. Giro amortiguado de 0,1 s del kit: un giro de 90° se ve como un barrido de 0,1 s. |
+| Libre | Órbita con el ratón alrededor del recinto. | La del kit (izquierdo gira, rueda acerca, 150–1 600, polar 5°–85°). CULEBRA no usa el ratón: no hay botón derecho. |
+| *(Ranking)* | El monumento de frente. | `rankingPose`: ojo en (330, 140, 230) lógicos, mira a (190, −280, 180), FOV 45° (del kit). La placa queda arriba a la derecha, libre del modal de fin. |
+
+**Pantalla completa y campo panorámico (spec 09):** CULEBRA no implementa `resize`, así que el campo es siempre 480 × 480 y el contenedor de pantalla completa es cuadrado. Las cámaras no tienen que adaptarse a un ancho mayor; la general recalcula su distancia en `resize` como dice el kit.
+
+### Teclas absolutas en primera y tercera persona
+
+Las teclas no cambian: ↑ / W mueve hacia el **norte** del recinto, ↓ / S al sur, ← / A al oeste y → / D al este, con la misma cola de 3 giros y el giro de 180° ignorado. **No** se pasan a teclas relativas: cambiaría qué hace cada tecla (una regla), la cola de giros dejaría de ser la misma y el ranking compartido mezclaría dos juegos distintos. *(Decisión mía.)*
+
+Cómo se entiende en primera persona:
+
+1. **Rosa de teclas** (HUD, abajo a la izquierda, solo en TERCERA, PRIMERA y LIBRE): una placa `#6e8677` de 80 × 80 lógicos con borde negro de 2 px en `(12, H − 92)`, con una marca negra de la cabeza en el centro (cuadrado de 10 y hocico triangular) y las **cuatro teclas** (teclas de 22 × 22 con su flecha dibujada) colocadas **donde cae su dirección en la pantalla** con la cámara activa. La de arriba de la rosa es siempre "hacia delante en pantalla". Estados de cada tecla:
+   - **Seguir recto** (la de `dir`): relleno negro, flecha `#8aa293`.
+   - **Atrás** (la contraria, que el juego ignora): borde `#2f3b34` discontinuo, flecha `#2f3b34`.
+   - **Casilla ocupada** (la casilla vecina en esa dirección es muro, cuerpo o cola; en CULEBRA chocar con la cola también mata, porque el choque se mira antes de quitarla): cruz negra de 2,5 px encima.
+   - El resto: fondo `#8aa293`, borde y flecha negros.
+   La rosa gira con el giro real de la cámara (también durante las transiciones y en la libre), así que nunca miente. Se calcula cada cuadro sin crear objetos y la textura del HUD solo se redibuja si cambia la dirección o la cámara gira más de 1°.
+2. **El monumento al norte**, visible por encima del muro: mirar hacia él es mirar hacia ↑.
+
+### Ayudas de visión (para lo que queda fuera de cámara)
+
+| Ayuda | Cámaras | Qué hace |
+| --- | --- | --- |
+| Indicadores del kit (`createOffscreenMarkers(hud, 2)`) | tercera, primera, libre | Uno por comida (la de siempre y la extra) cuando no está en el encuadre: triángulo negro de 14 px en el borde, apuntando hacia ella, contorno de 3 px si está a menos de 120 (5 casillas) de la cabeza. El de la extra se oculta mientras la extra está oculta en su parpadeo. |
+| Rosa de teclas | tercera, primera, libre | Ver arriba: casillas ocupadas alrededor de la cabeza, aunque el cuerpo esté a la espalda. |
+| Sombra plana | todas | Bajo cada comida que flota, para leer su casilla en perspectiva. |
+
+Ninguna ayuda cambia una regla: todo lo que enseñan se ve en 2D.
+
+### Animaciones
+
+Las que usan el reloj del juego (`clock`) se paran solas en pausa.
+
+| Animación | Normal | Con movimiento reducido |
+| --- | --- | --- |
+| Comida de siempre flota | `z` + `[0, 2, 0, −2][floor(clock / 0,25) % 4]` (los `FLOAT_OFFSETS` de 2D, con el signo de `z` hacia arriba) | igual (es lo que hace en 2D) |
+| Comida extra parpadea | sus últimos 2 s: 0,2 s visible / 0,2 s oculta, con la fórmula de 2D | igual (es información del juego) |
+| Comidas giran sobre sí mismas | 1 vuelta cada 4 s: `yaw = clock × π / 2` | quietas, con el frente hacia el sur |
+| Cambio de cámara | 0,6 s (kit) | instantáneo |
+| Viaje al monumento | 1,2 s (kit) | instantáneo |
+| Vida perdida | sin animación: la culebra reaparece en el centro como en 2D y la cámara la sigue con su amortiguado | la cámara se pega a su pose |
+
+### HUD (capa del spec base)
+
+Mismos valores y posiciones que el HUD 2D de `culebra.ts`: puntuación en (12, 22) con `toLocaleString("de-DE")`, `NIVEL n` alineado a `W − 12`, un cuadrado negro de 10 × 10 por vida en `y = 36` desde `x = 12` cada 18 (sobre su fondo `#6e8677` de 14 × 14). Press Start 2P 12 px, negro, sobre placa `#6e8677` (5,34:1). Rótulo de cámara del kit abajo en el centro y rosa de teclas abajo a la izquierda (no se tocan: la rosa ocupa `x` 12–92 y el rótulo más ancho, "GENERAL", ocupa unos 96 px centrados).
+
+### Rendimiento
+
+- Instancias del cuerpo y búfer de aristas: se reescriben solo en un paso (≤ 15 veces por segundo en el nivel más rápido).
+- Rebaja del kit: (1) `pixelRatio` 1; (2) aristas de 1 px; (3) sin horizonte (CULEBRA no añade decorado en A); (4) sin el giro de las comidas. La rosa, los indicadores, la culebra, las comidas y el monumento nunca se quitan.
+
+---
+
+## Plan de implementación
+
+Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` y `npx eslint` de los archivos tocados, y se guarda en un commit `spec-NN-step-MM`. Evidencias del navegador en `.mcp-evidencias/<AAAA-MM-DD_HH-MM-SS>/`.
+
+1. **Estado de solo lectura.** `CulebraSnapshot`, `snapshot()` y los `export` de constantes en `lib/arcade/culebra.ts`. Manual: CULEBRA se juega igual en 2D; un script de Node con `Math.random` fijado y la misma secuencia de teclas da la misma puntuación antes y después.
+2. **Recinto y culebra.** `lib/arcade/3d/culebra.ts` con el escenario del kit, la hilada del muro, los puntos de la rejilla, cabeza, cuerpo (instancias + aristas en sitio) y cola, cámaras general y libre, HUD y la entrada en `ARCADE_SKINS_3D`. Manual: "VISTA 3D" en `/juegos/culebra/jugar`.
+3. **Comidas.** `lib/arcade/3d/culebra-modelos.ts` con los 10 modelos, peanas y sombras; flotación, parpadeo y giro.
+4. **Tercera y primera persona.** `CameraTarget` (con el suavizado del ojo), opciones del rig, ocultar la cabeza en primera, rosa de teclas e indicadores.
+5. **Monumento.** Ancla y `rankingPose`; comprobar el flujo de fin del spec base (viaje, modal, fila invertida tras guardar con `USUARIO-TEST`).
+6. **Movimiento reducido, rendimiento y verificación** con `playwright-core` y `/usr/bin/google-chrome` a 1280 × 900, 1280 × 720 en pantalla completa y 390 × 844.
+
+---
+
+## Criterios de aceptación
+
+**Sin cambios en 2D**
+
+- [ ] CULEBRA se juega igual en 2D: teclas, cola de giros, velocidades, comidas, puntos, vidas, nivel, ayuda "?", pausa, imán, pantalla completa y modal de fin (script con semilla fija: misma puntuación antes y después del paso 1).
+- [ ] ASTEROIDES, BLOQUES y LADRILLOS no cambian.
+- [ ] Al abrir CULEBRA en 2D no se descarga three.js.
+
+**Opción 3D**
+
+- [ ] `ARCADE_SKINS_3D.culebra` carga `lib/arcade/3d/culebra.ts` con `import()`.
+- [ ] "VISTA 3D" / V y "CÁMARA" / C funcionan en `/juegos/culebra/jugar`; la vista y la cámara se recuerdan.
+- [ ] Cambiar de vista o de cámara a mitad de partida no cambia puntuación, vidas, nivel, largo de la culebra ni la posición de las comidas, y no pausa.
+- [ ] Con WebGL desactivado, CULEBRA sigue en 2D y el botón dice "3D NO DISPONIBLE".
+- [ ] P, la ayuda "?" (H), el imán (salvo en la libre) y F funcionan igual en 3D; F pausa la partida como en 2D.
+- [ ] Tras 10 cambios de vista, 20 de cámara y 5 reinicios no queda más de un contexto WebGL vivo.
+
+**Mundo y modelos**
+
+- [ ] Las 10 comidas se reconocen en la cámara general y de cerca (capturas de cada una con un estado forzado por un script de prueba que no se commitea).
+- [ ] La cabeza apunta hacia `dir`, la cola hacia fuera y el cuerpo ocupa exactamente las casillas de `snake` (se compara con la captura 2D del mismo instante).
+- [ ] Las comidas que restan están sobre peana; las que suman flotan con sombra.
+- [ ] El muro mide 32 y el monumento asoma por encima desde la primera persona.
+
+**Cámaras y ayudas**
+
+- [ ] C recorre GENERAL → TERCERA → PRIMERA → LIBRE; la general enseña las cuatro esquinas del recinto en ventana y en pantalla completa.
+- [ ] En la general el norte (fila 0) queda al fondo: ↑ mueve la culebra hacia el fondo de la pantalla.
+- [ ] En primera persona la cabeza no se ve y el ojo se desliza (no salta) al avanzar, salvo con movimiento reducido.
+- [ ] La rosa de teclas aparece en TERCERA, PRIMERA y LIBRE, no en GENERAL; la tecla de arriba de la rosa es la que mueve la culebra hacia delante en pantalla, la contraria sale discontinua y las vecinas ocupadas llevan cruz (prueba con la culebra pegada a un muro y a su cuerpo).
+- [ ] Con la comida fuera de cámara sale su indicador en el borde; con la extra oculta por el parpadeo, el suyo también.
+
+**Ranking en el mundo**
+
+- [ ] El monumento está al norte del recinto, fuera del campo, y nunca tapa una figura en la general.
+- [ ] Al terminar, la cámara viaja a la placa y el modal (sin velo, abajo a la izquierda) no la tapa a 1280 × 900.
+- [ ] Tras guardar con `USUARIO-TEST` la fila sale invertida; con Supabase bloqueado la placa dice "NO SE PUDO CARGAR".
+
+**Marca y rendimiento**
+
+- [ ] Todos los píxeles del canvas 3D son uno de los seis tonos de la paleta (±2 por canal, salvo antialias ≤ 3 %), en las cuatro cámaras.
+- [ ] HUD con los mismos valores que el HUD de React y que el 2D; contraste del texto ≥ 4,5:1 sobre su placa.
+- [ ] Con `prefers-reduced-motion: reduce` empieza en GENERAL, los cambios de cámara son instantáneos y las comidas no giran.
+- [ ] ≥ 55 fps de media en 10 s a 1280 × 720 con la culebra en 120 casillas, en cada cámara.
+- [ ] `grep` de los colores prohibidos de `CLAUDE.md` en `lib/arcade/3d/` vacío; `npx tsc --noEmit`, `npx eslint` y `next build` sin errores.
+- [ ] `lib/arcade/engine.ts` y `components/play-screen.tsx` no nombran a CULEBRA.
+
+---
+
+## Decisiones tomadas y descartadas
+
+- **Sí:** las cuatro cámaras del kit sin sustituir ninguna. CULEBRA tiene un personaje que avanza: la tercera y la primera persona tienen sentido.
+- **Sí:** teclas absolutas también en primera persona, con la rosa de teclas. *(Decisión mía.)* **No:** teclas relativas (cambian las reglas y la cola de giros).
+- **Sí:** la general mira desde el sur para que ↑ sea "al fondo", como "arriba" en 2D. *(Decisión mía.)*
+- **Sí:** modelos que saltan de casilla en casilla como en 2D; solo la cámara se suaviza. *(Decisión mía.)* **No:** deslizar los segmentos entre casillas: haría falta mostrar la culebra con hasta un paso (0,132 s en el nivel 1) de retraso respecto a la lógica, o adelantarla a una casilla donde todavía no está.
+- **Sí:** muro de 32 (pared baja del kit + una hilada). *(Decisión mía.)* El borde mata: se ve como un muro, y en primera persona cierra el recinto sin tapar el monumento.
+- **Sí:** las que restan en tono "oscuro" sobre peana; las que suman "claro", flotando con sombra. *(Decisión mía.)*
+- **Sí:** monumento al norte, que además orienta. *(Decisión mía.)*
+- **Sí:** rosa de teclas con casillas ocupadas. *(Decisión mía.)* Da en primera persona lo que en 2D se ve de un vistazo.
+- **No:** animación de vida perdida en A (no existe en 2D; es de B).
+
+---
+
+## Riesgos
+
+| Riesgo | Mitigación |
+| --- | --- |
+| La primera persona marea con giros de 90° cada pocos pasos | Giro amortiguado de 0,1 s; general a una tecla; general inicial con movimiento reducido. |
+| Las teclas absolutas confunden en primera persona | Rosa de teclas siempre visible en esa cámara y monumento al norte. Si aun así no se entiende, se propone en un spec aparte (con su pregunta de ranking). |
+| `LineSegmentsGeometry` no deja reescribir el búfer en sitio en 0.187 | Paso 2 lo comprueba; si no, aristas del cuerpo con `LineSegments` de 1 px y `setDrawRange`. |
+| Jugar en primera persona es más difícil y comparte ranking con 2D | Pregunta abierta del spec base; no se cambia el esquema. |
+| La escena modifica el estado | Getters y tipos `readonly`; script con semilla fija en el paso 1. |
+
+---
+
+## Preguntas abiertas
+
+- **Equidad del ranking:** la del spec base. Con la primera persona la diferencia con 2D es mayor que en otros juegos. Recomendación: la columna `view` del spec base, en un spec futuro. **No se aplica aquí.**
+- ¿La rosa de teclas debería poder ocultarse? Este spec la deja siempre visible en tercera, primera y libre. *(Decisión mía.)*
+
+---
+
+## Verificación
+
+- Puntuaciones de prueba guardadas solo con el nombre `USUARIO-TEST`.
+- `playwright-core` con `/usr/bin/google-chrome` (el navegador del MCP no deja llegar a `supabase.co`). El estado del juego se lee del HUD y de los píxeles del canvas.
+- Capturas en `.mcp-evidencias/<AAAA-MM-DD_HH-MM-SS>/`: cada cámara, cada comida, rosa de teclas con casillas ocupadas, monumento con fila destacada, "NO SE PUDO CARGAR", movimiento reducido y pantalla completa.
