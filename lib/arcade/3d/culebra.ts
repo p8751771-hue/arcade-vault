@@ -74,6 +74,9 @@ const DOT = { size: 4, z: 0.3 };
 const HEAD_HEIGHT = 20;
 /** Monumento al norte, fuera del campo, mirando al sur (lógico). */
 const MONUMENT = { y: -300, facingDeg: 90 };
+/** Pose de fin de partida (lógico): la placa arriba a la derecha, libre del modal. */
+const RANKING_EYE = { x: 330, y: 140, z: 230 };
+const RANKING_LOOK = { x: 190, y: -280, z: 180 };
 /** Las comidas se apoyan a z = 4 (sobre la peana si restan). */
 const FOOD_Z = 4;
 const SHADOW_Z = 0.4;
@@ -368,7 +371,14 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     general: { maxHeight: HEAD_HEIGHT + 4 },
     tercera: { back: 120, up: 130, ahead: 96, fovDeg: 60 },
     primera: { eye: 0.8 * HEAD_HEIGHT, fovDeg: 75 },
-    rankingPose: () => board.pose(),
+    rankingPose: () => ({
+      x: RANKING_EYE.x,
+      y: sy(RANKING_EYE.y),
+      z: RANKING_EYE.z,
+      lookX: RANKING_LOOK.x,
+      lookY: sy(RANKING_LOOK.y),
+      lookZ: RANKING_LOOK.z,
+    }),
   });
 
   // ------------------------------------------------------------ HUD
