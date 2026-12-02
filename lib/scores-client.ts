@@ -19,7 +19,9 @@ export async function fetchTopScoresClient(
     .eq("game_id", gameId)
     .order("score", { ascending: false })
     .order("created_at", { ascending: true })
-    .limit(limit);
+    .limit(limit)
+    // Sin reintento automático (spec 16): si falla, la placa lo dice ya.
+    .retry(false);
   if (error)
     throw new Error(`No se pudieron leer las puntuaciones: ${error.message}`);
 

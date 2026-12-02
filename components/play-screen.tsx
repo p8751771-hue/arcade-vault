@@ -1,13 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { MagnetDialog } from "@/components/magnet/magnet-dialog";
 import { MagnetLayer } from "@/components/magnet/magnet-layer";
 import { useSession } from "@/components/session-provider";
 import { useFullscreen } from "@/components/use-fullscreen";
 import { GameHelpDialog } from "@/components/game-help-dialog";
-import { ARCADE_GAMES, GAME_HELP } from "@/lib/arcade";
+import { useView3D, type SavedScore } from "@/components/use-view-3d";
+import {
+  ARCADE_GAMES,
+  ARCADE_SKINS_3D,
+  GAME_HELP,
+  PRUEBA_SKIN_3D,
+} from "@/lib/arcade";
 import {
   FIELD_HEIGHT,
   FIELD_MIN_WIDTH,
@@ -50,6 +62,23 @@ const SAVED_MESSAGE = "PUNTUACIÓN GUARDADA";
 
 // El botón de depuración no debe llegar al usuario final.
 const SHOW_SIMULATE_END = process.env.NODE_ENV !== "production";
+
+// Spec 16: escena 3D de prueba con `?skin3d=prueba`, solo fuera de producción.
+const noSubscribe = () => () => {};
+const readPrueba = () =>
+  process.env.NODE_ENV !== "production" &&
+  new URLSearchParams(window.location.search).get("skin3d") === "prueba";
+const serverPrueba = () => false;
+
+// Teclas de la cabina: se ignoran al escribir el nombre en el modal (spec 11).
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA")
+  );
+}
 
 // Botonera táctil: aún sin conectar a ningún juego (spec 07 la deja fuera).
 const PAD_BUTTONS = [
@@ -150,6 +179,12 @@ export function PlayScreen({ game }: { game: Game }) {
   const factory = ARCADE_GAMES[game.id];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runningRef = useRef<RunningGame | null>(null);
+  // Spec 16: la partida en marcha también como estado (la vista 3D se crea para
+  // cada partida) y un contador de partidas para el canvas 3D.
+  const [running, setRunning] = useState<RunningGame | null>(null);
+  const [runGen, setRunGen] = useState(0);
+  // Puntuación guardada con éxito en esta partida: el monumento la destaca.
+  const [saved, setSaved] = useState<SavedScore | null>(null);
   const [hud, setHud] = useState(INITIAL_HUD);
   const [finalScore, setFinalScore] = useState(0);
 
@@ -218,11 +253,51 @@ export function PlayScreen({ game }: { game: Game }) {
     runningRef.current = running;
     // Spec 13: un juego que usa el ratón no tiene imán.
     setUsesPointer(running.usesPointer);
+    setRunning(running);
+    setRunGen((n) => n + 1);
     return () => {
       running.destroy();
       runningRef.current = null;
+      setRunning(null);
     };
   }, [loaded, factory]);
+
+  // Spec 16: vista 3D. Solo con una escena en el registro (o la de prueba) y
+  // con un juego real; la escena se carga con `import()` al activar la vista.
+  const prueba = useSyncExternalStore(noSubscribe, readPrueba, serverPrueba);
+  const {
+    has3d,
+    available: available3d,
+    want3d,
+    scene: scene3d,
+    camera: camera3d,
+    cameraInfo,
+    canvas3dRef,
+    containerRef: screenRef,
+    canvasKey,
+    toggleView,
+    cycleCamera: nextCamera,
+  } = useView3D({
+    gameId: game.id,
+    gameTitle: game.title,
+    loader: factory
+      ? prueba
+        ? PRUEBA_SKIN_3D
+        : (ARCADE_SKINS_3D[game.id] ?? null)
+      : null,
+    running,
+    runGen,
+    gameCanvas: canvasRef,
+    over: phase === "over",
+    saved,
+  });
+  const in3d = scene3d !== null;
+  // En la cámara libre el botón izquierdo gira la cámara: sin imán.
+  const libreCamera = in3d && camera3d === "libre";
+  const cycleCamera = useCallback(() => {
+    if (phase !== "running" && phase !== "paused") return;
+    if (nextCamera() === "libre") setMagnet("idle");
+  }, [phase, nextCamera]);
 
   // React → Canvas: la pausa es de la aplicación; el juego no tiene control propio.
   // También se pausa mientras el diálogo del imán está abierto; al cerrarlo el
@@ -269,23 +344,28 @@ export function PlayScreen({ game }: { game: Game }) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       // Spec 11: escribir el nombre en el modal no debe pausar ni cambiar de pantalla.
-      const target = e.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA")
-      )
-        return;
+      if (isTyping(e.target)) return;
       // Con el diálogo del imán o la ayuda abiertos, P no cambia la pausa.
       if (e.code === "KeyP") {
         if (magnet !== "dialog" && !helpOpen) togglePause();
       } else if (e.code === "KeyF") toggleFullscreen();
-      else if (e.code === "KeyH") toggleHelp(); // spec 14: solo con ayuda
+      else if (e.code === "KeyH")
+        toggleHelp(); // spec 14: solo con ayuda
+      else if (e.code === "KeyV")
+        toggleView(); // spec 16: solo con 3D
+      else if (e.code === "KeyC") cycleCamera(); // spec 16: solo en 3D
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [togglePause, toggleFullscreen, toggleHelp, magnet, helpOpen]);
+  }, [
+    togglePause,
+    toggleFullscreen,
+    toggleHelp,
+    magnet,
+    helpOpen,
+    toggleView,
+    cycleCamera,
+  ]);
 
   // Solo para los placeholders: un juego real termina por sí mismo.
   const simulateEnd = () => {
@@ -302,6 +382,7 @@ export function PlayScreen({ game }: { game: Game }) {
     setNameInput(null); // la próxima vez vuelve a rellenarse con el nombre recordado
     setTyped("");
     setHud(INITIAL_HUD);
+    setSaved(null);
     setMagnet("idle");
     setHelpOpen(false);
     setPhase("loading");
@@ -344,6 +425,7 @@ export function PlayScreen({ game }: { game: Game }) {
       if (n >= SAVED_MESSAGE.length) {
         window.clearInterval(saveTimers.current.type);
         setSaveState("done");
+        setSaved({ name, score: finalScore }); // spec 16: refresca el monumento
       }
     }, TYPING_MS);
   };
@@ -364,7 +446,13 @@ export function PlayScreen({ game }: { game: Game }) {
         <div
           className={`flex ${columnWidth} flex-wrap items-stretch justify-between gap-2.5`}
         >
-          <div className="flex min-w-0 flex-1 flex-wrap gap-2.5">
+          {/* Spec 16: con VISTA 3D y CÁMARA los botones pasan a otra fila
+              antes que aplastar los marcadores. */}
+          <div
+            className={`flex min-w-0 flex-1 flex-wrap gap-2.5 ${
+              has3d ? "basis-[320px]" : ""
+            }`}
+          >
             <HudBox
               label="PUNTUACIÓN"
               value={formatScore(hud.score)}
@@ -389,7 +477,7 @@ export function PlayScreen({ game }: { game: Game }) {
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div className={`flex flex-wrap gap-2.5 ${has3d ? "ml-auto" : ""}`}>
             {help && (
               <button
                 type="button"
@@ -400,6 +488,38 @@ export function PlayScreen({ game }: { game: Game }) {
                 className="cursor-pointer border-2 border-crt-ink bg-transparent px-3.5 py-2.5 font-pixel text-[14px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
               >
                 ?
+              </button>
+            )}
+            {has3d && (
+              <button
+                type="button"
+                onClick={toggleView}
+                disabled={!available3d}
+                aria-pressed={available3d ? want3d : undefined}
+                aria-keyshortcuts="V"
+                className={`border-2 border-crt-ink px-3.5 py-2.5 font-pixel text-[10px] ${
+                  want3d
+                    ? "bg-crt-ink text-crt-invert"
+                    : "bg-transparent text-crt-ink"
+                } ${
+                  available3d
+                    ? "cursor-pointer hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
+                    : "cursor-not-allowed opacity-50"
+                }`}
+              >
+                {available3d ? "VISTA 3D" : "3D NO DISPONIBLE"}
+              </button>
+            )}
+            {in3d && cameraInfo && (
+              <button
+                type="button"
+                onClick={cycleCamera}
+                aria-label={`Cambiar cámara (ahora: ${cameraInfo.name})`}
+                aria-keyshortcuts="C"
+                className="flex cursor-pointer flex-col items-center justify-center gap-1 border-2 border-crt-ink bg-transparent px-3.5 py-1.5 font-pixel text-[10px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
+              >
+                <span>CÁMARA</span>
+                <span className="text-[8px]">{cameraInfo.label}</span>
               </button>
             )}
             {canFullscreen && (
@@ -448,6 +568,7 @@ export function PlayScreen({ game }: { game: Game }) {
         }
       >
         <div
+          ref={screenRef}
           className={`relative overflow-hidden bg-crt-well ${
             fullscreen ? "" : "aspect-square rounded-[26px/22px]"
           }`}
@@ -465,14 +586,27 @@ export function PlayScreen({ game }: { game: Game }) {
                 width={480}
                 height={480}
                 aria-label={`Pantalla de ${game.title}`}
+                // Spec 16: en 3D sigue recibiendo el ratón (juego y cámara libre).
+                style={in3d ? { opacity: 0 } : undefined}
                 className="absolute inset-0 block h-full w-full touch-none"
               />
+              {/* Spec 16: canvas de la vista 3D, uno nuevo por partida */}
+              {want3d && (
+                <canvas
+                  key={canvasKey}
+                  ref={canvas3dRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 block h-full w-full"
+                />
+              )}
               {/* Spec 10: puntero de imán, cartel y disparo del efecto */}
               <MagnetLayer
                 enabled={
-                  (phase === "running" || phase === "paused") && !usesPointer
+                  (phase === "running" || phase === "paused") &&
+                  !usesPointer &&
+                  !libreCamera
                 }
-                gameCanvas={canvasRef}
+                gameCanvas={in3d ? canvas3dRef : canvasRef}
                 state={magnet}
                 onTrigger={startMagnet}
                 onFinish={finishMagnet}
@@ -533,7 +667,10 @@ export function PlayScreen({ game }: { game: Game }) {
           {phase === "paused" && (
             <div
               role="status"
-              className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-crt-well/90"
+              // Spec 16: en 3D deja pasar el ratón (la cámara libre gira en pausa).
+              className={`absolute inset-0 flex flex-col items-center justify-center gap-4 bg-crt-well/90 ${
+                in3d ? "pointer-events-none" : ""
+              }`}
             >
               <div className="font-pixel text-[26px] text-crt-ink">PAUSA</div>
               <div className="text-[15px] text-crt-ink-2">
@@ -612,12 +749,21 @@ export function PlayScreen({ game }: { game: Game }) {
       {help && helpOpen && <GameHelpDialog help={help} onClose={closeHelp} />}
 
       {phase === "over" && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 p-4">
+        <div
+          // Spec 16: en 3D sin velo y abajo a la izquierda, para ver el monumento.
+          className={`fixed inset-0 z-[150] flex p-4 ${
+            in3d
+              ? "items-end justify-start"
+              : "items-center justify-center bg-black/60"
+          }`}
+        >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="game-over-title"
-            className="animate-modal-in flex w-full max-w-[480px] flex-col items-center gap-5 border-[3px] border-crt-ink bg-crt-surface px-6 py-[30px] text-center"
+            className={`animate-modal-in flex w-full ${
+              in3d ? "max-w-[420px]" : "max-w-[480px]"
+            } flex-col items-center gap-5 border-[3px] border-crt-ink bg-crt-surface px-6 py-[30px] text-center`}
           >
             <div
               id="game-over-title"
