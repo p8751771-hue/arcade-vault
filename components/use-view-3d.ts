@@ -254,17 +254,6 @@ export function useView3D({
     setOverride(next);
   }, [available, want3d]);
 
-  /** Pasa a la siguiente cámara y la devuelve (null sin escena). */
-  const cycleCamera = useCallback((): CameraKind | null => {
-    if (!scene) return null;
-    const list = scene.cameras;
-    const index = list.findIndex((c) => c.kind === camera);
-    const next = list[(index + 1) % list.length].kind;
-    scene.setCamera(next);
-    saveCamera(next);
-    setCamera(next);
-    return next;
-  }, [scene, camera]);
 
   const toggleMagnet = useCallback(() => setMagnetEnabled((on) => !on), []);
 
@@ -294,6 +283,20 @@ export function useView3D({
     setFlying(false);
   }, [scene, camera]);
 
+  // Con el menú radial abierto el vuelo se detiene y sus teclas pasan al menú.
+  const flyHoldRef = useRef(false);
+  const holdFly = useCallback((hold: boolean) => {
+    flyHoldRef.current = hold;
+    if (!hold) return;
+    const input = flyRef.current;
+    input.forward = 0;
+    input.right = 0;
+    input.up = 0;
+    input.fast = false;
+    input.lookDx = 0;
+    input.lookDy = 0;
+  }, []);
+
   // Mandos del vuelo: teclado en fase de captura (antes que el motor y la
   // cabina) y arrastre con el botón izquierdo sobre el canvas del juego.
   useEffect(() => {
@@ -316,6 +319,7 @@ export function useView3D({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (!FLY_KEYS.has(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (flyHoldRef.current) return;
       e.preventDefault();
       e.stopImmediatePropagation(); // ni el juego ni la cabina la reciben
       held.add(e.code);
@@ -323,14 +327,14 @@ export function useView3D({
     };
     // Soltar sí llega al motor: así nunca se queda una tecla del juego pulsada.
     const onKeyUp = (e: KeyboardEvent) => {
-      if (!held.delete(e.code)) return;
+      if (!held.delete(e.code) || flyHoldRef.current) return;
       apply();
     };
     let dragging: number | null = null;
     let lastX = 0;
     let lastY = 0;
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || flyHoldRef.current) return;
       dragging = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
@@ -374,13 +378,11 @@ export function useView3D({
     /** Escena cargada y puesta: el canvas 2D pasa a opacity 0. */
     scene,
     camera,
-    cameraInfo: scene?.cameras.find((c) => c.kind === camera) ?? null,
     canvas3dRef,
     containerRef,
     /** Clave del canvas 3D: uno nuevo por partida (el contexto liberado no se reusa). */
     canvasKey: runGen,
     toggleView,
-    cycleCamera,
     /** Spec 17: el imán está encendido en la vista 3D (apagado al entrar). */
     magnetEnabled,
     toggleMagnet,
@@ -389,5 +391,7 @@ export function useView3D({
     enterFly,
     exitFly,
     selectCamera,
+    /** Detiene el vuelo mientras el menú radial está abierto. */
+    holdFly,
   };
 }

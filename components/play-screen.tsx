@@ -13,6 +13,13 @@ import { MagnetLayer } from "@/components/magnet/magnet-layer";
 import { useSession } from "@/components/session-provider";
 import { useFullscreen } from "@/components/use-fullscreen";
 import { GameHelpDialog } from "@/components/game-help-dialog";
+import {
+  RadialMenu,
+  keyLabel,
+  type KeyChoice,
+  type RadialAction,
+  type RadialItem,
+} from "@/components/radial-menu";
 import { useView3D, type SavedScore } from "@/components/use-view-3d";
 import {
   ARCADE_GAMES,
@@ -36,6 +43,7 @@ import {
   savePlayerName,
 } from "@/lib/player-name";
 import { formatScore } from "@/lib/scores";
+import type { CameraKind } from "@/lib/arcade/3d/types";
 
 type PlayPhase = "loading" | "running" | "paused" | "over";
 type SaveState = "idle" | "saving" | "typing" | "done" | "error";
@@ -79,6 +87,16 @@ function isTyping(target: EventTarget | null): boolean {
       target.tagName === "TEXTAREA")
   );
 }
+
+// Spec 17: mandos del modo libre, en el rótulo de la pantalla.
+const FLY_HINTS = [
+  "WASD MOVER",
+  "SHIFT RÁPIDO",
+  "ESPACIO SUBE",
+  "C BAJA",
+  "ARRASTRA PARA MIRAR",
+  "P SALE",
+] as const;
 
 // Botonera táctil: aún sin conectar a ningún juego (spec 07 la deja fuera).
 const PAD_BUTTONS = [
@@ -271,16 +289,17 @@ export function PlayScreen({ game }: { game: Game }) {
     want3d,
     scene: scene3d,
     camera: camera3d,
-    cameraInfo,
     canvas3dRef,
     containerRef: screenRef,
     canvasKey,
     toggleView: toggleView3d,
-    cycleCamera: nextCamera,
     magnetEnabled: magnet3d,
+    toggleMagnet,
     flying,
     enterFly: enterFly3d,
     exitFly: exitFly3d,
+    selectCamera,
+    holdFly,
   } = useView3D({
     gameId: game.id,
     gameTitle: game.title,
@@ -308,10 +327,6 @@ export function PlayScreen({ game }: { game: Game }) {
     setMagnet((m) => (m === "active" ? "idle" : m));
     toggleView3d();
   }, [toggleView3d]);
-  const cycleCamera = useCallback(() => {
-    if (phase !== "running" && phase !== "paused") return;
-    if (nextCamera() === "libre") setMagnet("idle");
-  }, [phase, nextCamera]);
 
   // Spec 17: modo libre. Entrar pausa la partida (y corta el imán); al salir la
   // cámara vuelve a la de juego y la partida sigue en pausa hasta pulsar P.
@@ -325,14 +340,116 @@ export function PlayScreen({ game }: { game: Game }) {
     setPhase((p) => (p === "running" ? "paused" : p));
   }, [exitFly3d]);
 
+  // Spec 17: menú radial de herramientas (solo en 3D). `held`: se abrió con la
+  // tecla pulsada (mantener y soltar); false: con el botón MENÚ 3D.
+  const radialKey = "KeyQ";
+  const [radial, setRadial] = useState<{ held: boolean } | null>(null);
+  const canOpenRadial =
+    in3d &&
+    (phase === "running" || phase === "paused") &&
+    magnet !== "dialog" &&
+    !helpOpen;
+  const radialOpen = radial !== null && canOpenRadial;
+  const openRadial = useCallback(
+    (held: boolean) => {
+      if (!canOpenRadial) return;
+      // Como la ayuda: abrir el menú corta un efecto del imán en marcha.
+      setMagnet((m) => (m === "active" ? "idle" : m));
+      setRadial({ held });
+    },
+    [canOpenRadial],
+  );
+  const closeRadial = useCallback(() => setRadial(null), []);
+  useEffect(() => holdFly(radialOpen), [holdFly, radialOpen]);
+  const chooseKey = useCallback((): KeyChoice => "busy", []);
+
+  const radialItems: RadialItem[] = [
+    {
+      action: "modo-juego",
+      label: ["MODO", "JUEGO"],
+      name: "Modo juego",
+      active: !flying,
+    },
+    {
+      action: "modo-libre",
+      label: ["MODO", "LIBRE"],
+      name: "Modo libre: volar con la partida en pausa",
+      active: flying,
+    },
+    ...(
+      [
+        ["tercera", "TERCERA", "Cámara en tercera persona"],
+        ["primera", "PRIMERA", "Cámara en primera persona"],
+        ["general", "GENERAL", "Cámara general"],
+      ] as const
+    ).map(
+      ([kind, label, name]): RadialItem => ({
+        action: kind,
+        label: [label],
+        name,
+        active: !flying && camera3d === kind,
+        disabled: !scene3d?.cameras.some((c) => c.kind === kind),
+      }),
+    ),
+    {
+      action: "iman",
+      label: ["IMÁN", magnet3d ? "SÍ" : "NO"],
+      name: magnet3d ? "Apagar el imán" : "Encender el imán",
+      active: magnet3d,
+    },
+    { action: "vista-2d", label: ["VISTA", "2D"], name: "Volver a la vista 2D" },
+    {
+      action: "tecla",
+      label: ["TECLA", keyLabel(radialKey)],
+      name: "Cambiar la tecla del menú",
+    },
+  ];
+
+  const runRadial = (action: RadialAction) => {
+    setRadial(null);
+    // Salir del vuelo nunca reanuda la partida bajo los pies de quien juega.
+    const pauseIfFlying = () => {
+      if (flying) setPhase((p) => (p === "running" ? "paused" : p));
+    };
+    switch (action) {
+      case "modo-juego":
+        if (flying) exitFly();
+        else setPhase((p) => (p === "paused" ? "running" : p));
+        break;
+      case "modo-libre":
+        if (!flying) enterFly();
+        break;
+      case "tercera":
+      case "primera":
+      case "general":
+        pauseIfFlying();
+        selectCamera(action satisfies CameraKind);
+        break;
+      case "iman":
+        if (magnet3d) setMagnet((m) => (m === "active" ? "idle" : m));
+        toggleMagnet();
+        break;
+      case "vista-2d":
+        pauseIfFlying();
+        toggleView();
+        break;
+      case "tecla":
+        break; // lo resuelve el propio menú
+    }
+  };
+
   // React → Canvas: la pausa es de la aplicación; el juego no tiene control propio.
   // También se pausa mientras el diálogo del imán está abierto; al cerrarlo el
   // juego vuelve al estado que tenía (si ya estaba en pausa, sigue en pausa).
   useEffect(() => {
     runningRef.current?.setPaused(
-      phase === "paused" || magnet === "dialog" || helpOpen || flying,
+      phase === "paused" ||
+        magnet === "dialog" ||
+        helpOpen ||
+        flying ||
+        radialOpen,
     );
-  }, [phase, magnet, helpOpen, flying]);
+  }, [phase, magnet, helpOpen, flying, radialOpen]);
 
   // React → Canvas: la proporción de la pantalla. Se recalcula al entrar y salir
   // de pantalla completa y mientras se redimensiona la ventana: al entrar, el
@@ -371,6 +488,11 @@ export function PlayScreen({ game }: { game: Game }) {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       // Spec 11: escribir el nombre en el modal no debe pausar ni cambiar de pantalla.
       if (isTyping(e.target)) return;
+      // Spec 17: la tecla del menú radial lo abre (también en modo libre).
+      if (e.code === radialKey) {
+        openRadial(true);
+        return;
+      }
       // Spec 17: en modo libre P y Esc vuelven a la cámara de juego (en pausa).
       if (flying) {
         if (e.code === "KeyP" || e.code === "Escape") exitFly();
@@ -383,9 +505,8 @@ export function PlayScreen({ game }: { game: Game }) {
       } else if (e.code === "KeyF") toggleFullscreen();
       else if (e.code === "KeyH")
         toggleHelp(); // spec 14: solo con ayuda
-      else if (e.code === "KeyV")
-        toggleView(); // spec 16: solo con 3D
-      else if (e.code === "KeyC") cycleCamera(); // spec 16: solo en 3D
+      else if (e.code === "KeyV") toggleView(); // spec 16: solo con 3D
+      // Spec 17: C ya no cicla cámaras (lo hace el menú radial).
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -396,9 +517,10 @@ export function PlayScreen({ game }: { game: Game }) {
     magnet,
     helpOpen,
     toggleView,
-    cycleCamera,
     flying,
     exitFly,
+    radialKey,
+    openRadial,
   ]);
 
   // Solo para los placeholders: un juego real termina por sí mismo.
@@ -419,6 +541,7 @@ export function PlayScreen({ game }: { game: Game }) {
     setSaved(null);
     setMagnet("idle");
     setHelpOpen(false);
+    setRadial(null);
     setPhase("loading");
   };
 
@@ -544,16 +667,24 @@ export function PlayScreen({ game }: { game: Game }) {
                 {available3d ? "VISTA 3D" : "3D NO DISPONIBLE"}
               </button>
             )}
-            {in3d && cameraInfo && (
+            {in3d && (
+              // Spec 17: abre el menú radial (antes ciclaba cámaras con C).
               <button
                 type="button"
-                onClick={cycleCamera}
-                aria-label={`Cambiar cámara (ahora: ${cameraInfo.name})`}
-                aria-keyshortcuts="C"
+                onClick={() => openRadial(false)}
+                aria-haspopup="menu"
+                aria-label={`Herramientas 3D (tecla ${keyLabel(radialKey)})`}
+                aria-keyshortcuts={keyLabel(radialKey)}
                 className="flex cursor-pointer flex-col items-center justify-center gap-1 border-2 border-crt-ink bg-transparent px-3.5 py-1.5 font-pixel text-[10px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
               >
-                <span>CÁMARA</span>
-                <span className="text-[8px]">{cameraInfo.label}</span>
+                <span>MENÚ 3D</span>
+                <span className="text-[8px]">
+                  {flying
+                    ? "LIBRE"
+                    : (scene3d?.cameras.find((c) => c.kind === camera3d)
+                        ?.label ?? "")}{" "}
+                  · {keyLabel(radialKey)}
+                </span>
               </button>
             )}
             {canFullscreen && (
@@ -706,9 +837,12 @@ export function PlayScreen({ game }: { game: Game }) {
               <span className="border-2 border-crt-ink bg-crt-surface px-2.5 py-1.5 font-pixel text-[9px] leading-[1.6] text-crt-ink">
                 MODO LIBRE · JUEGO EN PAUSA
               </span>
-              <span className="max-w-[340px] border-2 border-crt-line bg-crt-surface px-2 py-1 font-pixel text-[7px] leading-[1.8] text-crt-ink">
-                WASD MOVER · SHIFT RÁPIDO · ESPACIO SUBE · C BAJA · ARRASTRA
-                PARA MIRAR · P SALE
+              <span className="flex max-w-[360px] flex-wrap justify-center gap-x-2 border-2 border-crt-line bg-crt-surface px-2 py-1 font-pixel text-[7px] leading-[1.8] text-crt-ink">
+                {FLY_HINTS.map((hint) => (
+                  <span key={hint} className="whitespace-nowrap">
+                    {hint}
+                  </span>
+                ))}
               </span>
             </div>
           )}
@@ -728,6 +862,18 @@ export function PlayScreen({ game }: { game: Game }) {
                   : "Pulsa REANUDAR o la tecla P"}
               </div>
             </div>
+          )}
+          {/* Spec 17: menú radial, centrado en la pantalla de la cabina */}
+          {radialOpen && radial && (
+            <RadialMenu
+              items={radialItems}
+              radialKey={radialKey}
+              heldAtOpen={radial.held}
+              hint={["ELIGE", "ESC SALE"]}
+              onAction={runRadial}
+              onClose={closeRadial}
+              onKeyChosen={chooseKey}
+            />
           )}
           {fullscreen && (
             // Salir de pantalla completa. Abajo a la derecha: arriba el canvas
