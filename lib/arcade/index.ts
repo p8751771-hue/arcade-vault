@@ -29,3 +29,8 @@ export const GAME_HELP: Partial<Record<GameId, GameHelp>> = {
 export const ARCADE_SKINS_3D: Partial<Record<GameId, Scene3DLoader>> = {};
 // Ejemplo (spec de skin 3D de culebra):
 // culebra: () => import("./3d/culebra").then((m) => m.culebra3d),
+
+// Escena de prueba del spec 16: la cabina solo la usa fuera de producción y con
+// `?skin3d=prueba`, para cualquier juego de `ARCADE_GAMES`.
+export const PRUEBA_SKIN_3D: Scene3DLoader = () =>
+  import("./3d/prueba").then((m) => m.prueba3d);
