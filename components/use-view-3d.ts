@@ -254,7 +254,6 @@ export function useView3D({
     setOverride(next);
   }, [available, want3d]);
 
-
   const toggleMagnet = useCallback(() => setMagnetEnabled((on) => !on), []);
 
   /** Elige una cámara de juego (sale del vuelo si estaba volando). */
@@ -368,6 +367,63 @@ export function useView3D({
       reset();
     };
   }, [flying, gameCanvas]);
+
+  // Spec 18: la escena puede traducir teclas antes del motor (p. ej. teclas
+  // relativas a la cámara). Fase de captura: la tecla original no llega a nadie
+  // y se reenvía la traducida como un evento más. Soltar la original suelta
+  // también la traducida, para que el motor nunca la deje pulsada.
+  useEffect(() => {
+    const mapKey = scene?.mapKey?.bind(scene);
+    if (!mapKey || flying) return;
+    const held = new Map<string, string>(); // original → traducida
+    const send = (type: "keydown" | "keyup", code: string) =>
+      window.dispatchEvent(new KeyboardEvent(type, { code, key: code }));
+    const editable = (target: EventTarget | null) =>
+      target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA");
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.isTrusted || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (flyHoldRef.current || editable(e.target)) return;
+      if (e.repeat && held.has(e.code)) {
+        e.preventDefault();
+        e.stopImmediatePropagation(); // mantener no encola más giros
+        return;
+      }
+      const mapped = mapKey(e.code);
+      if (mapped === undefined) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (mapped === null) return;
+      for (const [original, code] of held)
+        if (code === mapped) {
+          held.delete(original);
+          send("keyup", code); // la misma flecha otra vez: suelta la anterior
+        }
+      held.set(e.code, mapped);
+      send("keydown", mapped);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const mapped = held.get(e.code);
+      if (mapped === undefined) return;
+      held.delete(e.code);
+      send("keyup", mapped);
+    };
+    const release = () => {
+      for (const code of held.values()) send("keyup", code);
+      held.clear();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("blur", release);
+      release();
+    };
+  }, [scene, flying]);
 
   return {
     /** La cabina tiene vista 3D (registro o escena de prueba). */

@@ -1,6 +1,8 @@
 # SPEC ?? — Skin 3D: CULEBRA (variante B)
 
-> **Estado:** Borrador
+> Promovido a specs/18-skin-3d-culebra.md: la versión viva es esa; no editar aquí.
+
+> **Estado:** Aprobado
 > **Depende de:** SPEC 04, SPEC 07, SPEC 08, SPEC 09, SPEC 14, spec base (`specs/skin-3d/base/`)
 > **Fecha:** 2026-12-01
 > **Objetivo:** Convertir el tablero de CULEBRA en un recinto amurallado low-poly que se recorre con las cuatro cámaras del spec base (general, tercera, primera y libre), con la culebra y las 10 comidas como modelos con volumen, el ranking como monumento al norte del recinto, y además un escenario rico (torres, almenas, plaza, árboles) y animaciones de cada evento, sin cambiar ninguna regla.

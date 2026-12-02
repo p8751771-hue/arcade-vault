@@ -21,11 +21,13 @@ import { PALETTE_3D } from "./palette";
 export const MARKER_SIZE = 14;
 export const MARKER_NEAR = 120;
 const NEAR_LINE_PX = 3;
+const HOLLOW_LINE = 2;
 
 export interface OffscreenMarkers {
   begin(): void;
-  /** Un punto en coordenadas de la escena. `near`: a menos de 120 del personaje. */
-  point(x: number, y: number, z: number, near: boolean): void;
+  /** Un punto en coordenadas de la escena. `near`: a menos de 120 del personaje.
+   *  `hollow` (spec 18): triángulo hueco, contorno negro de 2 px y relleno `#6e8677`. */
+  point(x: number, y: number, z: number, near: boolean, hollow?: boolean): void;
   /** Coloca los indicadores con la cámara activa; `show` false los oculta todos. */
   end(camera: PerspectiveCamera, show: boolean): void;
   dispose(): void;
@@ -44,6 +46,21 @@ export function createOffscreenMarkers(hud: Hud, max = 8): OffscreenMarkers {
   );
   const material = new MeshBasicMaterial({
     color: PALETTE_3D.ink,
+    depthTest: false,
+    depthWrite: false,
+  });
+  // Relleno del triángulo hueco: el mismo triángulo con 2 px menos de borde
+  // (escalado desde el incentro, en x = half · (1 − √5) / (1 + √5), con radio
+  // inscrito half · 2 / (1 + √5)).
+  const incenter = (half * (1 - Math.sqrt(5))) / (1 + Math.sqrt(5));
+  const inradius = (half * 2) / (1 + Math.sqrt(5));
+  const shrink = Math.max(0, (inradius - HOLLOW_LINE) / inradius);
+  const innerGeometry = geometry.clone();
+  innerGeometry.translate(-incenter, 0, 0);
+  innerGeometry.scale(shrink, shrink, 1);
+  innerGeometry.translate(incenter, 0, 0);
+  const innerMaterial = new MeshBasicMaterial({
+    color: PALETTE_3D.screen,
     depthTest: false,
     depthWrite: false,
   });
@@ -78,21 +95,25 @@ export function createOffscreenMarkers(hud: Hud, max = 8): OffscreenMarkers {
   const root = new Group();
   root.renderOrder = 11;
   hud.overlay.add(root);
-  const items: { group: Group; ring: LineSegments2 }[] = [];
+  const items: { group: Group; ring: LineSegments2; inner: Mesh }[] = [];
   for (let i = 0; i < max; i++) {
     const group = new Group();
     const tri = new Mesh(geometry, material);
     tri.renderOrder = 11;
+    const inner = new Mesh(innerGeometry, innerMaterial);
+    inner.renderOrder = 12;
+    inner.visible = false;
     const ring = new LineSegments2(outline, lineMaterial);
     ring.renderOrder = 11;
-    group.add(tri, ring);
+    group.add(tri, inner, ring);
     group.visible = false;
     root.add(group);
-    items.push({ group, ring });
+    items.push({ group, ring, inner });
   }
 
   const points = new Float32Array(max * 3);
   const nearFlags: boolean[] = new Array<boolean>(max).fill(false);
+  const hollowFlags: boolean[] = new Array<boolean>(max).fill(false);
   let count = 0;
   const v = new Vector3();
 
@@ -100,12 +121,13 @@ export function createOffscreenMarkers(hud: Hud, max = 8): OffscreenMarkers {
     begin() {
       count = 0;
     },
-    point(x, y, z, near) {
+    point(x, y, z, near, hollow = false) {
       if (count >= max) return;
       points[count * 3] = x;
       points[count * 3 + 1] = y;
       points[count * 3 + 2] = z;
       nearFlags[count] = near;
+      hollowFlags[count] = hollow;
       count++;
     },
     end(camera, show) {
@@ -142,6 +164,7 @@ export function createOffscreenMarkers(hud: Hud, max = 8): OffscreenMarkers {
         const item = items[used++];
         item.group.visible = true;
         item.ring.visible = nearFlags[i];
+        item.inner.visible = hollowFlags[i];
         item.group.position.set(((nx + 1) / 2) * W, ((ny + 1) / 2) * H, 0);
         item.group.rotation.z = Math.atan2(ny * H, nx * W);
       }
@@ -151,6 +174,8 @@ export function createOffscreenMarkers(hud: Hud, max = 8): OffscreenMarkers {
       hud.overlay.remove(root);
       geometry.dispose();
       material.dispose();
+      innerGeometry.dispose();
+      innerMaterial.dispose();
       outline.dispose();
       lineMaterial.dispose();
     },

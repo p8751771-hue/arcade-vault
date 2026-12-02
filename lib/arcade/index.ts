@@ -26,9 +26,9 @@ export const GAME_HELP: Partial<Record<GameId, GameHelp>> = {
 
 // Vista 3D de cada juego (spec 16). Solo `import()` dinámicos: three.js no entra
 // en el chunk de la cabina. Un id sin entrada no tiene botones ni teclas V / C.
-export const ARCADE_SKINS_3D: Partial<Record<GameId, Scene3DLoader>> = {};
-// Ejemplo (spec de skin 3D de culebra):
-// culebra: () => import("./3d/culebra").then((m) => m.culebra3d),
+export const ARCADE_SKINS_3D: Partial<Record<GameId, Scene3DLoader>> = {
+  culebra: () => import("./3d/culebra").then((m) => m.culebra3d),
+};
 
 // Escena de prueba del spec 16: la cabina solo la usa fuera de producción y con
 // `?skin3d=prueba`, para cualquier juego de `ARCADE_GAMES`.
