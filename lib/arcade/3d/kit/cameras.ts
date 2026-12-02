@@ -3,6 +3,10 @@
 // encima del personaje), primera persona (desde dentro) y libre (órbita con el
 // ratón). Más la pose del monumento del ranking, fuera del ciclo de C.
 //
+// Spec 17: la cámara "vuelo" del modo libre (W A S D, Shift, Espacio y C con la
+// partida en pausa). Arranca donde estaba la cámara, sin transición; al salir
+// vuelve en 0,6 s a la de juego aunque la partida esté en pausa.
+//
 // Las transiciones usan el reloj real (`dt` de pared), no el del juego: con la
 // partida terminada el juego está parado y la cámara sigue viajando al
 // monumento. Con la partida en pausa, C cambia de cámara al instante.
@@ -17,7 +21,12 @@ import {
   Vector3,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { CameraInfo, CameraKind, Scene3DContext } from "../types";
+import type {
+  CameraInfo,
+  CameraKind,
+  FlyInput,
+  Scene3DContext,
+} from "../types";
 
 export interface CameraTarget {
   /** Posición lógica del personaje (y lógica, hacia abajo). */
@@ -54,8 +63,11 @@ export interface CameraRig {
   readonly kind: CameraKind;
   /** La primera persona está puesta: la escena oculta el modelo del personaje. */
   readonly hidesTarget: boolean;
-  /** Una vez por cuadro. `realDt` en segundos de reloj; `frozen`: partida en pausa. */
+  /** Una vez por cuadro. `realDt` en segundos de reloj; `frozen`: partida en pausa.
+   *  Con la cámara "vuelo" llama a `setFly(ctx.fly, realDt)`. */
   update(realDt: number, target: Readonly<CameraTarget>, frozen: boolean): void;
+  /** Un paso del vuelo libre (spec 17); solo actúa con la cámara "vuelo". */
+  setFly(input: FlyInput, realDt: number): void;
   set(kind: CameraKind): void;
   showRanking(on: boolean): void;
   /** Tamaño CSS del canvas y campo lógico (recalcula la general). */
@@ -76,6 +88,19 @@ export const RANKING_TRANSITION_S = 1.2;
 const FOLLOW_TAU = 0.15;
 const TURN_TAU = 0.1;
 const MARGIN_PX = 8;
+
+/** Vuelo libre (spec 17). Unidades lógicas por segundo y segundos. */
+export const FLY = {
+  speed: 240,
+  fastFactor: 3,
+  accelTau: 0.15,
+  /** Grados de giro por píxel de arrastre. */
+  lookDegPerPx: 0.25,
+  maxPitchDeg: 80,
+  minZ: 4,
+  /** Distancia máxima al centro del campo. */
+  maxDistance: 1600,
+} as const;
 
 const DEG = Math.PI / 180;
 const UP = new Vector3(0, 0, 1);
@@ -150,6 +175,15 @@ export function createCameraRig(
   let followReady = false;
   const lastTarget = { x: 0, y: 0, z: 0, heading: 0 };
   let hasTarget = false;
+
+  // Vuelo libre: orientación, velocidad y temporales.
+  let flyYaw = 0;
+  let flyPitch = 0;
+  let flyFov = general.fov;
+  const flyVel = new Vector3();
+  const flyGoal = new Vector3();
+  const flyForward = new Vector3();
+  const flyRight = new Vector3();
 
   const raycaster = new Raycaster();
   const ndc = new Vector2();
@@ -241,6 +275,12 @@ export function createCameraRig(
       goalFov = LIBRE_FOV;
       return;
     }
+    if (kind === "vuelo") {
+      goalPos.copy(camera.position);
+      goalQuat.copy(camera.quaternion);
+      goalFov = flyFov;
+      return;
+    }
     if (!hasTarget) {
       generalPose(goalPos, goalQuat);
       goalFov = general.fov;
@@ -321,6 +361,63 @@ export function createCameraRig(
     controls.update();
   };
 
+  // El vuelo arranca en la pose actual de la cámara (sin transición).
+  const enterFly = () => {
+    camera.getWorldDirection(flyForward);
+    flyPitch = Math.max(
+      -FLY.maxPitchDeg * DEG,
+      Math.min(FLY.maxPitchDeg * DEG, Math.asin(flyForward.z)),
+    );
+    flyYaw = Math.atan2(flyForward.y, flyForward.x);
+    flyFov = camera.fov;
+    flyVel.set(0, 0, 0);
+    duration = 0;
+  };
+
+  const setFly = (input: FlyInput, realDt: number) => {
+    if (kind !== "vuelo" || ranking) return;
+    // Mirar: arrastre a la derecha gira a la derecha; hacia arriba, mira arriba.
+    flyYaw -= input.lookDx * FLY.lookDegPerPx * DEG;
+    flyPitch -= input.lookDy * FLY.lookDegPerPx * DEG;
+    flyPitch = Math.max(
+      -FLY.maxPitchDeg * DEG,
+      Math.min(FLY.maxPitchDeg * DEG, flyPitch),
+    );
+    input.lookDx = 0;
+    input.lookDy = 0;
+    const cosP = Math.cos(flyPitch);
+    flyForward.set(
+      cosP * Math.cos(flyYaw),
+      cosP * Math.sin(flyYaw),
+      Math.sin(flyPitch),
+    );
+    flyRight.set(Math.sin(flyYaw), -Math.cos(flyYaw), 0);
+    // Velocidad deseada: W / S en la dirección de la mirada, A / D de lado,
+    // Espacio / C en vertical; en diagonal no va más rápido.
+    flyGoal
+      .copy(flyForward)
+      .multiplyScalar(input.forward)
+      .addScaledVector(flyRight, input.right);
+    flyGoal.z += input.up;
+    if (flyGoal.lengthSq() > 1) flyGoal.normalize();
+    flyGoal.multiplyScalar(FLY.speed * (input.fast ? FLY.fastFactor : 1));
+    flyVel.lerp(flyGoal, follow(realDt, FLY.accelTau));
+    camera.position.addScaledVector(flyVel, realDt);
+    // Límites: no atraviesa el suelo ni se aleja más de 1 600 del centro.
+    if (camera.position.z < FLY.minZ) {
+      camera.position.z = FLY.minZ;
+      if (flyVel.z < 0) flyVel.z = 0;
+    }
+    center.set(W() / 2, H() / 2, 0);
+    tmp.subVectors(camera.position, center);
+    if (tmp.length() > FLY.maxDistance) {
+      tmp.setLength(FLY.maxDistance);
+      camera.position.addVectors(center, tmp);
+    }
+    look.addVectors(camera.position, flyForward);
+    aimAt(camera.position, look, camera.quaternion);
+  };
+
   // Primera colocación: la general.
   generalPose(camera.position, camera.quaternion);
 
@@ -354,7 +451,9 @@ export function createCameraRig(
         camera.fov = fromFov + (goalFov - fromFov) * a;
       } else {
         duration = 0;
-        if (kind === "libre" && !ranking) {
+        if (kind === "vuelo" && !ranking) {
+          setFly(ctx.fly, realDt);
+        } else if (kind === "libre" && !ranking) {
           if (!libreReady) {
             camera.position.copy(goalPos);
             camera.quaternion.copy(goalQuat);
@@ -370,14 +469,23 @@ export function createCameraRig(
       }
       camera.updateProjectionMatrix();
     },
+    setFly,
     set(next) {
-      if (!opts.kinds.some((info) => info.kind === next)) return;
+      // "vuelo" vale en todos los juegos; las demás, solo si el juego las tiene.
+      if (next !== "vuelo" && !opts.kinds.some((info) => info.kind === next))
+        return;
       if (next === kind) return;
       if (kind === "libre") leaveLibre();
+      const leavingFly = kind === "vuelo";
       kind = next;
       if (ranking) return; // se aplica al volver del monumento
+      if (next === "vuelo") {
+        enterFly();
+        return;
+      }
       startTransition(CAMERA_TRANSITION_S);
-      if (lastFrozen) duration = 0; // en pausa, al instante
+      // En pausa, al instante; salvo al volver del vuelo, que siempre viaja.
+      if (lastFrozen && !leavingFly) duration = 0;
     },
     showRanking(on) {
       if (on === ranking) return;

@@ -17,6 +17,7 @@ import {
 import type {
   CameraInfo,
   CameraKind,
+  FlyInput,
   RankingRow,
   Scene3D,
   Scene3DLoader,
@@ -117,6 +118,15 @@ export function useView3D({
   // escena y solo se enciende desde el sector IMÁN del menú radial.
   const [magnetEnabled, setMagnetEnabled] = useState(false);
   const canvas3dRef = useRef<HTMLCanvasElement>(null);
+  // Spec 17: mandos del vuelo libre, un objeto vivo que lee el rig.
+  const flyRef = useRef<FlyInput>({
+    forward: 0,
+    right: 0,
+    up: 0,
+    fast: false,
+    lookDx: 0,
+    lookDy: 0,
+  });
   const containerRef = useRef<HTMLDivElement>(null);
 
   const available = !!loader && !unavailable;
@@ -159,6 +169,7 @@ export function useView3D({
               .trim() || "monospace",
           gameTitle,
           reducedMotion,
+          fly: flyRef.current,
         });
         const box = containerRef.current?.getBoundingClientRect();
         if (box) created.resize(box.width, box.height);
