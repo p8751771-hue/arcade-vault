@@ -162,7 +162,7 @@ Origen de cada modelo: centro de su casilla, en el suelo. "Frente" = `+x` local,
 | Sombra (las que suman) | octógono plano a `z = 0,4` | 6 | radio 9 | `#2f3b34` | marca la casilla de lo que flota |
 
 - Las comidas se apoyan a `z = 4` (sobre la peana si restan). Las que suman son "claro" y flotan con sombra; las que restan son "oscuro" y están sobre peana: se distinguen de lejos por **tono de la paleta, peana y forma**, igual que en la ayuda "?" las que restan llevan una barra negra. *(Decisión mía.)*
-- Cada tipo de comida es un `Group` creado una vez al montar la escena (10 grupos); se muestran como mucho dos (la de siempre y la extra). Si la de siempre y la extra son del mismo tipo, la extra usa un segundo juego de grupos (20 grupos en total, creados al montar). *(Decisión mía.)* Nada se crea por cuadro.
+- Cada tipo de comida es un `Group` creado una vez al montar la escena (10 grupos); se muestran como mucho dos (la de siempre y la extra). La de siempre y la extra nunca son del mismo tipo (las comidas "siempre" y "extra" de `culebra-comidas.ts` son disjuntas), así que no comparten grupo. Nada se crea por cuadro.
 - Presupuesto: cuerpo ≤ 400 × 28 = 11 200 triángulos; todo lo demás de CULEBRA < 2 000; el escenario y el monumento del kit aparte. Por debajo de los 40 000 del SPEC 16.
 
 ### Aristas del cuerpo

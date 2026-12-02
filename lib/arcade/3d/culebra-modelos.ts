@@ -6,11 +6,15 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  CircleGeometry,
+  ConeGeometry,
   CylinderGeometry,
   EdgesGeometry,
   ExtrudeGeometry,
   Float32BufferAttribute,
+  OctahedronGeometry,
   Shape,
+  SphereGeometry,
   Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -178,4 +182,227 @@ export function tailGeometry(): BufferGeometry {
     ],
     18,
   );
+}
+
+// ---------------------------------------------------------------- comidas
+
+/** "partida": caras planas en "claro" y laterales en "oscuro" (la sandía). */
+export type FoodTone = "claro" | "oscuro" | "partida";
+
+export interface FoodPart {
+  geometry: BufferGeometry;
+  tone: FoodTone;
+}
+
+const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
+function sphere(
+  radius: number,
+  sides: number,
+  rings: number,
+  squash: number,
+  x: number,
+  y: number,
+  zCenter: number,
+): BufferGeometry {
+  const g = new SphereGeometry(radius, sides, rings);
+  g.rotateX(Math.PI / 2);
+  g.scale(1, 1, squash);
+  g.translate(x, y, zCenter);
+  return g;
+}
+
+/** Hoja u hojita: cono de 4 lados que apunta hacia `angle` y sube `tilt`. */
+function leaf(
+  radius: number,
+  length: number,
+  angle: number,
+  tilt: number,
+  x: number,
+  y: number,
+  z: number,
+): BufferGeometry {
+  const g = new ConeGeometry(radius, length, 4, 1);
+  g.translate(0, length / 2, 0); // la base en el origen
+  g.rotateZ(-Math.PI / 2); // la punta hacia +x
+  g.rotateY(-tilt);
+  g.rotateZ(angle);
+  g.translate(x, y, z);
+  return g;
+}
+
+function arc(
+  count: number,
+  from: number,
+  to: number,
+  radius: number,
+  cz: number,
+): Vector3[] {
+  const points: Vector3[] = [];
+  for (let i = 0; i < count; i++) {
+    const a = from + ((to - from) * i) / (count - 1);
+    points.push(v(0, Math.cos(a) * radius, cz + Math.sin(a) * radius));
+  }
+  return points;
+}
+
+function star(): BufferGeometry {
+  const ring: Vector3[] = [];
+  for (let k = 0; k < 10; k++) {
+    const a = Math.PI / 2 + (k * Math.PI) / 5;
+    const r = k % 2 ? 4.5 : 10;
+    ring.push(v(0, Math.cos(a) * r, 10 + Math.sin(a) * r));
+  }
+  const front = v(3, 0, 10);
+  const back = v(-3, 0, 10);
+  const out: number[] = [];
+  const tri = (p: Vector3, q: Vector3, r: Vector3) =>
+    out.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+  for (let k = 0; k < 10; k++) {
+    const a = ring[k];
+    const b = ring[(k + 1) % 10];
+    tri(front, a, b);
+    tri(back, b, a);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(out, 3));
+  return g;
+}
+
+/** Gajo de sandía de pie: semicírculo de 7 tramos extruido 6 a lo largo de x. */
+function watermelon(): BufferGeometry {
+  const shape = new Shape();
+  shape.moveTo(10, 0);
+  for (let i = 1; i <= 7; i++) {
+    const a = (i * Math.PI) / 7;
+    shape.lineTo(Math.cos(a) * 10, Math.sin(a) * 10);
+  }
+  shape.closePath();
+  const g = new ExtrudeGeometry(shape, { depth: 6, bevelEnabled: false });
+  g.rotateX(Math.PI / 2); // (sx, sy, d) → (sx, −d, sy)
+  g.rotateZ(Math.PI / 2); // → (d, sx, sy)
+  g.translate(-3, 0, 0);
+  g.scale(1, 1, 1.2);
+  return g; // conserva los grupos: 0 = caras, 1 = laterales
+}
+
+/** Modelos de las 10 comidas, por `FoodType.id`. Alto desde z = 0. */
+export const FOOD_MODELS: Readonly<Record<string, () => FoodPart[]>> = {
+  manzana: () => [
+    {
+      geometry: merge([
+        sphere(9, 8, 6, 0.85, 0, 0, 7.65),
+        tube([v(0, 0, 14), v(0.6, 0, 17.5)], [1, 1], 4),
+        leaf(2.2, 6, 0, 0.6, 0.8, 0, 15.5),
+      ]),
+      tone: "claro",
+    },
+  ],
+  cereza: () => [
+    {
+      geometry: merge([
+        sphere(5, 6, 4, 1, 0, -5, 5),
+        sphere(5, 6, 4, 1, 0, 5, 5),
+        tube([v(0, -5, 9.5), v(0, 0, 19)], [0.8, 0.8], 4),
+        tube([v(0, 5, 9.5), v(0, 0, 19)], [0.8, 0.8], 4),
+      ]),
+      tone: "claro",
+    },
+  ],
+  uvas: () => {
+    const grapes: BufferGeometry[] = [];
+    for (const [y, z] of [
+      [-5, 15],
+      [0, 15],
+      [5, 15],
+      [-2.5, 9.5],
+      [2.5, 9.5],
+      [0, 4],
+    ]) {
+      const g = new OctahedronGeometry(4, 0);
+      g.translate(0, y, z);
+      grapes.push(g);
+    }
+    grapes.push(tube([v(0, 0, 18.5), v(0, 0.6, 21)], [0.8, 0.8], 4));
+    return [{ geometry: merge(grapes), tone: "claro" }];
+  },
+  platano: () => [
+    {
+      geometry: tube(
+        arc(7, (200 * Math.PI) / 180, (340 * Math.PI) / 180, 11.7, 15.7),
+        [0.6, 2.5, 3.6, 4, 3.6, 2.5, 0.6],
+        5,
+      ),
+      tone: "claro",
+    },
+  ],
+  fresa: () => {
+    const body = new ConeGeometry(9, 13, 8, 1);
+    body.rotateX(-Math.PI / 2); // la punta hacia −z
+    body.translate(0, 0, 6.5);
+    const parts: BufferGeometry[] = [body];
+    for (let k = 0; k < 5; k++) {
+      const a = (k * 2 * Math.PI) / 5;
+      parts.push(leaf(2.2, 5, a, 0.5, Math.cos(a) * 3, Math.sin(a) * 3, 13.2));
+    }
+    return [{ geometry: merge(parts), tone: "claro" }];
+  },
+  sandia: () => [
+    { geometry: watermelon(), tone: "partida" },
+    {
+      geometry: merge([
+        box(7, 1.5, 2, 0, -4, 3.5),
+        box(7, 1.5, 2, 0, 0, 5),
+        box(7, 1.5, 2, 0, 4, 3.5),
+      ]),
+      tone: "oscuro",
+    },
+  ],
+  estrella: () => [{ geometry: star(), tone: "claro" }],
+  hongo: () => {
+    const cap = new SphereGeometry(10, 8, 2, 0, Math.PI * 2, 0, Math.PI / 2);
+    cap.rotateX(Math.PI / 2);
+    cap.scale(1, 1, 0.7);
+    cap.translate(0, 0, 8);
+    return [
+      { geometry: clean(cap), tone: "oscuro" },
+      { geometry: clean(prism(4, 8, 8)), tone: "claro" },
+    ];
+  },
+  chile: () => [
+    {
+      geometry: tube(
+        [v(0, -9, 4.5), v(0, -4, 4), v(0, 1, 4.5), v(0, 6, 6.5), v(0, 9.5, 11)],
+        [4, 3.4, 2.5, 1.4, 0.4],
+        5,
+      ),
+      tone: "oscuro",
+    },
+    {
+      geometry: tube([v(0, -9, 4.5), v(0, -11.5, 7)], [1, 1], 4),
+      tone: "claro",
+    },
+  ],
+  calavera: () => [
+    {
+      geometry: merge([sphere(8, 8, 6, 0.78, 0, 0, 9), box(8, 10, 4, 3, 0, 0)]),
+      tone: "oscuro",
+    },
+    {
+      geometry: merge([box(2, 4, 4, 7.2, -3, 8), box(2, 4, 4, 7.2, 3, 8)]),
+      tone: "claro",
+    },
+  ],
+};
+
+/** Peana de las comidas que restan: caja 18 × 18 × 3. */
+export function pedestalGeometry(): BufferGeometry {
+  return clean(box(18, 18, 3));
+}
+
+/** Sombra de las que suman: octógono plano de radio 9. */
+export function shadowGeometry(): BufferGeometry {
+  const g = new CircleGeometry(9, 8);
+  g.rotateZ(Math.PI / 8);
+  return clean(g);
 }

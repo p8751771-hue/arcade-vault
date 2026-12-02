@@ -3,6 +3,7 @@
 // modifica: las reglas, las teclas y la puntuación son las de 2D. Los modelos
 // saltan de casilla en casilla como en 2D; solo la cámara se suaviza.
 import {
+  Group,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -10,14 +11,27 @@ import {
   PlaneGeometry,
   Scene,
 } from "three";
-import { HUD, N, S, type CulebraSnapshot } from "../culebra";
+import {
+  BLINK_STEP,
+  FLOAT_OFFSETS,
+  FLOAT_STEP,
+  HUD,
+  N,
+  S,
+  type CulebraFoodView,
+  type CulebraSnapshot,
+} from "../culebra";
+import { EXTRA_BLINK, FOODS } from "../culebra-comidas";
 import {
   bodyEdgeTemplate,
   bodyGeometry,
   box,
   eyesGeometry,
+  FOOD_MODELS,
   headGeometry,
   merge,
+  pedestalGeometry,
+  shadowGeometry,
   tailGeometry,
 } from "./culebra-modelos";
 import { createCameraRig, type CameraTarget } from "./kit/cameras";
@@ -48,6 +62,9 @@ const COURSE = { length: 48, height: 16 };
 const DOT = { size: 4, z: 0.3 };
 /** Altura de la cabeza (para la general y la primera persona). */
 const HEAD_HEIGHT = 20;
+/** Las comidas se apoyan a z = 4 (sobre la peana si restan). */
+const FOOD_Z = 4;
+const SHADOW_Z = 0.4;
 
 /** Centro de una casilla en lógico. */
 const cellCenter = (c: number) => c * S + S / 2;
@@ -178,6 +195,90 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     bodyEdges.commit(n * BODY_EDGES);
   };
 
+  // ------------------------------------------------------------ comidas
+  // Un grupo por tipo, creado al montar. La de siempre y la extra son de tipos
+  // distintos ("siempre" / "extra"), así que nunca comparten grupo.
+  const foodGroups = new Map<string, Group>();
+  for (const food of FOODS) {
+    const group = new Group();
+    for (const part of FOOD_MODELS[food.id]()) {
+      const material =
+        part.tone === "claro"
+          ? claro
+          : part.tone === "oscuro"
+            ? oscuro
+            : [claro, oscuro];
+      const mesh = new Mesh(part.geometry, material);
+      mesh.add(edges.create(part.geometry, 20, stage.clip));
+      group.add(mesh);
+    }
+    group.visible = false;
+    scene.add(group);
+    foodGroups.set(food.id, group);
+  }
+  const pedestalGeo = pedestalGeometry();
+  const shadowGeo = shadowGeometry();
+  const shadowMaterial = new MeshBasicMaterial({ color: PALETTE_3D.line });
+  interface FoodSlot {
+    group: Group | null;
+    pedestal: Mesh;
+    shadow: Mesh;
+  }
+  const makeSlot = (): FoodSlot => {
+    const pedestal = new Mesh(pedestalGeo, oscuro);
+    pedestal.add(edges.create(pedestalGeo, 20, stage.clip));
+    const shadow = new Mesh(shadowGeo, shadowMaterial);
+    pedestal.visible = false;
+    shadow.visible = false;
+    scene.add(pedestal, shadow);
+    return { group: null, pedestal, shadow };
+  };
+  const mainSlot = makeSlot();
+  const extraSlot = makeSlot();
+  let spinFoods = true;
+
+  /** Coloca una comida (o la oculta con `food` null); `lift` suma a su z. */
+  const placeFood = (
+    slot: FoodSlot,
+    food: CulebraFoodView | null,
+    lift: number,
+  ) => {
+    const group = food ? (foodGroups.get(food.type.id) ?? null) : null;
+    if (slot.group && slot.group !== group) slot.group.visible = false;
+    slot.group = group;
+    if (!food || !group) {
+      slot.pedestal.visible = false;
+      slot.shadow.visible = false;
+      return;
+    }
+    const x = cellCenter(food.cell[0]);
+    const y = sy(cellCenter(food.cell[1]));
+    group.visible = true;
+    group.position.set(x, y, FOOD_Z + lift);
+    // Quietas con el frente hacia el sur con movimiento reducido o rebaja (4).
+    group.rotation.z =
+      spinFoods && !ctx.reducedMotion()
+        ? (snap.clock * Math.PI) / 2
+        : -Math.PI / 2;
+    const subtracts = food.type.base < 0;
+    slot.pedestal.visible = subtracts;
+    slot.shadow.visible = !subtracts;
+    slot.pedestal.position.set(x, y, 0);
+    slot.shadow.position.set(x, y, SHADOW_Z);
+  };
+
+  /** La extra está oculta en su parpadeo (misma fórmula que en 2D). */
+  const extraHidden = (extra: CulebraFoodView) =>
+    extra.ttl <= EXTRA_BLINK &&
+    Math.floor((EXTRA_BLINK - extra.ttl) / BLINK_STEP) % 2 === 1;
+
+  const placeFoods = () => {
+    const bob = FLOAT_OFFSETS[Math.floor(snap.clock / FLOAT_STEP) % 4];
+    placeFood(mainSlot, snap.main, -bob); // z hacia arriba: el signo cambia
+    const extra = snap.extra;
+    placeFood(extraSlot, extra && !extraHidden(extra) ? extra : null, 0);
+  };
+
   // ------------------------------------------------------------ monumento
   const board = createRankingBoard(
     local,
@@ -238,6 +339,7 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     if (level >= 1) renderer.setPixelRatio(1);
     if (level >= 2) edges.setThin(true);
     if (level >= 3) stage.decor.visible = false;
+    if (level >= 4) spinFoods = false;
     resize(cssWidth, cssHeight);
   };
 
@@ -259,6 +361,7 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
       last = now;
 
       placeSnake();
+      placeFoods();
       if (
         snap.score !== shownScore ||
         snap.lives !== shownLives ||
