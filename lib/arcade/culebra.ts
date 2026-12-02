@@ -17,8 +17,10 @@ const LINE = "#2f3b34"; // crt-line: cuerpo
 const SCREEN = "#6e8677"; // crt-well: igual que la pantalla de la cabina
 
 // Tablero de 20 × 20 casillas de 24 px: todo el lienzo de 480 × 480.
-const N = 20;
-const S = 24;
+// `N`, `S`, `HUD`, `FLOAT_OFFSETS`, `FLOAT_STEP` y `BLINK_STEP` se exportan para
+// la vista 3D (spec 18), que dibuja lo mismo sin cambiar ninguna regla.
+export const N = 20;
+export const S = 24;
 const START_LIVES = 3;
 const MAX_QUEUE = 3; // giros encolados como mucho
 const BITES_PER_LEVEL = 5;
@@ -32,12 +34,12 @@ const SPRITE_COLORS: Readonly<Record<string, string>> = {
 
 // Animaciones (propuesta aprobada): la de siempre sube y baja 2 px; la extra
 // parpadea 0,2 s visible / 0,2 s oculta en sus últimos 2 s.
-const FLOAT_OFFSETS = [0, -2, 0, 2];
-const FLOAT_STEP = 0.25;
-const BLINK_STEP = 0.2;
+export const FLOAT_OFFSETS: readonly number[] = [0, -2, 0, 2];
+export const FLOAT_STEP = 0.25;
+export const BLINK_STEP = 0.2;
 
 // HUD del propio juego, encima del tablero.
-const HUD = {
+export const HUD = {
   margin: 12,
   textY: 22,
   fontPx: 12,
@@ -45,9 +47,41 @@ const HUD = {
   lifeY: 36,
   life: 10,
   lifeStep: 18,
-};
+} as const;
 
 type Cell = [number, number];
+
+/** Casilla de solo lectura para la vista 3D (spec 18). */
+export type CulebraCell = readonly [number, number];
+
+export interface CulebraFoodView {
+  readonly type: FoodType;
+  readonly cell: CulebraCell;
+  /** Segundos que le quedan (Infinity para la de siempre). */
+  readonly ttl: number;
+}
+
+/**
+ * Estado vivo de solo lectura (spec 18): un único objeto con getters sobre las
+ * variables del juego, sin copias. La vista 3D no guarda los arrays entre
+ * cuadros (el juego crea una casilla nueva en cada paso y un array nuevo al
+ * perder una vida).
+ */
+export interface CulebraSnapshot {
+  /** [0] = cabeza, la última = cola. */
+  readonly snake: readonly CulebraCell[];
+  /** Dirección actual en lógico: [1, 0] derecha, [0, -1] arriba. */
+  readonly dir: CulebraCell;
+  readonly main: CulebraFoodView | null;
+  readonly extra: CulebraFoodView | null;
+  /** Reloj de las animaciones del juego (solo avanza en `update`). */
+  readonly clock: number;
+  readonly score: number;
+  readonly lives: number;
+  readonly level: number;
+  readonly ended: boolean;
+}
+
 interface Food {
   type: FoodType;
   cell: Cell;
@@ -179,8 +213,40 @@ export const culebra: GameFactory = (g) => {
   handlers.lives(lives);
   handlers.level(level);
 
+  const view: CulebraSnapshot = {
+    get snake() {
+      return snake;
+    },
+    get dir() {
+      return dir;
+    },
+    get main() {
+      return main;
+    },
+    get extra() {
+      return extra;
+    },
+    get clock() {
+      return clock;
+    },
+    get score() {
+      return score;
+    },
+    get lives() {
+      return lives;
+    },
+    get level() {
+      return level;
+    },
+    get ended() {
+      return ended;
+    },
+  };
+
   return {
     pauseOnScreenChange: true,
+
+    snapshot: () => view,
 
     update(dt) {
       if (ended) return;
