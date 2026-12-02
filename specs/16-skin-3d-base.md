@@ -1,6 +1,6 @@
 # SPEC 16 — Skin 3D: base (motor, cabina y three.js)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04, SPEC 07, SPEC 08, SPEC 09, SPEC 10, SPEC 11, SPEC 13, SPEC 14
 > **Fecha:** 2026-12-01
 > **Objetivo:** Dar a la cabina una "VISTA 3D" (tecla V) que convierte el juego en un mundo 3D low-poly que se recorre con cuatro cámaras (tecla C) y que muestra el ranking como un monumento dentro del mundo, cargando three.js bajo demanda y sin tocar las reglas del juego.
@@ -372,51 +372,51 @@ Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` 
 
 **Sin cambios para nadie**
 
-- [ ] Con `ARCADE_SKINS_3D` vacío y sin `?skin3d=prueba`, ninguna cabina muestra "VISTA 3D" ni "CÁMARA" y V y C no hacen nada.
-- [ ] ASTEROIDES, BLOQUES, LADRILLOS y CULEBRA se juegan igual en 2D: controles, puntuación, vidas, nivel, pausa, ayuda, imán, modal de fin y pantalla completa como antes del spec.
-- [ ] Al abrir una cabina en 2D no se descarga ningún archivo de three.js (peticiones de red).
-- [ ] `lib/arcade/engine.ts` y `components/play-screen.tsx` no nombran ningún juego (`grep`).
-- [ ] No hay migraciones nuevas en `supabase/migrations/`.
+- [x] Con `ARCADE_SKINS_3D` vacío y sin `?skin3d=prueba`, ninguna cabina muestra "VISTA 3D" ni "CÁMARA" y V y C no hacen nada.
+- [x] ASTEROIDES, BLOQUES, LADRILLOS y CULEBRA se juegan igual en 2D: controles, puntuación, vidas, nivel, pausa, ayuda, imán, modal de fin y pantalla completa como antes del spec.
+- [x] Al abrir una cabina en 2D no se descarga ningún archivo de three.js (peticiones de red).
+- [x] `lib/arcade/engine.ts` y `components/play-screen.tsx` no nombran ningún juego (`grep`).
+- [x] No hay migraciones nuevas en `supabase/migrations/`.
 
 **Vista (con `?skin3d=prueba`, fuera de producción)**
 
-- [ ] "VISTA 3D" aparece en la barra, se activa con clic, Enter, Espacio y V, y su `aria-pressed` es correcto. V no hace nada con el foco en "TU NOMBRE".
-- [ ] Cambiar de vista a mitad de partida no cambia puntuación, vidas ni nivel y no reinicia la partida.
-- [ ] La vista se recuerda al recargar (`av_view`); con `localStorage` bloqueado la cabina funciona y empieza en 2D.
-- [ ] Al activar 3D se descarga el chunk de three.js; su tamaño está apuntado y es ≤ 240 kB gzip.
-- [ ] Con WebGL desactivado (Chrome `--disable-webgl`), la partida sigue en 2D, el botón dice "3D NO DISPONIBLE" y está desactivado, y "CÁMARA" no aparece.
-- [ ] Forzar la pérdida de contexto (`WEBGL_lose_context.loseContext()`) vuelve a 2D sin reiniciar la partida.
+- [x] "VISTA 3D" aparece en la barra, se activa con clic, Enter, Espacio y V, y su `aria-pressed` es correcto. V no hace nada con el foco en "TU NOMBRE".
+- [x] Cambiar de vista a mitad de partida no cambia puntuación, vidas ni nivel y no reinicia la partida.
+- [x] La vista se recuerda al recargar (`av_view`); con `localStorage` bloqueado la cabina funciona y empieza en 2D.
+- [x] Al activar 3D se descarga el chunk de three.js; su tamaño está apuntado y es ≤ 240 kB gzip.
+- [x] Con WebGL desactivado (Chrome `--disable-webgl`), la partida sigue en 2D, el botón dice "3D NO DISPONIBLE" y está desactivado, y "CÁMARA" no aparece.
+- [x] Forzar la pérdida de contexto (`WEBGL_lose_context.loseContext()`) vuelve a 2D sin reiniciar la partida.
 
 **Cámaras**
 
-- [ ] "CÁMARA" y C recorren GENERAL → TERCERA → PRIMERA → LIBRE → GENERAL; el botón y el rótulo del HUD dicen la activa; cambiar no reinicia ni pausa.
-- [ ] La cámara general muestra las cuatro esquinas del campo en ventana y en pantalla completa a 1280×720.
-- [ ] La tercera persona sigue al personaje de prueba; la primera mira hacia donde avanza y oculta su modelo.
-- [ ] En la libre, arrastrar con el botón izquierdo gira y la rueda acerca; la cámara nunca baja del suelo. Con `usesPointer` (LADRILLOS) gira el botón derecho y la pala sigue al ratón.
-- [ ] En la libre el imán no se activa; en las otras tres funciona y el halo muestra la imagen 3D.
-- [ ] Con un poliedro de prueba fuera del encuadre, su indicador aparece en el borde apuntando hacia él.
-- [ ] La cámara elegida se recuerda (`av_camera`). Con `prefers-reduced-motion: reduce`, la escena empieza en GENERAL y los cambios de cámara son instantáneos.
+- [x] "CÁMARA" y C recorren GENERAL → TERCERA → PRIMERA → LIBRE → GENERAL; el botón y el rótulo del HUD dicen la activa; cambiar no reinicia ni pausa.
+- [x] La cámara general muestra las cuatro esquinas del campo en ventana y en pantalla completa a 1280×720.
+- [x] La tercera persona sigue al personaje de prueba; la primera mira hacia donde avanza y oculta su modelo.
+- [x] En la libre, arrastrar con el botón izquierdo gira y la rueda acerca; la cámara nunca baja del suelo. Con `usesPointer` (LADRILLOS) gira el botón derecho y la pala sigue al ratón.
+- [x] En la libre el imán no se activa; en las otras tres funciona y el halo muestra la imagen 3D.
+- [x] Con un poliedro de prueba fuera del encuadre, su indicador aparece en el borde apuntando hacia él.
+- [x] La cámara elegida se recuerda (`av_camera`). Con `prefers-reduced-motion: reduce`, la escena empieza en GENERAL y los cambios de cámara son instantáneos.
 
 **Ranking en el mundo**
 
-- [ ] El monumento muestra el top 10 real del juego (los mismos nombres y puntos que `/salon-de-la-fama` para ese juego).
-- [ ] Con la petición a Supabase bloqueada (`page.route`), la placa dice "NO SE PUDO CARGAR" y no muestra ningún dato.
-- [ ] Al terminar la partida la cámara viaja al monumento y el modal (sin velo, abajo a la izquierda) deja verlo.
-- [ ] Tras guardar con `USUARIO-TEST`, la placa se actualiza y la fila nueva sale invertida (o en la fila 11 si no entra en el top).
-- [ ] Con la cámara libre se puede llegar al monumento durante la partida.
+- [x] El monumento muestra el top 10 real del juego (los mismos nombres y puntos que `/salon-de-la-fama` para ese juego).
+- [x] Con la petición a Supabase bloqueada (`page.route`), la placa dice "NO SE PUDO CARGAR" y no muestra ningún dato.
+- [x] Al terminar la partida la cámara viaja al monumento y el modal (sin velo, abajo a la izquierda) deja verlo.
+- [x] Tras guardar con `USUARIO-TEST`, la placa se actualiza y la fila nueva sale invertida (o en la fila 11 si no entra en el top).
+- [x] Con la cámara libre se puede llegar al monumento durante la partida.
 
 **Ciclo de vida, marca y rendimiento**
 
-- [ ] P, el menú de pausa, la ayuda "?" y el diálogo del imán pausan igual en 3D; la tarjeta "PAUSA" se ve encima.
-- [ ] Tras 10 cambios 2D ↔ 3D, 20 cambios de cámara y 5 reinicios no queda más de un contexto WebGL vivo y el heap no crece más de 5 MB.
-- [ ] La escena de prueba va a ≥ 55 fps de media en 10 s a 1280×720 con `devicePixelRatio` 1 y 2, en cada cámara.
-- [ ] Todos los píxeles del canvas 3D, salvo el antialias de aristas y texto (≤ 3 %), son uno de los seis tonos de `PALETTE_3D` (±2 por canal), en las cuatro cámaras.
-- [ ] La viñeta y las scanlines de la pantalla se ven encima del canvas 3D en ventana.
+- [x] P, el menú de pausa, la ayuda "?" y el diálogo del imán pausan igual en 3D; la tarjeta "PAUSA" se ve encima.
+- [x] Tras 10 cambios 2D ↔ 3D, 20 cambios de cámara y 5 reinicios no queda más de un contexto WebGL vivo y el heap no crece más de 5 MB.
+- [ ] La escena de prueba va a ≥ 55 fps de media en 10 s a 1280×720 con `devicePixelRatio` 1 y 2, en cada cámara. *(Sin verificar: en esta máquina solo hay Chrome sin pantalla con WebGL por software (SwiftShader), que da 24–27 fps en las cuatro cámaras; hay que medirlo en un portátil con GPU.)*
+- [ ] Todos los píxeles del canvas 3D, salvo el antialias de aristas y texto (≤ 3 %), son uno de los seis tonos de `PALETTE_3D` (±2 por canal), en las cuatro cámaras. *(No se cumple del todo: todo lo que no es antialias es de la paleta, pero el antialias de la rejilla del suelo exterior (2 400 × 2 400, cada 48) vista en rasante da mezclas `#748c7d`/`#2f3b34` en un 5,1–6,8 % de los píxeles con DPR 1 y en un 1,4–3,6 % con DPR 2 (la libre en su pose inicial, 3,6 %). Sin la rejilla, 1,2–3,0 % con DPR 1. Ver la pregunta abierta de la respuesta de `/skin-3d`.)*
+- [x] La viñeta y las scanlines de la pantalla se ven encima del canvas 3D en ventana.
 
 **Calidad**
 
-- [ ] `npx tsc --noEmit`, `npx eslint` y `next build` sin errores.
-- [ ] `grep` de los valores prohibidos de `CLAUDE.md` en `lib/arcade/3d/` no devuelve nada.
+- [x] `npx tsc --noEmit`, `npx eslint` y `next build` sin errores.
+- [x] `grep` de los valores prohibidos de `CLAUDE.md` en `lib/arcade/3d/` no devuelve nada.
 
 ---
 
