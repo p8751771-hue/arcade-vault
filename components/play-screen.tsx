@@ -349,6 +349,7 @@ export function PlayScreen({ game }: { game: Game }) {
     over: phase === "over",
     saved,
     rankingMode: runMode,
+    rankingLabel: modeLabel(gameModeOf(game, runMode)),
   });
   const in3d = scene3d !== null;
 
@@ -473,8 +474,12 @@ export function PlayScreen({ game }: { game: Game }) {
     ).map(
       ([kind, label, name]): RadialItem => ({
         action: kind,
-        label: [label, DIFFICULTY_SHORT[gameModeOf(game, modeIdFor(true, kind)).difficulty]],
+        label: [
+          label,
+          DIFFICULTY_SHORT[gameModeOf(game, modeIdFor(true, kind)).difficulty],
+        ],
         name,
+        restarts: counting && modeIdFor(true, kind) !== runMode,
         active: !flying && camera3d === kind,
         disabled: !scene3d?.cameras.some((c) => c.kind === kind),
       }),
@@ -485,7 +490,12 @@ export function PlayScreen({ game }: { game: Game }) {
       name: magnet3d ? "Apagar el imán" : "Encender el imán",
       active: magnet3d,
     },
-    { action: "vista-2d", label: ["VISTA", "2D"], name: "Volver a la vista 2D" },
+    {
+      action: "vista-2d",
+      label: ["VISTA", "2D"],
+      name: "Volver a la vista 2D",
+      restarts: counting,
+    },
     {
       action: "tecla",
       label: ["TECLA", keyLabel(radialKey)],

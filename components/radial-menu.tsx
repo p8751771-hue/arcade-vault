@@ -31,6 +31,9 @@ export interface RadialItem {
   name: string;
   active?: boolean;
   disabled?: boolean;
+  /** Spec 19: elegirlo cambia la modalidad y reinicia la partida (pide
+   *  confirmación); su rótulo lleva borde discontinuo. */
+  restarts?: boolean;
 }
 
 /** Resultado de proponer una tecla nueva para el menú. */
@@ -345,7 +348,11 @@ export function RadialMenu({
               <g
                 key={item.action}
                 role="menuitem"
-                aria-label={item.name}
+                aria-label={
+                  item.restarts
+                    ? `${item.name} (reinicia la partida)`
+                    : item.name
+                }
                 aria-disabled={item.disabled || undefined}
                 aria-current={item.active || undefined}
                 className={
@@ -374,6 +381,9 @@ export function RadialMenu({
                   width={w}
                   height={h}
                   fill={plate}
+                  stroke={item.restarts ? ink : undefined}
+                  strokeWidth={item.restarts ? 1.5 : undefined}
+                  strokeDasharray={item.restarts ? "3 2" : undefined}
                 />
                 {item.active && (
                   <rect

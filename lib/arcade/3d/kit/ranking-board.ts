@@ -131,7 +131,13 @@ export function createRankingBoard(
     g.textBaseline = "top";
     g.textAlign = "center";
     g.font = `22px ${ctx.font}`;
-    g.fillText(ctx.gameTitle.toUpperCase().slice(0, 18), TEXTURE.w / 2, 28);
+    if (state.subtitle) {
+      // Spec 19: el título y, debajo, la modalidad del top.
+      g.fillText(ctx.gameTitle.toUpperCase().slice(0, 18), TEXTURE.w / 2, 14);
+      g.font = `13px ${ctx.font}`;
+      g.fillText(state.subtitle.toUpperCase().slice(0, 30), TEXTURE.w / 2, 46);
+    } else
+      g.fillText(ctx.gameTitle.toUpperCase().slice(0, 18), TEXTURE.w / 2, 28);
     g.fillRect(24, 70, TEXTURE.w - 48, 4);
     if (state.status !== "ok" || state.rows.length === 0) {
       const text =

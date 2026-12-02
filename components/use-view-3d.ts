@@ -116,6 +116,7 @@ export function useView3D({
   over,
   saved,
   rankingMode,
+  rankingLabel,
 }: {
   gameId: GameId;
   gameTitle: string;
@@ -131,6 +132,8 @@ export function useView3D({
   saved: SavedScore | null;
   /** Spec 19: modalidad de la partida; el monumento enseña su top. */
   rankingMode: ModeId;
+  /** Spec 19: "3D PRIMERA · MUY DIFÍCIL", bajo el título del monumento. */
+  rankingLabel: string;
 }) {
   // Vista pedida: la recordada en `av_view` (leída en el cliente, después de
   // hidratar) hasta que se pulsa el botón o V.
@@ -249,16 +252,21 @@ export function useView3D({
     fetchTopScoresClient(gameId, rankingMode)
       .then((entries) => {
         if (!cancelled)
-          scene.setRanking({ status: "ok", rows: toRows(entries, saved) });
+          scene.setRanking({
+            status: "ok",
+            rows: toRows(entries, saved),
+            subtitle: rankingLabel,
+          });
       })
       .catch((error: unknown) => {
         console.error("[jugar] no se pudo leer el ranking", error);
-        if (!cancelled) scene.setRanking({ status: "error" });
+        if (!cancelled)
+          scene.setRanking({ status: "error", subtitle: rankingLabel });
       });
     return () => {
       cancelled = true;
     };
-  }, [scene, gameId, rankingMode, saved]);
+  }, [scene, gameId, rankingMode, rankingLabel, saved]);
 
   // Fin de partida: viaje al monumento.
   useEffect(() => {

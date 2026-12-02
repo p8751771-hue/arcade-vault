@@ -34,10 +34,15 @@ export interface RankingRow {
   readonly highlight: boolean;
 }
 
-export type RankingState =
+export type RankingState = (
   | { readonly status: "loading" }
   | { readonly status: "error" } // el monumento dice "NO SE PUDO CARGAR"
-  | { readonly status: "ok"; readonly rows: readonly RankingRow[] };
+  | { readonly status: "ok"; readonly rows: readonly RankingRow[] }
+) & {
+  /** Spec 19: segunda línea bajo el título, la modalidad del top
+   *  ("3D PRIMERA · MUY DIFÍCIL"). */
+  readonly subtitle?: string;
+};
 
 /**
  * Mandos del vuelo libre (spec 17). Un solo objeto vivo por escena: la cabina
