@@ -1,6 +1,6 @@
 # CULEBRA 3D · propuesta de skin
 
-> **Estado:** Propuesta (sin elegir)
+> **Estado:** Promovida (variante B) → specs/18-skin-3d-culebra.md
 > **Juego:** `culebra` · **Fecha:** 2026-12-01 · **Coste:** A = M, B = L
 
 > **Nota (2026-12-02):** los specs de esta carpeta tienen un apartado "Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)": firmas reales del kit, menú radial con Q en lugar del ciclo con C, modo libre y el imán apagado en 3D. El estado no cambia.
