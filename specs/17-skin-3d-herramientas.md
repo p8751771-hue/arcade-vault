@@ -1,6 +1,6 @@
 # SPEC 17 — Skin 3D: menú radial de herramientas y modo libre
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 10 (imán), SPEC 14 (ayuda "?"), SPEC 16 (skin 3D base)
 > **Fecha:** 2026-12-02
 > **Objetivo:** Añadir a la vista 3D un menú radial transparente, abierto con una tecla configurable, para cambiar al vuelo entre modo juego y modo libre (vuelo con WASD con el juego en pausa), elegir cámara y activar el imán solo cuando se quiera.
@@ -82,17 +82,17 @@ Cada paso deja el sistema funcionando y cabe en un commit.
 
 ## Criterios de aceptación
 
-- [ ] En vista 3D, un clic izquierdo sobre la escena no activa el imán hasta elegir el sector IMÁN; en 2D el imán funciona igual que antes.
-- [ ] Mantener Q abre el menú radial centrado en el canvas; soltarla sobre un sector ejecuta su acción; Esc lo cierra sin hacer nada.
-- [ ] Con el menú abierto la puntuación, las vidas y el nivel no cambian (partida en pausa).
-- [ ] MODO LIBRE congela la partida (puntuación y posiciones iguales tras 5 s volando) y W A S D, Shift, Espacio y C mueven la cámara sin llegar al juego.
-- [ ] La cámara de vuelo no baja de z = 4 ni se aleja más de 1 600 del centro.
-- [ ] Al salir del modo libre la cámara vuelve a la de juego y la partida sigue en pausa hasta pulsar P.
-- [ ] La tecla del menú se puede cambiar desde el sector TECLA, se recuerda al recargar y rechaza las teclas reservadas con "TECLA OCUPADA".
-- [ ] El menú solo usa los tonos de la paleta y su texto tiene contraste ≥ 4,5:1.
-- [ ] Con `prefers-reduced-motion` el menú aparece sin animación y las transiciones de cámara son instantáneas.
-- [ ] Los cuatro juegos siguen igual en 2D; `npx tsc --noEmit` y `npx eslint` limpios.
-- [ ] Verificado con Playwright, evidencias en `.mcp-evidencias/`.
+- [x] En vista 3D, un clic izquierdo sobre la escena no activa el imán hasta elegir el sector IMÁN; en 2D el imán funciona igual que antes. Verificado: clic en GENERAL sin cursor ni halo del imán (`.mcp-evidencias/spec17/01-3d-clic-sin-iman.png`); en 2D el halo aparece (`10-asteroides-2d.png`); tras el sector IMÁN, cursor y halo en 3D (`08-iman-encendido-desde-menu.png`).
+- [x] Mantener Q abre el menú radial centrado en el canvas; soltarla sobre un sector ejecuta su acción; Esc lo cierra sin hacer nada. Verificado: mantener Q abre el dial centrado, soltar sobre GENERAL cambia la cámara (`02-menu-abierto.png`, `03-menu-general-resaltado.png`); un toque lo deja abierto; Esc lo cierra sin cambios.
+- [x] Con el menú abierto la puntuación, las vidas y el nivel no cambian (partida en pausa). Verificado: HUD `0|1|1` igual tras 1,5 s con el menú abierto y el cuadro 3D idéntico.
+- [x] MODO LIBRE congela la partida (puntuación y posiciones iguales tras 5 s volando) y W A S D, Shift, Espacio y C mueven la cámara sin llegar al juego. Verificado: HUD igual tras ~5 s volando con W, Shift, Espacio, A, C, D y arrastre (`05-volando.png`); las teclas se capturan en fase de captura y no llegan al motor.
+- [x] La cámara de vuelo no baja de z = 4 ni se aleja más de 1 600 del centro. Verificado con el rig real en Node (tsx): C 10 s → z = 4,00; vuelo de 20 s → distancia al centro 1 600; W 1 s ≈ 206 u (aceleración 0,15 s), Shift+W ≈ 633 u.
+- [x] Al salir del modo libre la cámara vuelve a la de juego y la partida sigue en pausa hasta pulsar P. Verificado: P sale del vuelo, aparece la tarjeta PAUSA y el botón REANUDAR (`06-salir-vuelo-en-pausa.png`); la vuelta de cámara viaja aunque la partida esté en pausa.
+- [x] La tecla del menú se puede cambiar desde el sector TECLA, se recuerda al recargar y rechaza las teclas reservadas con "TECLA OCUPADA". Verificado: TECLA → P responde "TECLA OCUPADA" (`07-tecla-ocupada.png`), E se guarda en `av_radial_key`, tras recargar el botón dice "· E", E abre y Q no.
+- [x] El menú solo usa los tonos de la paleta y su texto tiene contraste ≥ 4,5:1. Verificado: el SVG solo usa `#000000`, `#8aa293`, `#2f3b34` (y `#748c7d` / `#0e1511` en sectores desactivados); captura del dial: 37,5 % tonos exactos, 62,5 % mezclas entre tonos (opacidad 72 % y scanlines), 0 % fuera (`09-menu-paleta.png`). Contraste: negro sobre `#8aa293` 7,67:1; `#8aa293` sobre negro 7,67:1; `#0e1511` sobre `#748c7d` 5,1:1.
+- [x] Con `prefers-reduced-motion` el menú aparece sin animación y las transiciones de cámara son instantáneas. Verificado: con `reducedMotion: reduce` el dial no tiene animaciones (0, frente a la escala de 120 ms sin la preferencia), la cámara inicial es GENERAL y el cambio a TERCERA es inmediato.
+- [x] Los cuatro juegos siguen igual en 2D; `npx tsc --noEmit` y `npx eslint` limpios. Verificado: los cuatro en 2D puntúan, pausan, sin errores, sin botón 3D ni menú con Q / C (`10-*-2d.png`); `npx tsc --noEmit` y `npx eslint` limpios.
+- [x] Verificado con Playwright, evidencias en `.mcp-evidencias/`. Evidencias en `.mcp-evidencias/spec17/` (MCP de Playwright, `next dev`, escena `?skin3d=prueba` en ASTEROIDES y LADRILLOS, también en pantalla completa: `11-ladrillos-menu-pantalla-completa.png`).
 
 ## Decisiones tomadas y descartadas
 
@@ -116,6 +116,21 @@ Respondidas por la persona el 2026-12-02 (acepta los valores por defecto):
 - ¿Prefieres otra tecla por defecto para el menú (por ejemplo E, Tab o el botón central del ratón)? **Respuesta: Q.**
 - ¿El modo libre debe poder activarse también sin el menú, con una tecla directa? **Respuesta: no; solo desde el menú.**
 - ¿Añadimos más herramientas al menú (captura de pantalla, ocultar HUD, velocidad de cámara)? **Respuesta: no; solo los 8 sectores de este spec.**
+
+## Notas de implementación (2026-12-02)
+
+- **Botón "MENÚ 3D".** El antiguo botón "CÁMARA" (que ciclaba con C) abre ahora el menú radial con un clic (`aria-haspopup="menu"`, atajo = la tecla del menú) y muestra la cámara actual y la tecla, p. ej. "GENERAL · Q". Así el menú tiene una entrada visible para quien no puede mantener una tecla. (Decisión mía.)
+- **MODO JUEGO.** Desde el modo libre vuelve a la cámara de juego y la partida **sigue en pausa** (criterio de aceptación); desde el modo juego cierra el menú y reanuda si la partida estaba en pausa. Elegir TERCERA / PRIMERA / GENERAL o VISTA 2D estando en vuelo también deja la partida en pausa. (Decisión mía: el criterio manda sobre la frase "y reanuda" del sector.)
+- **Contrato.** `CameraKind` incluye `"vuelo"` pero `CAMERA_KINDS` (cámaras de juego, `av_camera`) no; `Scene3DContext.fly: FlyInput` es el objeto vivo que rellena la cabina y lee el rig (`rig.update` llama a `rig.setFly(ctx.fly, realDt)`), así que una escena de juego no tiene que hacer nada para el modo libre; solo su `setCamera` debe aceptar `"vuelo"` aunque no esté en `cameras`.
+- **Teclas reservadas** además de las del spec: Tab, Ctrl, Alt, Meta, Bloq Mayús y Menú contextual (mueven el foco o son modificadores). (Decisión mía.)
+- **Con el menú abierto en vuelo**, el vuelo se detiene y sus teclas no mueven la cámara (`holdFly`).
+- **Esc en pantalla completa** lo consume el navegador para salir de ella; para salir del vuelo en pantalla completa sirve P o el menú.
+- **Cámara libre en órbita** (`libre`, spec 16): con C fuera del ciclo y sin sector propio en el menú, solo se llega a ella si `av_camera` ya la recordaba. Ver "Preguntas abiertas tras implementar".
+- **Fast Refresh** en `next dev`: editar un archivo de la cabina con la vista 3D puesta deja "3D NO DISPONIBLE" (el efecto vuelve a usar el canvas cuyo contexto se liberó). Pasaba igual con el spec 16; solo afecta al desarrollo.
+
+## Preguntas abiertas tras implementar
+
+- La cámara **LIBRE en órbita** del spec 16 ya no se puede elegir (C no cicla y el menú no tiene sector para ella). Recomendación: un spec pequeño que la sustituya por el modo libre en todos los juegos (quitar `libre` de `scene.cameras`) o que cambie un sector (p. ej. GENERAL ↔ LIBRE con dos líneas). Mientras tanto, la dirección de diseño de "cámara libre con ratón" la cubre el modo libre, con la partida en pausa.
 
 ## Lo que **no** entra en este spec
 
