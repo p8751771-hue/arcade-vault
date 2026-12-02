@@ -52,6 +52,7 @@ import { createPerfMonitor } from "./kit/perf";
 import { createRankingBoard } from "./kit/ranking-board";
 import { createRenderer } from "./kit/renderer";
 import { createStage, WALL_HEIGHT, WALL_THICKNESS } from "./kit/stage";
+import { createCulebraEvents } from "./culebra-eventos";
 import { createKeyRose, ROSE_DIRS } from "./culebra-rosa";
 import type { CameraInfo, Scene3DContext, Scene3DFactory } from "./types";
 
@@ -97,6 +98,9 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
   const edges = createEdgeKit();
   const stage = createStage(field, edges);
   scene.add(stage.root);
+
+  /** Rebaja (4): sin giro de las comidas ni animaciones de eventos. */
+  let decorativeAnimations = true;
 
   const claro = createFacetMaterial("claro", stage.clip);
   const oscuro = createFacetMaterial("oscuro", stage.clip);
@@ -247,6 +251,22 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     }
   };
 
+  // ------------------------------------------------------------ eventos
+  const events = createCulebraEvents({
+    scene,
+    edges,
+    clip: stage.clip,
+    claro,
+    oscuro,
+    bodyGeometry: bodyGeo,
+    dots,
+    dotBase,
+    dotZ: DOT.z,
+    cellX: (c) => cellCenter(c),
+    cellY: (c) => sy(cellCenter(c)),
+  });
+  const animationsOn = () => decorativeAnimations && !ctx.reducedMotion();
+
   // ------------------------------------------------------------ comidas
   // Un grupo por tipo, creado al montar. La de siempre y la extra son de tipos
   // distintos ("siempre" / "extra"), así que nunca comparten grupo.
@@ -287,7 +307,6 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
   };
   const mainSlot = makeSlot();
   const extraSlot = makeSlot();
-  let spinFoods = true;
 
   /** Coloca una comida (o la oculta con `food` null); `lift` suma a su z. */
   const placeFood = (
@@ -309,7 +328,7 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     group.position.set(x, y, FOOD_Z + lift);
     // Quietas con el frente hacia el sur con movimiento reducido o rebaja (4).
     group.rotation.z =
-      spinFoods && !ctx.reducedMotion()
+      decorativeAnimations && !ctx.reducedMotion()
         ? (snap.clock * Math.PI) / 2
         : -Math.PI / 2;
     const subtracts = food.type.base < 0;
@@ -328,7 +347,11 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     const bob = FLOAT_OFFSETS[Math.floor(snap.clock / FLOAT_STEP) % 4];
     placeFood(mainSlot, snap.main, -bob); // z hacia arriba: el signo cambia
     const extra = snap.extra;
-    placeFood(extraSlot, extra && !extraHidden(extra) ? extra : null, 0);
+    placeFood(
+      extraSlot,
+      extra && !extraHidden(extra) ? extra : null,
+      events.extraLift,
+    );
   };
 
   // ------------------------------------------------------------ monumento
@@ -397,7 +420,7 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
     if (level >= 1) renderer.setPixelRatio(1);
     if (level >= 2) edges.setThin(true);
     if (level >= 3) stage.decor.visible = decor.visible = false;
-    if (level >= 4) spinFoods = false;
+    if (level >= 4) decorativeAnimations = false;
     resize(cssWidth, cssHeight);
   };
 
@@ -418,7 +441,12 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
       if (perf.sample((now - last) / 1000)) applyPerf(perf.level);
       last = now;
 
+      const animate = animationsOn();
+      events.observe(snap, animate);
+      events.update(dt, animate);
       placeSnake();
+      headGroup.scale.setScalar(events.headScale);
+      headGroup.position.z = -events.headSink;
       placeFoods();
       if (
         snap.score !== shownScore ||
@@ -453,6 +481,11 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
       target.heading = Math.atan2(dir[1], dir[0]);
       target.alive = !snap.ended;
       rig.update(realDt, target, dt === 0);
+      // Sacudida al perder una vida: solo en tercera y primera persona.
+      if (rig.kind === "tercera" || rig.kind === "primera") {
+        rig.camera.position.x += events.shakeX;
+        rig.camera.position.y += events.shakeY;
+      }
       headGroup.visible = !rig.hidesTarget;
 
       // Ayudas: rosa e indicadores en todas las cámaras salvo la general.
