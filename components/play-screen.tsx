@@ -275,8 +275,9 @@ export function PlayScreen({ game }: { game: Game }) {
     canvas3dRef,
     containerRef: screenRef,
     canvasKey,
-    toggleView,
+    toggleView: toggleView3d,
     cycleCamera: nextCamera,
+    magnetEnabled: magnet3d,
   } = useView3D({
     gameId: game.id,
     gameTitle: game.title,
@@ -294,6 +295,16 @@ export function PlayScreen({ game }: { game: Game }) {
   const in3d = scene3d !== null;
   // En la cámara libre el botón izquierdo gira la cámara: sin imán.
   const libreCamera = in3d && camera3d === "libre";
+  // Spec 17: en 3D el imán solo existe si se encendió desde el menú radial.
+  const magnetAllowed =
+    (phase === "running" || phase === "paused") &&
+    !usesPointer &&
+    (!in3d || (magnet3d && !libreCamera));
+  // Cambiar de vista corta un efecto del imán en marcha (su capa se desmonta).
+  const toggleView = useCallback(() => {
+    setMagnet((m) => (m === "active" ? "idle" : m));
+    toggleView3d();
+  }, [toggleView3d]);
   const cycleCamera = useCallback(() => {
     if (phase !== "running" && phase !== "paused") return;
     if (nextCamera() === "libre") setMagnet("idle");
@@ -599,18 +610,17 @@ export function PlayScreen({ game }: { game: Game }) {
                   className="pointer-events-none absolute inset-0 block h-full w-full"
                 />
               )}
-              {/* Spec 10: puntero de imán, cartel y disparo del efecto */}
-              <MagnetLayer
-                enabled={
-                  (phase === "running" || phase === "paused") &&
-                  !usesPointer &&
-                  !libreCamera
-                }
-                gameCanvas={in3d ? canvas3dRef : canvasRef}
-                state={magnet}
-                onTrigger={startMagnet}
-                onFinish={finishMagnet}
-              />
+              {/* Spec 10: puntero de imán, cartel y disparo del efecto.
+                  Spec 17: en 3D no se monta hasta encenderlo en el menú. */}
+              {(!in3d || magnet3d) && (
+                <MagnetLayer
+                  enabled={magnetAllowed}
+                  gameCanvas={in3d ? canvas3dRef : canvasRef}
+                  state={magnet}
+                  onTrigger={startMagnet}
+                  onFinish={finishMagnet}
+                />
+              )}
             </>
           ) : (
             // Pantalla placeholder: aún no hay juego

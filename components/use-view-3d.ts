@@ -113,6 +113,9 @@ export function useView3D({
   const [unavailable, setUnavailable] = useState(false);
   const [scene, setScene] = useState<Scene3D | null>(null);
   const [camera, setCamera] = useState<CameraKind>("general");
+  // Spec 17: en 3D el ratón es para mirar; el imán arranca apagado en cada
+  // escena y solo se enciende desde el sector IMÁN del menú radial.
+  const [magnetEnabled, setMagnetEnabled] = useState(false);
   const canvas3dRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -164,6 +167,7 @@ export function useView3D({
         created.setRanking({ status: "loading" });
         running.setView(created);
         setCamera(kind);
+        setMagnetEnabled(false);
         setScene(created);
       })
       .catch((error: unknown) => {
@@ -236,6 +240,8 @@ export function useView3D({
     return next;
   }, [scene, camera]);
 
+  const toggleMagnet = useCallback(() => setMagnetEnabled((on) => !on), []);
+
   return {
     /** La cabina tiene vista 3D (registro o escena de prueba). */
     has3d: !!loader,
@@ -252,5 +258,8 @@ export function useView3D({
     canvasKey: runGen,
     toggleView,
     cycleCamera,
+    /** Spec 17: el imán está encendido en la vista 3D (apagado al entrar). */
+    magnetEnabled,
+    toggleMagnet,
   };
 }
