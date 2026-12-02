@@ -1,6 +1,8 @@
 # SPEC ?? — Skin 3D: menú radial de herramientas y modo libre
 
-> **Estado:** Borrador
+> Promovido a specs/17-skin-3d-herramientas.md: la versión viva es esa; no editar aquí.
+
+> **Estado:** Aprobado
 > **Depende de:** SPEC 10 (imán), SPEC 14 (ayuda "?"), SPEC 16 (skin 3D base)
 > **Fecha:** 2026-12-01
 > **Objetivo:** Añadir a la vista 3D un menú radial transparente, abierto con una tecla configurable, para cambiar al vuelo entre modo juego y modo libre (vuelo con WASD con el juego en pausa), elegir cámara y activar el imán solo cuando se quiera.

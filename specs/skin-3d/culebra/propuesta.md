@@ -3,6 +3,8 @@
 > **Estado:** Propuesta (sin elegir)
 > **Juego:** `culebra` · **Fecha:** 2026-12-01 · **Coste:** A = M, B = L
 
+> **Nota (2026-12-02):** los specs de esta carpeta tienen un apartado "Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)": firmas reales del kit, menú radial con Q en lugar del ciclo con C, modo libre y el imán apagado en 3D. El estado no cambia.
+
 ## La idea
 
 El tablero de 20 × 20 se convierte en un **recinto amurallado** que se recorre: la culebra es una cabeza en cuña con ojos, un cuerpo de bloques achaflanados y una cola en rampa, y las 10 comidas son objetos low-poly reconocibles (manzana, cerezas, racimo, estrella…). Se juega desde detrás de la cabeza, desde dentro de ella o con la vista general de siempre, y al terminar la cámara viaja al **monumento del ranking**, que se alza al norte del recinto y sirve de brújula. Las teclas siguen siendo absolutas, como en 2D; una **rosa de teclas** dice en cada momento dónde cae cada tecla en la pantalla y qué casillas vecinas están ocupadas.

@@ -22,6 +22,17 @@ Es la variante B (inmersión completa) de `specs/skin-3d/asteroides/propuesta.md
 
 ---
 
+
+## Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)
+
+> Añadido por skin-designer-3d el 2026-12-02, sin cambiar el estado. Si este apartado contradice algo del resto del spec, manda este apartado.
+
+- **Firmas reales del kit** (`lib/arcade/3d/kit/`, plantilla en `lib/arcade/3d/prueba.ts`): `createRenderer(canvas)`, `createEdgeKit()` (`edges.create(geometry, umbralGrados, clip)`, `setThin`, `setResolution`), `createStage(field, edges)` (devuelve `root`, `clip`, `decor`, `resize(W, H)`), `createFacetMaterial(tono, clip)`, `createCameraRig(ctx, { kinds, general, tercera, primera, rankingPose })` con `rig.update(realDt, target, frozen)` (transiciones en reloj real), `rig.hidesTarget` y `rig.unproject(nx, ny, planeZ, out)`, `createHud(font, field)` + `hud.setPainter(fn)` + `drawPlatedText`, `createOffscreenMarkers(hud)` con `begin()` / `point(x, y, z, cerca)` / `end(camera, mostrar)`, `createRankingBoard(ctx, { x, y, facingDeg }, edges, renderer)` con `pose()` y `fieldResize(H)` (ancla en coordenadas lógicas), `createPerfMonitor()` y `disposeAll(scene, renderer, extra)`. Donde este spec escribe otra firma (p. ej. `createStage(field)`, `createRankingBoard(ctx, anchor)` o una opción que el kit no tiene), vale la real; las opciones que el kit no tiene y este spec pide se añaden al kit en el paso correspondiente, sin cambiar lo que ya usan otras escenas.
+- **Teclas (SPEC 17):** C **ya no recorre las cámaras**. Las cámaras de juego (TERCERA, PRIMERA, GENERAL) se eligen en el **menú radial** (Q por defecto, configurable con `av_radial_key`; también con el botón "MENÚ 3D"). Cada criterio o paso que diga "C recorre GENERAL → TERCERA → PRIMERA → LIBRE" se lee como "los sectores TERCERA, PRIMERA y GENERAL del menú radial cambian de cámara y el botón MENÚ 3D muestra la activa". En el modo libre, W A S D, Shift, Espacio y C son del vuelo y no llegan al juego.
+- **Cámara libre:** la órbita con ratón (`libre`) sigue en el rig, pero el menú no tiene sector para ella (pregunta abierta del SPEC 17). La función de "recorrer el escenario con el ratón" la da el **MODO LIBRE** (cámara `vuelo`, partida en pausa), que la escena recibe sin código propio: su `setCamera` solo tiene que aceptar `"vuelo"` aunque no esté en `cameras` y no ocultar el personaje con ella. El monumento del ranking se visita volando en modo libre.
+- **Imán:** en 3D arranca **apagado** y solo se monta tras encenderlo en el sector IMÁN; donde este spec diga "el imán (salvo en la libre)" se lee "el imán (apagado en 3D hasta encenderlo en el menú radial; nunca en la libre ni en vuelo)".
+- **Teclas reservadas:** si este juego añade una tecla propia, va también a `RESERVED_KEYS` de `lib/view-preference.ts` para que no se pueda elegir como tecla del menú.
+
 ## Alcance
 
 **Dentro:**
@@ -79,7 +90,7 @@ export interface AsteroidesState {
 | **Franja de envoltura** | Lo que hay al otro lado de cada borde, a su lado | 160 de ancho alrededor del campo. Suelo `#6e8677` (z 0,2) rayado en diagonal con líneas `#2f3b34` de 1 px cada 24, borde exterior negro discontinuo (8/6). Solo en TERCERA y PRIMERA *(Decisión mía)* |
 | **Copias de envoltura** | La misma roca (o bala) desplazada `±W` / `±H` | Se dibujan las copias cuyo centro cae dentro de la franja más su radio. Mismo modelo y sombra que la original (no son figuras nuevas: es la misma vista por el otro lado). Solo en TERCERA y PRIMERA |
 | **Recorte** | Planos de recorte del kit en las figuras jugables y sus sombras | GENERAL y LIBRE: en los bordes del campo (como el 2D). TERCERA y PRIMERA: en el borde exterior de la franja (`-160`, `W + 160`, `-160`, `480 + 160`). Se cambia la constante de los 4 `Plane` al cambiar de cámara (sin crear objetos) |
-| **Monumento** | `createRankingBoard(ctx, anchor)` del kit | `anchor = { x: W/2, y: -600, facingDeg }` en coordenadas lógicas: lejos, detrás del borde de arriba, de cara al campo. Fuera del campo y de la franja (el borde más cercano de la peana queda en `y = -450`). En `fieldResize` se recoloca en `x = W/2` *(Decisión mía: a -340 tapaba el cielo y el HUD en TERCERA)* |
+| **Monumento** | `createRankingBoard(ctx, anchor, edges, renderer)` del kit | `anchor = { x: W/2, y: -600, facingDeg }` en coordenadas lógicas: lejos, detrás del borde de arriba, de cara al campo. Fuera del campo y de la franja (el borde más cercano de la peana queda en `y = -450`). En `fieldResize` se recoloca en `x = W/2` *(Decisión mía: a -340 tapaba el cielo y el HUD en TERCERA)* |
 
 Las coordenadas lógicas pasan a la escena con la regla del kit (`y` invertida). En este spec, "arriba" y "abajo" son los del 2D.
 
@@ -200,7 +211,7 @@ Requisito: spec base `Implementado`. Cada paso pasa `source ~/.nvm/nvm.sh && nvm
 **Mundo, modelos y cámaras**
 
 - [ ] Nave, rocas de tres tamaños y balas son los modelos de la tabla, con caras en los tonos del kit y aristas negras; desde arriba (LIBRE a 85°, con movimiento reducido para que no giren) cada roca coincide con su contorno 2D.
-- [ ] C recorre GENERAL → TERCERA → PRIMERA → LIBRE con las cifras de la tabla.
+- [ ] Los sectores TERCERA, PRIMERA y GENERAL del menú radial (SPEC 17) cambian de cámara y el modo libre vuela por el escenario con las cifras de la tabla.
 - [ ] La GENERAL enseña las cuatro esquinas del campo en ventana (480) y en pantalla completa (853) a 1280×720.
 - [ ] En TERCERA y PRIMERA se ve la franja de envoltura con las copias de lo que hay al otro lado; en GENERAL y LIBRE no.
 - [ ] Al cruzar cada uno de los cuatro bordes en TERCERA y PRIMERA, la cámara no barre el campo (dos capturas consecutivas muestran la nave en el mismo sitio de la pantalla).

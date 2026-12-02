@@ -3,9 +3,11 @@
 // se carga con el `import()` de su entrada en `ARCADE_SKINS_3D`.
 import type { GameView } from "../engine";
 
-/** Las cuatro cámaras de la dirección de diseño. */
-export type CameraKind = "general" | "tercera" | "primera" | "libre";
+/** Las cuatro cámaras de la dirección de diseño y el vuelo del modo libre
+ *  (spec 17), que no es de ningún juego ni se recuerda. */
+export type CameraKind = "general" | "tercera" | "primera" | "libre" | "vuelo";
 
+/** Cámaras de juego (las que un juego puede tener y `av_camera` recuerda). */
 export const CAMERA_KINDS: readonly CameraKind[] = [
   "general",
   "tercera",
@@ -37,6 +39,21 @@ export type RankingState =
   | { readonly status: "error" } // el monumento dice "NO SE PUDO CARGAR"
   | { readonly status: "ok"; readonly rows: readonly RankingRow[] };
 
+/**
+ * Mandos del vuelo libre (spec 17). Un solo objeto vivo por escena: la cabina
+ * lo rellena con el teclado y el ratón, y el rig lo lee en cada cuadro con la
+ * cámara "vuelo". `forward`, `right` y `up` valen −1, 0 o 1. `lookDx` / `lookDy`
+ * son píxeles de arrastre acumulados: el rig los consume (los vuelve a 0).
+ */
+export interface FlyInput {
+  forward: number;
+  right: number;
+  up: number;
+  fast: boolean;
+  lookDx: number;
+  lookDy: number;
+}
+
 export interface Scene3DContext {
   /** Canvas WebGL (el segundo canvas). */
   canvas: HTMLCanvasElement;
@@ -53,12 +70,15 @@ export interface Scene3DContext {
   gameTitle: string;
   /** `prefers-reduced-motion: reduce`, en vivo. */
   reducedMotion(): boolean;
+  /** Mandos del vuelo libre (spec 17); solo se leen con la cámara "vuelo". */
+  fly: FlyInput;
 }
 
 export interface Scene3D extends GameView {
   /** Cámaras del juego, en el orden en que las recorre C. La primera es "general". */
   readonly cameras: readonly CameraInfo[];
-  /** Cambia de cámara (transición de 0,6 s; instantánea con movimiento reducido). */
+  /** Cambia de cámara (transición de 0,6 s; instantánea con movimiento reducido).
+   *  Acepta "vuelo" aunque no esté en `cameras` (spec 17). */
   setCamera(kind: CameraKind): void;
   /** Datos del monumento; se puede llamar en cualquier momento. */
   setRanking(state: RankingState): void;

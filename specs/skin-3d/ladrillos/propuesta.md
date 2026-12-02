@@ -3,6 +3,8 @@
 > **Estado:** Propuesta (sin elegir)
 > **Juego:** `ladrillos` · **Fecha:** 2026-12-01 · **Coste:** A = M, B = L
 
+> **Nota (2026-12-02):** los specs de esta carpeta tienen un apartado "Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)": firmas reales del kit, menú radial con Q en lugar del ciclo con C, modo libre y el imán apagado en 3D. El estado no cambia.
+
 ## La idea
 
 El campo de LADRILLOS es el patio de una fortaleza low-poly: el muro de ladrillos es una fachada escalonada (sillares negros, biselados y marcos huecos) contra una muralla con almenas y torres, los muros laterales tienen pilastras y la pala, un trineo negro con cabina, defiende la entrada sobre un foso. Se recorre desde detrás de la pala (tercera persona), desde su cabina (primera persona), con una cámara libre o con la general, y el ranking es un monolito junto a la torre noreste al que la cámara vuela al terminar. La pala sigue al ratón en las cuatro cámaras y las reglas, la puntuación y los controles son los del 2D.

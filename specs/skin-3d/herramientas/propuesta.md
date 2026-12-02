@@ -1,6 +1,6 @@
 # HERRAMIENTAS 3D · propuesta de mejora común
 
-> **Estado:** Propuesta (sin elegir)
+> **Estado:** Promovida (spec único) → specs/17-skin-3d-herramientas.md
 > **Afecta a:** todos los juegos con vista 3D · **Fecha:** 2026-12-01 · **Coste:** M
 
 ## La idea
