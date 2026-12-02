@@ -33,7 +33,7 @@ export const EVENT = {
   bitRadius: 4,
   bitLife: 0.4,
   bitRise: 16,
-  bitSpread: 20,
+  bitSpread: 36,
   ghosts: 40,
   ghostLife: 0.6,
   ghostDrop: 24,

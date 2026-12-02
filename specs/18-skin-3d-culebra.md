@@ -236,7 +236,7 @@ La escena **deduce** los eventos del snapshot, sin cambiar el juego: guarda en c
 
 | Evento | Cómo se detecta | Animación (normal) | Con movimiento reducido |
 | --- | --- | --- | --- |
-| Bocado que suma | la nueva cabeza está en la casilla donde estaba una comida con `base > 0` | la cabeza escala 1 → 1,15 → 1 en 0,12 s; 6 tetraedros "claro" (radio 4) salen de la casilla, suben 16 y caen en 0,4 s | ninguna |
+| Bocado que suma | la nueva cabeza está en la casilla donde estaba una comida con `base > 0` | la cabeza escala 1 → 1,15 → 1 en 0,12 s; 6 tetraedros "claro" (radio 4) salen de la casilla 36 unidades hacia fuera (1,5 casillas, para que no queden tapados por la cabeza; *Decisión mía.*), suben 16 y caen en 0,4 s | ninguna |
 | Comida que resta | ídem con `base < 0` | la cabeza se hunde 4 y vuelve en 0,2 s; 6 tetraedros "oscuro" | ninguna |
 | Vida perdida | `lives` baja | los 40 primeros segmentos de la culebra anterior (fantasmas de un `pool`) caen 24 y se inclinan hasta 40° en 0,6 s y desaparecen, mientras la nueva culebra ya está en el centro; sacudida de cámara de 0,25 s y 4 unidades (solo tercera y primera) | ninguna (sin sacudida) |
 | Subida de nivel | `level` sube | ola en la rejilla: los puntos suben 3 al paso de un frente que sale de la cabeza a 600 unidades/s, 0,8 s en total | ninguna |
