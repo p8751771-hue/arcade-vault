@@ -75,7 +75,6 @@ const CAMERAS: readonly CameraInfo[] = [
   { kind: "general", label: "GENERAL", name: "cámara general" },
   { kind: "tercera", label: "TERCERA", name: "tercera persona" },
   { kind: "primera", label: "PRIMERA", name: "primera persona" },
-  { kind: "libre", label: "LIBRE", name: "cámara libre" },
 ];
 
 const MAX_REAL_DT = 0.05;

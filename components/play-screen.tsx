@@ -366,13 +366,11 @@ export function PlayScreen({ game }: { game: Game }) {
     const timer = window.setTimeout(() => setGraceOver(true), MODE_GRACE_MS);
     return () => window.clearTimeout(timer);
   }, [running]);
-  // En la cámara libre el botón izquierdo gira la cámara: sin imán.
-  const libreCamera = in3d && camera3d === "libre";
   // Spec 17: en 3D el imán solo existe si se encendió desde el menú radial.
   const magnetAllowed =
     (phase === "running" || phase === "paused") &&
     !usesPointer &&
-    (!in3d || (magnet3d && !libreCamera && !flying));
+    (!in3d || (magnet3d && !flying));
   // Spec 19: con la partida contando (gracia terminada), cambiar de modalidad
   // pide confirmación y reinicia; antes, cambia sin preguntar.
   const runModeInfo = gameModeOf(game, runMode);
@@ -855,7 +853,7 @@ export function PlayScreen({ game }: { game: Game }) {
                 width={480}
                 height={480}
                 aria-label={`Pantalla de ${game.title}`}
-                // Spec 16: en 3D sigue recibiendo el ratón (juego y cámara libre).
+                // Spec 16: en 3D sigue recibiendo el ratón (juego y vuelo del modo libre).
                 style={in3d ? { opacity: 0 } : undefined}
                 className="absolute inset-0 block h-full w-full touch-none"
               />
@@ -954,7 +952,7 @@ export function PlayScreen({ game }: { game: Game }) {
           {phase === "paused" && !flying && !radialOpen && (
             <div
               role="status"
-              // Spec 16: en 3D deja pasar el ratón (la cámara libre gira en pausa).
+              // Spec 16: en 3D deja pasar el ratón (el vuelo mira arrastrando en pausa).
               className={`absolute inset-0 flex flex-col items-center justify-center gap-4 bg-crt-well/90 ${
                 in3d ? "pointer-events-none" : ""
               }`}

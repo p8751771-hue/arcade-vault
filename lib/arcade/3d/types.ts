@@ -3,16 +3,16 @@
 // se carga con el `import()` de su entrada en `ARCADE_SKINS_3D`.
 import type { GameView } from "../engine";
 
-/** Las cuatro cámaras de la dirección de diseño y el vuelo del modo libre
- *  (spec 17), que no es de ningún juego ni se recuerda. */
-export type CameraKind = "general" | "tercera" | "primera" | "libre" | "vuelo";
+/** Las tres cámaras de juego y el vuelo del modo libre (spec 17), que no es
+ *  de ningún juego ni se recuerda. La órbita "libre" del spec 16 se retiró en
+ *  el spec 19. */
+export type CameraKind = "general" | "tercera" | "primera" | "vuelo";
 
 /** Cámaras de juego (las que un juego puede tener y `av_camera` recuerda). */
 export const CAMERA_KINDS: readonly CameraKind[] = [
   "general",
   "tercera",
   "primera",
-  "libre",
 ];
 
 export interface CameraInfo {
@@ -57,7 +57,7 @@ export interface FlyInput {
 export interface Scene3DContext {
   /** Canvas WebGL (el segundo canvas). */
   canvas: HTMLCanvasElement;
-  /** Canvas 2D del motor: recibe el ratón (cámara libre y `usesPointer`). */
+  /** Canvas 2D del motor: recibe el ratón (vuelo y `usesPointer`). */
   pointerElement: HTMLElement;
   usesPointer: boolean;
   /** `RunningGame.state`, solo lectura; cada escena lo tipa. */
