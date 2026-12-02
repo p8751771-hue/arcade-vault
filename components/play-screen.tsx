@@ -278,6 +278,9 @@ export function PlayScreen({ game }: { game: Game }) {
     toggleView: toggleView3d,
     cycleCamera: nextCamera,
     magnetEnabled: magnet3d,
+    flying,
+    enterFly: enterFly3d,
+    exitFly: exitFly3d,
   } = useView3D({
     gameId: game.id,
     gameTitle: game.title,
@@ -299,7 +302,7 @@ export function PlayScreen({ game }: { game: Game }) {
   const magnetAllowed =
     (phase === "running" || phase === "paused") &&
     !usesPointer &&
-    (!in3d || (magnet3d && !libreCamera));
+    (!in3d || (magnet3d && !libreCamera && !flying));
   // Cambiar de vista corta un efecto del imán en marcha (su capa se desmonta).
   const toggleView = useCallback(() => {
     setMagnet((m) => (m === "active" ? "idle" : m));
@@ -310,14 +313,26 @@ export function PlayScreen({ game }: { game: Game }) {
     if (nextCamera() === "libre") setMagnet("idle");
   }, [phase, nextCamera]);
 
+  // Spec 17: modo libre. Entrar pausa la partida (y corta el imán); al salir la
+  // cámara vuelve a la de juego y la partida sigue en pausa hasta pulsar P.
+  const enterFly = useCallback(() => {
+    if (phase !== "running" && phase !== "paused") return;
+    setMagnet((m) => (m === "active" ? "idle" : m));
+    enterFly3d();
+  }, [phase, enterFly3d]);
+  const exitFly = useCallback(() => {
+    exitFly3d();
+    setPhase((p) => (p === "running" ? "paused" : p));
+  }, [exitFly3d]);
+
   // React → Canvas: la pausa es de la aplicación; el juego no tiene control propio.
   // También se pausa mientras el diálogo del imán está abierto; al cerrarlo el
   // juego vuelve al estado que tenía (si ya estaba en pausa, sigue en pausa).
   useEffect(() => {
     runningRef.current?.setPaused(
-      phase === "paused" || magnet === "dialog" || helpOpen,
+      phase === "paused" || magnet === "dialog" || helpOpen || flying,
     );
-  }, [phase, magnet, helpOpen]);
+  }, [phase, magnet, helpOpen, flying]);
 
   // React → Canvas: la proporción de la pantalla. Se recalcula al entrar y salir
   // de pantalla completa y mientras se redimensiona la ventana: al entrar, el
@@ -356,6 +371,12 @@ export function PlayScreen({ game }: { game: Game }) {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       // Spec 11: escribir el nombre en el modal no debe pausar ni cambiar de pantalla.
       if (isTyping(e.target)) return;
+      // Spec 17: en modo libre P y Esc vuelven a la cámara de juego (en pausa).
+      if (flying) {
+        if (e.code === "KeyP" || e.code === "Escape") exitFly();
+        else if (e.code === "KeyF") toggleFullscreen();
+        return;
+      }
       // Con el diálogo del imán o la ayuda abiertos, P no cambia la pausa.
       if (e.code === "KeyP") {
         if (magnet !== "dialog" && !helpOpen) togglePause();
@@ -376,6 +397,8 @@ export function PlayScreen({ game }: { game: Game }) {
     helpOpen,
     toggleView,
     cycleCamera,
+    flying,
+    exitFly,
   ]);
 
   // Solo para los placeholders: un juego real termina por sí mismo.
@@ -674,7 +697,22 @@ export function PlayScreen({ game }: { game: Game }) {
               </div>
             </div>
           )}
-          {phase === "paused" && (
+          {/* Spec 17: rótulo del modo libre (la tarjeta de pausa no tapa el vuelo) */}
+          {flying && (
+            <div
+              role="status"
+              className="pointer-events-none absolute inset-x-0 top-3 z-[6] flex flex-col items-center gap-1.5 px-3 text-center"
+            >
+              <span className="border-2 border-crt-ink bg-crt-surface px-2.5 py-1.5 font-pixel text-[9px] leading-[1.6] text-crt-ink">
+                MODO LIBRE · JUEGO EN PAUSA
+              </span>
+              <span className="max-w-[340px] border-2 border-crt-line bg-crt-surface px-2 py-1 font-pixel text-[7px] leading-[1.8] text-crt-ink">
+                WASD MOVER · SHIFT RÁPIDO · ESPACIO SUBE · C BAJA · ARRASTRA
+                PARA MIRAR · P SALE
+              </span>
+            </div>
+          )}
+          {phase === "paused" && !flying && (
             <div
               role="status"
               // Spec 16: en 3D deja pasar el ratón (la cámara libre gira en pausa).
