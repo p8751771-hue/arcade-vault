@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { Loading, LoadError } from "@/components/data-states";
-import { HallOfFame } from "@/components/hall-of-fame";
+import { HallOfFame, type ScoresByGame } from "@/components/hall-of-fame";
 import type { Game } from "@/lib/games";
 import { getGames } from "@/lib/games-data";
 import type { ScoreEntry } from "@/lib/scores";
@@ -24,17 +24,22 @@ export default function HallOfFamePage() {
 async function Hall() {
   let games: Game[];
   let global: ScoreEntry[];
-  let scoresByGame: Record<string, ScoreEntry[]>;
+  let scoresByGame: ScoresByGame;
   try {
     games = await getGames();
-    const [globalRows, ...perGame] = await Promise.all([
+    // Spec 19: un top por juego y modalidad; el global las mezcla.
+    const pairs = games.flatMap((game) =>
+      game.modes.map((mode) => [game.id, mode.id] as const),
+    );
+    const [globalRows, ...perMode] = await Promise.all([
       getTopScores(null),
-      ...games.map((game) => getTopScores(game.id)),
+      ...pairs.map(([gameId, modeId]) => getTopScores(gameId, modeId)),
     ]);
     global = globalRows;
-    scoresByGame = Object.fromEntries(
-      games.map((game, i) => [game.id, perGame[i]]),
-    );
+    scoresByGame = {};
+    pairs.forEach(([gameId, modeId], i) => {
+      (scoresByGame[gameId] ??= {})[modeId] = perMode[i];
+    });
   } catch (error) {
     unstable_rethrow(error);
     console.error("[salon-de-la-fama] no se pudo leer el ranking", error);

@@ -3,6 +3,7 @@ import { notFound, unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyRanking, Loading, LoadError } from "@/components/data-states";
 import { GameCover } from "@/components/game-cover";
+import { ModeTabs } from "@/components/mode-tabs";
 import type { Game } from "@/lib/games";
 import { getGame } from "@/lib/games-data";
 import { MEDALS, formatDate, formatScore, type ScoreEntry } from "@/lib/scores";
@@ -95,7 +96,7 @@ async function GameDetail({
           </h2>
           {/* El top 10 llega después de la ficha del juego (otra frontera de Suspense). */}
           <Suspense fallback={<Loading className="py-8" />}>
-            <Ranking gameId={game.id} />
+            <Ranking game={game} />
           </Suspense>
         </aside>
       </div>
@@ -103,15 +104,34 @@ async function GameDetail({
   );
 }
 
-async function Ranking({ gameId }: { gameId: string }) {
-  let rows: ScoreEntry[];
+// Spec 19: un top por modalidad del juego, con pestañas.
+async function Ranking({ game }: { game: Game }) {
+  let perMode: ScoreEntry[][];
   try {
-    rows = await getTopScores(gameId);
+    perMode = await Promise.all(
+      game.modes.map((mode) => getTopScores(game.id, mode.id)),
+    );
   } catch (error) {
     unstable_rethrow(error);
     console.error("[juegos/[id]] no se pudo leer el ranking", error);
     return <LoadError what="el ranking" bare />;
   }
+  return (
+    <ModeTabs
+      modes={game.modes}
+      idPrefix="ranking"
+      size="sm"
+      panels={Object.fromEntries(
+        game.modes.map((mode, i) => [
+          mode.id,
+          <RankingList key={mode.id} rows={perMode[i]} />,
+        ]),
+      )}
+    />
+  );
+}
+
+function RankingList({ rows }: { rows: ScoreEntry[] }) {
   if (rows.length === 0) return <EmptyRanking bare />;
 
   return (
