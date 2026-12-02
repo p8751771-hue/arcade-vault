@@ -3,6 +3,8 @@
 // modifica: las reglas, las teclas y la puntuación son las de 2D. Los modelos
 // saltan de casilla en casilla como en 2D; solo la cámara se suaviza.
 import {
+  type BufferGeometry,
+  type Material,
   Group,
   InstancedMesh,
   Matrix4,
@@ -30,7 +32,12 @@ import {
   FOOD_MODELS,
   headGeometry,
   merge,
+  battlementsGeometry,
   pedestalGeometry,
+  plazaGeometry,
+  towerCapsGeometry,
+  towersGeometry,
+  treesGeometry,
   shadowGeometry,
   tailGeometry,
 } from "./culebra-modelos";
@@ -64,6 +71,8 @@ const COURSE = { length: 48, height: 16 };
 const DOT = { size: 4, z: 0.3 };
 /** Altura de la cabeza (para la general y la primera persona). */
 const HEAD_HEIGHT = 20;
+/** Monumento al norte, fuera del campo, mirando al sur (lógico). */
+const MONUMENT = { y: -300, facingDeg: 90 };
 /** Las comidas se apoyan a z = 4 (sobre la peana si restan). */
 const FOOD_Z = 4;
 const SHADOW_Z = 0.4;
@@ -139,6 +148,30 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
       }
   }
   scene.add(dots);
+
+  // ------------------------------------------------------------ escenario
+  // Decorado: torres con remates distintos, almenas, plaza y árboles. Cada
+  // grupo del mismo tono es una sola geometría con una sola arista.
+  const decor = new Group();
+  const addDecor = (geometry: BufferGeometry, material: Material) => {
+    const mesh = new Mesh(geometry, material);
+    mesh.add(edges.create(geometry));
+    decor.add(mesh);
+    return mesh;
+  };
+  addDecor(towersGeometry(), wallMaterial);
+  addDecor(towerCapsGeometry(), createFacetMaterial("oscuro"));
+  addDecor(battlementsGeometry(field.W, field.H), wallMaterial);
+  addDecor(
+    treesGeometry(field.W / 2, field.H / 2),
+    createFacetMaterial("oscuro"),
+  );
+  const plaza = addDecor(
+    plazaGeometry(),
+    new MeshBasicMaterial({ color: PALETTE_3D.surf }),
+  );
+  plaza.position.set(field.W / 2, sy(MONUMENT.y), DOT.z);
+  scene.add(decor);
 
   // ------------------------------------------------------------ culebra
   const headGroup = new Mesh(headGeometry(), oscuro);
@@ -301,7 +334,7 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
   // ------------------------------------------------------------ monumento
   const board = createRankingBoard(
     local,
-    { x: field.W / 2, y: -300, facingDeg: 90 },
+    { x: field.W / 2, y: MONUMENT.y, facingDeg: MONUMENT.facingDeg },
     edges,
     renderer,
   );
@@ -363,7 +396,7 @@ export const culebra3d: Scene3DFactory = (ctx: Scene3DContext) => {
   const applyPerf = (level: number) => {
     if (level >= 1) renderer.setPixelRatio(1);
     if (level >= 2) edges.setThin(true);
-    if (level >= 3) stage.decor.visible = false;
+    if (level >= 3) stage.decor.visible = decor.visible = false;
     if (level >= 4) spinFoods = false;
     resize(cssWidth, cssHeight);
   };

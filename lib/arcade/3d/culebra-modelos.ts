@@ -406,3 +406,95 @@ export function shadowGeometry(): BufferGeometry {
   g.rotateZ(Math.PI / 8);
   return clean(g);
 }
+
+// ---------------------------------------------------------------- escenario
+// Coordenadas de la escena (y hacia arriba, campo de 480 × 480): el norte del
+// recinto es y = 480. Todo es decorado: la rebaja (3) lo quita.
+
+export const TOWER = { radius: 22, height: 72 };
+/** Centros de las torres en la escena: NO, NE, SO, SE. */
+export const TOWER_CENTERS: readonly (readonly [number, number])[] = [
+  [-24, 504],
+  [504, 504],
+  [-24, -24],
+  [504, -24],
+];
+
+export function towersGeometry(): BufferGeometry {
+  return merge(
+    TOWER_CENTERS.map(([x, y]) => {
+      const g = prism(TOWER.radius, TOWER.height, 8);
+      g.rotateZ(Math.PI / 8);
+      g.translate(x, y, 0);
+      return g;
+    }),
+  );
+}
+
+/** Remates distintos para orientarse: pirámide, cono, escalones y almenas. */
+export function towerCapsGeometry(): BufferGeometry {
+  const top = TOWER.height;
+  const [no, ne, so, se] = TOWER_CENTERS;
+  const pyramid = prism(30, 40, 4, 0);
+  pyramid.rotateZ(Math.PI / 4);
+  pyramid.translate(no[0], no[1], top);
+  const cone = prism(28, 48, 8, 0);
+  cone.translate(ne[0], ne[1], top);
+  const step1 = prism(26, 10, 8);
+  step1.translate(so[0], so[1], top);
+  const step2 = prism(16, 14, 8);
+  step2.translate(so[0], so[1], top + 10);
+  const parts = [pyramid, cone, step1, step2];
+  for (const [dx, dy] of [
+    [-12, -12],
+    [12, -12],
+    [-12, 12],
+    [12, 12],
+  ])
+    parts.push(box(10, 10, 12, se[0] + dx, se[1] + dy, top));
+  return merge(parts);
+}
+
+/** Almenas de 24 × 12 × 8 sobre el muro (z 32–40), una cada 48. */
+export function battlementsGeometry(W: number, H: number): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  const t = 12;
+  for (let i = 0; i < 10; i++) {
+    const c = 24 + i * 48;
+    parts.push(
+      box(24, t, 8, c, H + t / 2, 32),
+      box(24, t, 8, c, -t / 2, 32),
+      box(t, 24, 8, -t / 2, c, 32),
+      box(t, 24, 8, W + t / 2, c, 32),
+    );
+  }
+  return merge(parts);
+}
+
+/** Plaza del monumento: octógono plano de radio 200 (cara plana al sur). */
+export function plazaGeometry(): BufferGeometry {
+  const g = new CircleGeometry(200, 8);
+  g.rotateZ(Math.PI / 8);
+  return clean(g);
+}
+
+/**
+ * 20 árboles (tronco de 4 lados + copa de 6) a 420–700 del centro del campo,
+ * fuera del sector norte ±30° (el del monumento), en posiciones fijas.
+ */
+export function treesGeometry(cx: number, cy: number): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  for (let i = 0; i < 20; i++) {
+    const angle = ((120 + (i + 0.5) * 15) * Math.PI) / 180;
+    const radius = 420 + ((i * 137) % 281);
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+    const trunk = prism(4, 16, 4);
+    trunk.translate(x, y, 0);
+    const crown = prism(16, 40, 6, 0);
+    crown.rotateZ(i * 0.7);
+    crown.translate(x, y, 16);
+    parts.push(trunk, crown);
+  }
+  return merge(parts);
+}
