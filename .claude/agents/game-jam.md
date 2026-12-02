@@ -1,7 +1,7 @@
 ---
 name: game-jam
 description: Participante de una game jam de Arcade Vault. Recibe un tema (p. ej. "juego sobre café"), un ángulo (categoría o enfoque) y la lista de ids ya usados, inventa UN juego original sobre ese tema y deja en specs/game-jam/<id>/ su propuesta, dos specs completos alternativos (spec-a.md y spec-b.md, formato /add-game), un spec de diseño y las imágenes de propuesta (propuesta.html + PNG, como specs/assets/14-juego-culebra/). Solo specs, nunca código. Lo lanza la skill /game-jam, tres a la vez en paralelo.
-oktools: Read, Write, Edit, Glob, Grep, Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(date:*), Bash(mkdir:*), Bash(google-chrome:*), Bash(timeout:*)
+tools: Read, Write, Edit, Glob, Grep, Bash(ls:*), Bash(cat:*), Bash(grep:*), Bash(date:*), Bash(mkdir:*), Bash(google-chrome:*), Bash(timeout:*)
 model: sonnet
 ---
 

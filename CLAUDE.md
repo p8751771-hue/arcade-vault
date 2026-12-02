@@ -28,9 +28,11 @@ Hooks (`.claude/settings.json`) run Prettier and `eslint --fix` on every file Cl
 
 Implement what the approved spec says. Changes go into the spec first; out-of-scope requests go into a future spec.
 
-`/spec`, `/spec-impl` and `/frontend-design` come from external repos (pinned in `skills-lock.json`): edit the files under `.agents/skills/`, not the `.claude/skills/` symlinks, and review the diff before re-running `npx skills` to update them. `/add-game` and `/game-jam` live only in `.claude/skills/`.
+`/spec`, `/spec-impl` and `/frontend-design` come from external repos (pinned in `skills-lock.json`): edit the files under `.agents/skills/`, not the `.claude/skills/` symlinks, and review the diff before re-running `npx skills` to update them. `/add-game`, `/game-jam` and `/skin-3d` live only in `.claude/skills/`.
 
 **New games:** start with `/add-game` (combined spec in `Borrador`; technical contract in `.claude/skills/add-game/guia-integracion.md`). A game needs a `games` row via migration **and** an entry in `ARCADE_GAMES` (without it the cabin shows the placeholder and nothing is saved) **and** a cover branch in `components/game-cover.tsx`. Only the logic is ported, never the commercial name or look. Agents `@game-planner` and `/game-jam <tema>` propose games and write specs only (details in their files in `.claude/agents/`); the shared TO DO is `references/game-suggestions-todo.md`.
+
+**3D skin:** one command, `/skin-3d [id]`, runs the `@skin-designer-3d` agent through its whole cycle: audit that every game in `ARCADE_GAMES` has a switchable immersive 3D view (WebGL / three.js) that keeps the spec 04 brand (palette only, no neon, same rules and scores as 2D), promote what the human approved, implement it, and create the missing proposals. Like `/game-jam`, each proposal lives in `specs/skin-3d/<base|id>/` (`propuesta.md`, `spec.md` or `spec-a.md` / `spec-b.md`, `diseno.md`, `assets/`), and the audit in `specs/skin-3d/auditoria.md`. A proposal only becomes `specs/NN-skin-3d-<base|id>.md` after the human sets one variant to `Aprobado` inside its folder.
 
 ## Next.js version warning
 
