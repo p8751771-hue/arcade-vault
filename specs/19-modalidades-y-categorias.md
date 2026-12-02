@@ -86,10 +86,13 @@ create index scores_game_mode_score_idx
   on public.scores (game_id, mode_id, score desc, created_at);
 
 -- La categoría antigua queda como historial, sin relación con ninguna tabla.
-alter table public.games rename column category to category_old;
-alter table public.games drop constraint games_category_check;
-alter table public.games alter column category_old drop not null;
+alter table public.games add column category_old text;  -- copia de category
 ```
+
+**En dos migraciones** (decidido por la persona el 2026-12-02, para que la web publicada no falle mientras el spec 19 está en su rama; la base es la misma en desarrollo y producción):
+
+1. `20261202000000_modalidades_y_categorias.sql`, **antes de implementar**: solo añade. Tablas, datos, políticas, `scores.mode_id` con valor por defecto `'2d'` (la web anterior no lo envía y sus puntuaciones entran como 2D) y `games.category_old` como copia de `category`, sin tocar `category`.
+2. `20261202100000_modalidades_parte_2.sql`, **después del merge**: quita el valor por defecto de `scores.mode_id` y retira `games.category` con su `CHECK`. Queda solo `category_old`.
 
 ### Dificultad según la vista seleccionada
 
@@ -213,7 +216,7 @@ interface ScoreEntry { /* … */ modeId: ModeId; modeName: string; difficulty: D
 
 ## Plan de implementación
 
-1. **Migración y tipos.** Tablas, datos (con las subcategorías), políticas, `scores.mode_id` con el relleno por juego y fecha, y `games.category` → `category_old`. Se aplica con el MCP de Supabase y se regenera `database.types.ts`.
+1. **Migración y tipos.** Tablas, datos (con las subcategorías), políticas, `scores.mode_id` con el relleno por juego y fecha, y la copia `games.category_old` (parte 1). Se aplica con el MCP de Supabase y se regenera `database.types.ts`. La parte 2 se aplica después del merge.
    - Verificación: un `select` de cada tabla, y cuántas puntuaciones quedan por modalidad.
    - Un `insert` de `USUARIO-TEST` con una modalidad que el juego no tiene debe fallar.
 2. **Catálogo en el código.** `lib/games-data.ts` lee la categoría principal, las subcategorías y las modalidades. La biblioteca y las tarjetas se ven igual que antes; la ficha muestra la subcategoría.
@@ -232,7 +235,7 @@ Cada paso deja el sistema funcionando y cabe en un commit.
 ## Criterios de aceptación
 
 - [ ] Las tablas `categories` (con las 5 subcategorías), `game_categories`, `modes` y `game_modes` existen, con lectura pública y sin escritura; cada juego tiene una categoría principal y su subcategoría.
-- [ ] `games.category` ya no existe; `games.category_old` conserva los valores anteriores, sin `CHECK` ni relación, y el código no la lee.
+- [ ] `games.category_old` conserva los valores anteriores, sin `CHECK` ni relación, y el código no lee ni `category` ni `category_old`; tras la parte 2 (después del merge), `games.category` ya no existe y `scores.mode_id` no tiene valor por defecto.
 - [ ] Las puntuaciones anteriores tienen su `mode_id` según la regla por juego y fecha.
 - [ ] Insertar una puntuación con una modalidad que el juego no tiene falla.
 - [ ] La biblioteca, las tarjetas y los filtros muestran la misma categoría que antes, y la ficha muestra la subcategoría.
@@ -275,7 +278,7 @@ Cada paso deja el sistema funcionando y cabe en un commit.
 
 | Riesgo | Mitigación |
 | --- | --- |
-| El código viejo lee `games.category` | La migración y el paso 2 van en la misma rama; no se mergea hasta que `next build` pase. Hasta el merge, producción sigue leyendo la columna antigua: la migración se aplica justo antes del merge (ver "Verificación"). |
+| La web publicada (anterior al spec 19) lee `games.category` y no envía `mode_id` | Migración en dos partes: la 1 solo añade (y `mode_id` tiene valor por defecto `'2d'`); la 2, que retira `category` y el valor por defecto, se aplica después del merge. |
 | El relleno por fecha de CULEBRA etiqueta mal alguna puntuación | Está anotado en la migración y en este spec; son puntuaciones de las sesiones de prueba de los specs 16–18. |
 | Reiniciar por un cambio de cámara se siente como castigo | Regla de los 3 s y aviso explícito antes de reiniciar. |
 | Rankings vacíos en las modalidades nuevas | Cada pestaña vacía dice "SIN PUNTUACIONES TODAVÍA" (no es un error); las partidas de `CLAUDE` ponen una primera marca en cada modalidad de CULEBRA. |
@@ -284,11 +287,12 @@ Cada paso deja el sistema funcionando y cabe en un commit.
 ## Verificación
 
 - La base de datos es la misma para `next dev` y producción. El orden es:
-  1. implementar y probar en la rama;
-  2. aplicar la migración con el MCP de Supabase;
-  3. mergear enseguida.
+  1. aplicar la parte 1 de la migración con el MCP de Supabase (solo añade);
+  2. implementar y probar en la rama;
+  3. mergear;
+  4. aplicar la parte 2 (retira `games.category` y el valor por defecto de `mode_id`).
 
-  Entre el paso 2 y el 3, producción ya no encuentra `games.category`. Por eso el paso 3 se hace en cuanto `next build` pasa.
+  En ningún momento la web publicada deja de funcionar.
 - Capturas de la cabina en las cuatro modalidades, del aviso, de las pestañas y del monumento en `.mcp-evidencias/spec19/`.
 
 ## Preguntas abiertas

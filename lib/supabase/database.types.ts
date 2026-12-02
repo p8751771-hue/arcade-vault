@@ -16,9 +16,108 @@ export type Database = {
   };
   public: {
     Tables: {
+      categories: {
+        Row: {
+          id: string;
+          name: string;
+          parent_id: string | null;
+          sort: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          id: string;
+          name: string;
+          parent_id?: string | null;
+          sort?: number;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          parent_id?: string | null;
+          sort?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey";
+            columns: ["parent_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      game_categories: {
+        Row: {
+          category_id: string;
+          game_id: string;
+          is_primary: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          category_id: string;
+          game_id: string;
+          is_primary?: boolean;
+        };
+        Update: {
+          category_id?: string;
+          game_id?: string;
+          is_primary?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "game_categories_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "game_categories_game_id_fkey";
+            columns: ["game_id"];
+            isOneToOne: false;
+            referencedRelation: "games";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      game_modes: {
+        Row: {
+          difficulty: number;
+          game_id: string;
+          mode_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          difficulty: number;
+          game_id: string;
+          mode_id: string;
+        };
+        Update: {
+          difficulty?: number;
+          game_id?: string;
+          mode_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "game_modes_game_id_fkey";
+            columns: ["game_id"];
+            isOneToOne: false;
+            referencedRelation: "games";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "game_modes_mode_id_fkey";
+            columns: ["mode_id"];
+            isOneToOne: false;
+            referencedRelation: "modes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       games: {
         Row: {
           category: string;
+          category_old: string | null;
           controls: string;
           created_at: string;
           description: string;
@@ -26,8 +125,10 @@ export type Database = {
           long_description: string;
           title: string;
         };
+        ComputedFields: never;
         Insert: {
           category: string;
+          category_old?: string | null;
           controls: string;
           created_at?: string;
           description: string;
@@ -37,6 +138,7 @@ export type Database = {
         };
         Update: {
           category?: string;
+          category_old?: string | null;
           controls?: string;
           created_at?: string;
           description?: string;
@@ -46,19 +148,44 @@ export type Database = {
         };
         Relationships: [];
       };
+      modes: {
+        Row: {
+          default_difficulty: number;
+          id: string;
+          name: string;
+          sort: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          default_difficulty: number;
+          id: string;
+          name: string;
+          sort: number;
+        };
+        Update: {
+          default_difficulty?: number;
+          id?: string;
+          name?: string;
+          sort?: number;
+        };
+        Relationships: [];
+      };
       scores: {
         Row: {
           created_at: string;
           game_id: string;
           id: string;
+          mode_id: string;
           player_name: string;
           score: number;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           game_id: string;
           id?: string;
+          mode_id?: string;
           player_name: string;
           score: number;
           user_id?: string | null;
@@ -67,6 +194,7 @@ export type Database = {
           created_at?: string;
           game_id?: string;
           id?: string;
+          mode_id?: string;
           player_name?: string;
           score?: number;
           user_id?: string | null;
@@ -78,6 +206,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "games";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scores_game_mode_fk";
+            columns: ["game_id", "mode_id"];
+            isOneToOne: false;
+            referencedRelation: "game_modes";
+            referencedColumns: ["game_id", "mode_id"];
           },
         ];
       };
