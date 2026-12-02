@@ -1,0 +1,305 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#748c7d}canvas{display:none}canvas.on{display:block}</style></head><body>
+<canvas id="c1" width="1280" height="1050" data-alto="1050"></canvas>
+<canvas id="c2" width="1280" height="1240" data-alto="1240"></canvas>
+<canvas id="c3" width="1280" height="1090" data-alto="1090"></canvas>
+<script>
+// Skin 3D base · imágenes de propuesta. Solo los 6 tonos de la marca (spec 04).
+// El 3D se ilustra con una proyección en perspectiva hecha en Canvas 2D (sin WebGL).
+const INK="#000000",INK2="#0e1511",LINE="#2f3b34",SCREEN="#6e8677",BG="#748c7d",SURF="#8aa293";
+const F=(s)=>`${s}px "Press Start 2P", monospace`;
+const N=Math.min(3,Math.max(1,Number(new URLSearchParams(location.search).get("img")||"1")));
+document.getElementById("c"+N).classList.add("on");
+
+function kit(x){
+  const t=(s,px,py,sz,col=INK,al="left")=>{x.font=F(sz);x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py)};
+  const rect=(bx,by,w,h,fill,stroke,lw=2,dash=null)=>{if(fill){x.fillStyle=fill;x.fillRect(bx,by,w,h)}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.setLineDash(dash||[]);x.strokeRect(bx+lw/2,by+lw/2,w-lw,h-lw);x.setLineDash([])}};
+  const poly=(pts,fill,stroke,lw=2)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.lineJoin="round";x.stroke()}};
+  const arrow=(x1,y1,x2,y2,dash=null)=>{x.strokeStyle=INK;x.fillStyle=INK;x.lineWidth=2;x.setLineDash(dash||[]);x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();x.setLineDash([]);const a=Math.atan2(y2-y1,x2-x1);x.beginPath();x.moveTo(x2,y2);x.lineTo(x2-10*Math.cos(a-0.45),y2-10*Math.sin(a-0.45));x.lineTo(x2-10*Math.cos(a+0.45),y2-10*Math.sin(a+0.45));x.closePath();x.fill()};
+  const lines=(arr,px,py,sz=8,gap=18,col=INK)=>arr.forEach((l,i)=>t(l,px,py+i*gap,sz,col));
+  return {t,rect,poly,arrow,lines};
+}
+
+// ─────────────── Mini motor 3D de ilustración ───────────────
+// Mundo: 1 unidad = 1 px lógico, z hacia arriba, campo en x∈[0,W], y∈[0,H] (y de escena).
+const W=480,H=480;
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=(a)=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const LIGHT=norm([-0.35,0.45,0.82]);
+// Material por caras: tono cuantizado según dot(n, L), como el shader del kit.
+function tone(n,kind){const d=dot(n,LIGHT);
+  if(kind==="oscuro")return d>=0.75?LINE:d>=0.35?INK2:INK;
+  return d>=0.75?SURF:d>=0.35?BG:LINE}
+
+function makeCam(eye,target,fovDeg,vx,vy,vw,vh){
+  const f=norm(sub(target,eye));let r=cross(f,[0,0,1]);if(Math.hypot(...r)<1e-6)r=[1,0,0];r=norm(r);const u=cross(r,f);
+  const focal=(vh/2)/Math.tan(fovDeg*Math.PI/360);
+  return {eye,f,r,u,focal,vx,vy,vw,vh,near:2,
+    toCam(p){const v=sub(p,eye);return [dot(v,r),dot(v,u),dot(v,f)]},
+    proj(c){return [vx+vw/2+c[0]/c[2]*focal,vy+vh/2-c[1]/c[2]*focal]}};
+}
+function clipNear(pts,near){const out=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
+  const ai=a[2]>=near,bi=b[2]>=near;if(ai)out.push(a);
+  if(ai!==bi){const t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}}return out}
+
+// Objetos: caras convexas con centro (para orientar la normal hacia fuera).
+function mesh(faces,center,kind="claro",tag=""){return {faces,center,kind,tag}}
+function boxM(cx,cy,z0,sx,sy,sz,kind,tag){const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z1=z0+sz;
+  const P=(a,b,c)=>[a,b,c];
+  return mesh([[P(x0,y0,z0),P(x1,y0,z0),P(x1,y1,z0),P(x0,y1,z0)],[P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1)],[P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x0,y1,z0),P(x0,y1,z1),P(x0,y0,z1)],[P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)]],[cx,cy,z0+sz/2],kind,tag)}
+function prismM(n,r,cx,cy,z0,h,rot=0,kind,tag){const b=[],tp=[];for(let i=0;i<n;i++){const a=rot+i*2*Math.PI/n;b.push([cx+r*Math.cos(a),cy+r*Math.sin(a),z0]);tp.push([cx+r*Math.cos(a),cy+r*Math.sin(a),z0+h])}
+  const f=[b.slice().reverse(),tp];for(let i=0;i<n;i++){const j=(i+1)%n;f.push([b[i],b[j],tp[j],tp[i]])}return mesh(f,[cx,cy,z0+h/2],kind,tag)}
+function pyramidM(base,apex,kind,tag){const f=[base.slice()];for(let i=0;i<base.length;i++)f.push([base[i],base[(i+1)%base.length],apex]);
+  const c=mul(base.reduce((s,p)=>add(s,p),[0,0,0]),1/base.length);return mesh(f,[c[0],c[1],(c[2]+apex[2])/2],kind,tag)}
+function icoM(cx,cy,cz,r,tag){const g=(1+Math.sqrt(5))/2;const v=[[-1,g,0],[1,g,0],[-1,-g,0],[1,-g,0],[0,-1,g],[0,1,g],[0,-1,-g],[0,1,-g],[g,0,-1],[g,0,1],[-g,0,-1],[-g,0,1]].map(p=>add(mul(norm(p),r),[cx,cy,cz]));
+  const I=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+  return mesh(I.map(t=>t.map(i=>v[i])),[cx,cy,cz],"claro",tag)}
+// Personaje de prueba: pirámide de 4 caras (base triangular de 32 que apunta hacia donde va, 24 de alto).
+function heroM(px,py,hd){const d=[Math.cos(hd),Math.sin(hd),0],s=[-d[1],d[0],0];
+  const nose=add([px,py,0],mul(d,18)),l=add(add([px,py,0],mul(d,-14)),mul(s,13)),r=add(add([px,py,0],mul(d,-14)),mul(s,-13));
+  return pyramidM([nose,l,r],[px-d[0]*4,py-d[1]*4,24],"claro","heroe")}
+// Monumento del ranking: peana octogonal de 2 escalones + monolito con remate en punta.
+function monumentM(mx,my){const out=[];out.push(prismM(8,150,mx,my,0,12,Math.PI/8,"oscuro"));out.push(prismM(8,128,mx,my,12,12,Math.PI/8,"oscuro"));
+  const x0=mx-120,x1=mx+120,y0=my-20,y1=my+20,z0=24,z1=24+300,zt=24+340;
+  const P=(a,b,c)=>[a,b,c];
+  out.push(mesh([[P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1)],[P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)],
+    [P(x0,y0,z0),P(x0,y1,z0),P(x0,y1,z1),P(x0,y0,z1)],[P(x1,y0,z0),P(x1,y1,z0),P(x1,y1,z1),P(x1,y0,z1)],
+    [P(x0,y0,z1),P(x1,y0,z1),P(mx,y0,zt)],[P(x0,y1,z1),P(x1,y1,z1),P(mx,y1,zt)],
+    [P(x0,y0,z1),P(mx,y0,zt),P(mx,y1,zt),P(x0,y1,z1)],[P(x1,y0,z1),P(mx,y0,zt),P(mx,y1,zt),P(x1,y1,z1)]],[mx,my,180],"claro","monolito"));
+  return out}
+function wallsM(){const o=[],seg=80;for(let s=0;s<W;s+=seg){o.push(boxM(s+seg/2,-6,0,seg,12,16));o.push(boxM(s+seg/2,H+6,0,seg,12,16))}
+  for(let s=0;s<H;s+=seg){o.push(boxM(-6,s+seg/2,0,12,seg,16));o.push(boxM(W+6,s+seg/2,0,12,seg,16))}return o}
+function horizonM(){const o=[];for(let i=0;i<16;i++){const a=i*2*Math.PI/16+0.1,cx=W/2+1100*Math.cos(a),cy=H/2+1100*Math.sin(a);
+  const h=60+((i*53)%121),r=120+((i*37)%60);const b=[0,1,2,3].map(k=>{const aa=a+Math.PI/4+k*Math.PI/2;return [cx+r*Math.cos(aa),cy+r*Math.sin(aa),0]});
+  o.push(pyramidM(b,[cx+((i*17)%30)-15,cy,h],"oscuro"))}return o}
+
+// Escena de prueba del spec: personaje en un círculo de radio 140, tres poliedros, monumento.
+const HA=0,HX=W/2+140*Math.cos(HA),HY=H/2+140*Math.sin(HA),HD=HA+Math.PI/2;
+const MON=[W/2,H+230];
+const POLY=[{c:[110,395,24],m:()=>icoM(110,395,24,24,"ico")},{c:[385,110,20],m:()=>prismM(6,22,385,110,0,40,0,"claro","hex")},{c:[420,350,24],m:()=>boxM(420,350,0,48,48,48,"claro","cubo")}];
+
+function drawWorld(x,k,cam,opt={}){
+  const {hideHero=false,plate=null}=opt;
+  x.save();x.beginPath();x.rect(cam.vx,cam.vy,cam.vw,cam.vh);x.clip();
+  x.fillStyle=SURF;x.fillRect(cam.vx,cam.vy,cam.vw,cam.vh); // cielo = color de borrado
+  const fillW=(pts,fill,stroke,lw)=>{const c=clipNear(pts.map(p=>cam.toCam(p)),cam.near);if(c.length<3)return;k.poly(c.map(p=>cam.proj(p)),fill,stroke,lw)};
+  const seg=(a,b,col,lw)=>{let A=cam.toCam(a),B=cam.toCam(b);if(A[2]<cam.near&&B[2]<cam.near)return;
+    if(A[2]<cam.near){const t=(cam.near-A[2])/(B[2]-A[2]);A=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,cam.near]}
+    if(B[2]<cam.near){const t=(cam.near-B[2])/(A[2]-B[2]);B=[B[0]+(A[0]-B[0])*t,B[1]+(A[1]-B[1])*t,cam.near]}
+    const p=cam.proj(A),q=cam.proj(B);x.strokeStyle=col;x.lineWidth=lw;x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);x.stroke()};
+  // suelo exterior 2400×2400 con rejilla cada 48 (en trozos para recortar bien)
+  const G0=W/2-1200,G1=W/2+1200;
+  for(let gx=G0;gx<G1;gx+=480)for(let gy=G0;gy<G1;gy+=480)fillW([[gx,gy,0],[gx+480,gy,0],[gx+480,gy+480,0],[gx,gy+480,0]],BG,null);
+  for(let g=G0;g<=G1;g+=48){seg([g,G0,0],[g,G1,0],LINE,1);seg([G0,g,0],[G1,g,0],LINE,1)}
+  // suelo del campo con borde negro
+  fillW([[0,0,0],[W,0,0],[W,H,0],[0,H,0]],SCREEN,INK,2);
+  // objetos, ordenados de lejos a cerca (pintor)
+  const objs=[...horizonM(),...wallsM(),...monumentM(MON[0],MON[1]),...POLY.map(p=>p.m())];
+  if(!hideHero)objs.push(heroM(HX,HY,HD));
+  const items=[];
+  for(const o of objs)for(const f of o.faces){
+    let n=norm(cross(sub(f[1],f[0]),sub(f[2],f[0])));const fc=mul(f.reduce((s,p)=>add(s,p),[0,0,0]),1/f.length);
+    if(dot(n,sub(fc,o.center))<0)n=mul(n,-1);
+    if(dot(n,sub(cam.eye,fc))<=0)continue; // cara de espaldas
+    const cc=f.map(p=>cam.toCam(p));const depth=Math.max(...cc.map(c=>c[2]));
+    items.push({depth,draw:()=>fillW(f,tone(n,o.kind),INK,2)});
+    if(o.tag==="monolito"&&plate&&Math.abs(n[1]+1)<1e-3)items.push({depth:depth-0.01,draw:()=>plate(cam)});
+  }
+  items.sort((a,b)=>b.depth-a.depth).forEach(i=>i.draw());
+  x.restore();
+}
+// Placa del monumento (CanvasTexture 480×640) dibujada con transformación afín sobre la cara frontal.
+function rankingPlate(x,k,rows,highlight){return (cam)=>{
+  const fy=MON[1]-20.5,cs=[[MON[0]-108,fy,338],[MON[0]+108,fy,338],[MON[0]-108,fy,50],[MON[0]+108,fy,50]].map(p=>cam.toCam(p));
+  if(cs.some(q=>q[2]<cam.near))return;const TL=cam.proj(cs[0]),TR=cam.proj(cs[1]),BL=cam.proj(cs[2]);
+  x.save();x.setTransform((TR[0]-TL[0])/480,(TR[1]-TL[1])/480,(BL[0]-TL[0])/640,(BL[1]-TL[1])/640,TL[0],TL[1]);
+  x.fillStyle=SURF;x.fillRect(0,0,480,640);x.strokeStyle=INK;x.lineWidth=6;x.strokeRect(3,3,474,634);
+  k.t("PRUEBA 3D",240,64,26,INK,"center");x.fillStyle=INK;x.fillRect(30,88,420,6);
+  rows.forEach((r,i)=>{const y=134+i*48;
+    if(i===highlight){x.fillStyle=INK;x.fillRect(18,y-32,444,44)}
+    const col=i===highlight?SURF:INK;k.t(String(r[0]),48,y,20,col,"right");k.t(r[1],70,y,20,col);k.t(r[2],452,y,20,col,"right")});
+  x.restore()}}
+// HUD en pantalla: placa #6e8677 + texto negro; rótulo de cámara abajo.
+function hud(x,k,cam,label,s){const sz=Math.round(12*s);x.font=F(sz);
+  const w=x.measureText("PRUEBA 3D").width;x.fillStyle=SCREEN;x.fillRect(cam.vx+8*s,cam.vy+8*s,w+8*s,20*s);k.t("PRUEBA 3D",cam.vx+12*s,cam.vy+24*s,sz);
+  if(label){x.font=F(sz);const lw=x.measureText(label).width;const bx=cam.vx+cam.vw/2-lw/2-6*s,by=cam.vy+cam.vh-30*s;
+    x.fillStyle=SCREEN;x.fillRect(bx,by,lw+12*s,20*s);x.strokeStyle=INK;x.lineWidth=2;x.strokeRect(bx,by,lw+12*s,20*s);k.t(label,cam.vx+cam.vw/2,by+16*s,sz,INK,"center")}}
+// Indicadores en el borde para lo que no se ve (triángulo negro de 14 px lógicos).
+function markers(x,k,cam,s){const cx=cam.vx+cam.vw/2,cy=cam.vy+cam.vh/2,m=18*s;
+  for(const p of POLY){const c=cam.toCam(p.c);let sx,sy,inside=false;
+    if(c[2]>cam.near){[sx,sy]=cam.proj(c);inside=sx>cam.vx&&sx<cam.vx+cam.vw&&sy>cam.vy&&sy<cam.vy+cam.vh}
+    else{sx=cx-c[0]*1000;sy=cy+c[1]*1000}
+    if(inside)continue;let dx=sx-cx,dy=sy-cy;if(c[2]<=cam.near){dx=c[0];dy=-c[1]}
+    const a=Math.atan2(dy,dx),hw=cam.vw/2-m,hh=cam.vh/2-m,t=Math.min(hw/Math.abs(Math.cos(a)||1e-6),hh/Math.abs(Math.sin(a)||1e-6));
+    const px=cx+Math.cos(a)*t,py=cy+Math.sin(a)*t,L=14*s;const near=Math.hypot(p.c[0]-HX,p.c[1]-HY)<120;
+    k.poly([[px+Math.cos(a)*L,py+Math.sin(a)*L],[px+Math.cos(a+2.4)*L*0.8,py+Math.sin(a+2.4)*L*0.8],[px+Math.cos(a-2.4)*L*0.8,py+Math.sin(a-2.4)*L*0.8]],INK,INK,near?3:1)}}
+
+// Poses de cámara (las del spec).
+function generalCam(vx,vy,vw,vh,fov=40,pitch=30){const th=pitch*Math.PI/180,c=[W/2,H/2,0];
+  const fits=(d)=>{const cam=makeCam([c[0],c[1]-d*Math.sin(th),d*Math.cos(th)],c,fov,vx,vy,vw,vh);
+    for(const p of [[0,0,48],[W,0,48],[0,H,48],[W,H,48],[0,0,0],[W,0,0],[0,H,0],[W,H,0]]){const q=cam.proj(cam.toCam(p));if(q[0]<vx+8||q[0]>vx+vw-8||q[1]<vy+8||q[1]>vy+vh-8)return null}return cam};
+  let lo=200,hi=4000;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fits(m))hi=m;else lo=m}return fits(hi)}
+function terceraCam(vx,vy,vw,vh){const d=[Math.cos(HD),Math.sin(HD),0];return makeCam(add(add([HX,HY,0],mul(d,-140)),[0,0,110]),add([HX,HY,0],mul(d,80)),60,vx,vy,vw,vh)}
+function primeraCam(vx,vy,vw,vh){const d=[Math.cos(HD),Math.sin(HD),0],e=[HX,HY,19];return makeCam(e,add(e,add(mul(d,100),[0,0,-2])),75,vx,vy,vw,vh)}
+function libreCam(vx,vy,vw,vh){const az=-2.1,pol=58*Math.PI/180,dist=1000,c=[W/2,H/2+60,60];
+  return makeCam([c[0]+dist*Math.sin(pol)*Math.cos(az),c[1]+dist*Math.sin(pol)*Math.sin(az),dist*Math.cos(pol)],c,50,vx,vy,vw,vh)}
+function rankingCam(vx,vy,vw,vh){return makeCam([MON[0]+90,MON[1]-620,230],[MON[0],MON[1],180],45,vx,vy,vw,vh)}
+
+const ROWS=[[1,"JUGADOR-A","18.400"],[2,"JUGADOR-B","15.120"],[3,"USUARIO-TEST","12.730"],[4,"JUGADOR-C","11.050"],[5,"JUGADOR-D","9.800"],[6,"JUGADOR-E","8.410"],[7,"JUGADOR-F","7.220"],[8,"JUGADOR-G","6.900"],[9,"JUGADOR-H","5.130"],[10,"JUGADOR-I","4.480"]];
+function scan(x,sx,sy,sw,sh){x.fillStyle="rgba(0,0,0,0.08)";for(let yy=sy;yy<sy+sh;yy+=4)x.fillRect(sx,yy,sw,1)}
+
+document.fonts.load(F(12)).then(()=>{
+// ───────────── Imagen 1: cabina ─────────────
+if(N===1){const c=document.getElementById("c1"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1050);
+k.t("SKIN 3D BASE · BOTONES DE LA CABINA",40,48,18);
+k.t("\"VISTA 3D\" (tecla V) cambia la vista; \"CÁMARA\" (tecla C, solo en 3D) recorre las cámaras. Solo juegos con ARCADE_SKINS_3D.",40,76,8);
+const bx=40,by=104;
+const stat=(px,w,label,val,border=INK)=>{k.rect(px,by,w,50,SURF,border,2);k.t(label,px+13,by+18,7,INK2);k.t(val,px+13,by+40,12)};
+stat(bx,156,"PUNTUACIÓN","1.230");stat(bx+166,78,"VIDAS","3");stat(bx+254,78,"NIVEL","3");
+k.rect(bx,by+60,332,55,SURF,LINE,2);k.t("JUGADOR",bx+13,by+78,7,INK2);k.t("INVITADO",bx+13,by+102,11);
+let px=bx+344;
+const btn=(w,label,sz,opts={})=>{const {fill=null,col=INK,border=INK}=opts;k.rect(px,by,w,115,fill,border,2);
+  label.split("\n").forEach((l,i,a)=>k.t(l,px+w/2,by+57+sz/2+(i-(a.length-1)/2)*(sz+8),sz,col,"center"));const r=px;px+=w+10;return r};
+btn(54,"?",14);
+const v=btn(110,"VISTA\n3D",10,{fill:INK,col:SURF});
+const cm=btn(120,"CÁMARA\nTERCERA",10);
+btn(186,"PANTALLA COMPLETA",10);btn(84,"PAUSA",10);btn(84,"SALIR",10);
+x.strokeStyle=INK;x.lineWidth=1;x.setLineDash([4,3]);x.strokeRect(v-6.5,by-6.5,253,128);x.setLineDash([]);
+k.t("NUEVOS",v+121,by+138,7,INK,"center");
+k.t("Orden: ? · VISTA 3D · CÁMARA (solo en 3D) · PANTALLA COMPLETA · PAUSA · SALIR. Mismas clases que PANTALLA COMPLETA.",40,by+168,8);
+
+const sy=318;k.t("ESTADOS",40,sy,10);
+const st=[["VISTA 3D · NORMAL","aria-pressed=false",["Vista 2D. Borde #000 2 px,","fondo transparente."]],
+ ["VISTA 3D · ACTIVO","aria-pressed=true",["Relleno #000, texto #8aa293","(7,67:1)."]],
+ ["FOCO / HOVER","teclado o ratón",["Invertido; foco: contorno","#000 2 px a 2 px."]],
+ ["NO DISPONIBLE","disabled",["Sin WebGL o contexto perdido.","V y C no hacen nada."]],
+ ["CÁMARA","aria-keyshortcuts=C",["Rótulo de la activa. Nombre:","\"Cambiar cámara (ahora: …)\""]]];
+st.forEach((s,i)=>{const fx=40+i*244,fy=sy+16;k.rect(fx,fy,232,236,SURF,LINE,2);
+  const bw=i===3?180:i===4?140:110,bxx=fx+(232-bw)/2,byy=fy+22;
+  const two=(a,b,col)=>{k.t(a,bxx+bw/2,byy+40,10,col,"center");k.t(b,bxx+bw/2,byy+58,10,col,"center")};
+  if(i===0){k.rect(bxx,byy,bw,90,null,INK,2);two("VISTA","3D",INK)}
+  if(i===1){k.rect(bxx,byy,bw,90,INK,INK,2);two("VISTA","3D",SURF)}
+  if(i===2){k.rect(bxx,byy,bw,90,INK,INK,2);k.rect(bxx-4,byy-4,bw+8,98,null,INK,2);two("VISTA","3D",SURF)}
+  if(i===3){k.rect(bxx,byy,bw,90,null,LINE,2,[6,4]);two("3D NO","DISPONIBLE",INK2)}
+  if(i===4){k.rect(bxx,byy,bw,90,null,INK,2);two("CÁMARA","LIBRE",INK)}
+  k.t(s[0],fx+14,fy+140,8);k.t(s[1],fx+14,fy+162,7,INK2);k.lines(s[2],fx+14,fy+192,7,18)});
+
+// Fin de partida en 3D: ventana 1280×720 a escala 0,62
+const wy=640,sc=0.5,ww=1280*sc,wh=720*sc;
+k.t("FIN DE PARTIDA EN 3D: LA CÁMARA VIAJA AL MONUMENTO (1,2 S) Y EL MODAL DEJA VERLO",40,wy-14,9);
+k.rect(40,wy,ww,wh,BG,INK,2);
+const ss=300,sx0=40+(ww-ss)/2,sy0=wy+30;
+k.rect(sx0-8,sy0-8,ss+16,ss+16,SURF,INK,2);
+const cam=rankingCam(sx0,sy0,ss,ss);drawWorld(x,k,cam,{plate:rankingPlate(x,k,ROWS,2)});scan(x,sx0,sy0,ss,ss);
+// modal abajo a la izquierda, sin velo
+const mx=40+12,mw=210,mh=170,my=wy+wh-mh-12;
+k.rect(mx,my,mw,mh,SURF,INK,3);k.t("FIN DEL",mx+mw/2,my+26,10,INK,"center");k.t("JUEGO",mx+mw/2,my+44,10,INK,"center");
+k.t("12.730",mx+mw/2,my+72,12,INK,"center");k.t("TU NOMBRE",mx+14,my+96,6,INK2);k.rect(mx+14,my+102,mw-28,22,SCREEN,INK,2);k.t("USUARIO-TEST",mx+20,my+118,7);
+k.rect(mx+14,my+132,mw-28,26,INK,INK,2);k.t("GUARDAR PUNTUACIÓN",mx+mw/2,my+149,6,SURF,"center");
+const nx=720;
+k.lines(["• Mismo modal y mismo flujo de guardar que en 2D.","  En 3D: sin el velo negro, abajo a la izquierda","  (máx. 420 px), para que se vea el monumento.",
+ "• El monumento enseña el top 10 real (scores, sin","  caché). Si falla: \"NO SE PUDO CARGAR\".",
+ "• Tras guardar se vuelve a pedir el top: la fila","  nueva sale invertida (barra #000, texto #8aa293).","  Si no entra, fila 11 \"TU PUNTUACIÓN\".",
+ "• Con movimiento reducido el viaje es instantáneo.",
+ "• Nombres de la placa: datos de ejemplo."],nx,wy+16,8,22);
+}
+
+// ───────────── Imagen 2: las cuatro cámaras ─────────────
+if(N===2){const c=document.getElementById("c2"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1240);
+k.t("SKIN 3D BASE · LAS CUATRO CÁMARAS (TECLA C)",40,48,18);
+k.t("Escena de prueba (?skin3d=prueba): escenario común, personaje (pirámide), 3 poliedros, monumento. Mismo instante en las 4.",40,76,8);
+const S=380,s=S/480;
+const views=[["GENERAL","Todo el campo, quieta. 30° desde la","vertical, FOV 40°. Distancia mínima que","deja las 4 esquinas con 8 px de margen.","Inicial con movimiento reducido.",generalCam,false],
+ ["TERCERA","Detrás y encima del personaje: back 140,","up 110, mira 80 por delante, FOV 60°.","Sigue con amortiguado de 0,15 s.","Inicial por defecto. Indicadores en borde.",terceraCam,false],
+ ["PRIMERA","Desde dentro del personaje, hacia donde","avanza. Ojo a 0,8 × altura, FOV 75°.","El modelo del personaje se oculta.","Indicadores en el borde.",primeraCam,true],
+ ["LIBRE","Órbita con el ratón: izquierdo gira, rueda","acerca (en juegos con ratón gira el","derecho). Distancia 150–1600, polar 5–85°.","Sin imán. Se puede visitar el monumento.",libreCam,false]];
+views.forEach((vw,i)=>{const col=i%2,row=Math.floor(i/2),ox=40+col*620,oy=110+row*450;
+  k.rect(ox,oy,S+16,S+16,SURF,INK,2);const cam=vw[5](ox+8,oy+8,S,S);
+  drawWorld(x,k,cam,{hideHero:vw[6],plate:rankingPlate(x,k,ROWS,-1)});
+  if(i===1||i===2)markers(x,k,cam,s);
+  hud(x,k,cam,vw[0],s);scan(x,ox+8,oy+8,S,S);
+  const tx=ox+S+30;k.t((i+1)+") "+vw[0],tx,oy+24,10);x.fillStyle=INK;x.fillRect(tx,oy+34,180,2);
+  k.lines([vw[1],vw[2],vw[3],vw[4]].flatMap(l=>{const m=l.length>22?[l.slice(0,l.lastIndexOf(" ",22)),l.slice(l.lastIndexOf(" ",22)+1)]:[l];return m}),tx,oy+58,7,17);
+});
+// esquema de posiciones (planta)
+const py=1020;k.t("PLANTA: DÓNDE ESTÁ CADA CÁMARA",40,py-14,10);
+k.rect(40,py,1200,200,SURF,LINE,2);
+const pz=0.36,ox=330,oy=py+96;const P=(wx,wy)=>[ox+(wy-H/2)*pz,oy+(wx-W/2)*pz];
+k.poly([P(0,0),P(W,0),P(W,H),P(0,H)],SCREEN,INK,2);k.t("CAMPO",P(40,H/2)[0]-20,P(40,H/2)[1]+4,7);
+const mp=P(MON[0],MON[1]);k.rect(mp[0]-4,mp[1]-40,8,80,BG,INK,2);k.t("MONUMENTO",mp[0]+12,mp[1]+4,7);
+const dot2=(p,l,dx=8,dy=-6)=>{x.fillStyle=INK;x.beginPath();x.arc(p[0],p[1],5,0,7);x.fill();k.t(l,p[0]+dx,p[1]+dy,7)};
+x.strokeStyle=INK;x.lineWidth=1;x.setLineDash([4,4]);x.beginPath();x.ellipse(ox+40,oy,260,88,0,0,7);x.stroke();x.setLineDash([]);k.t("LIBRE: órbita",ox+200,oy-74,7);
+const gc=generalCam(0,0,100,100);const gp=P(gc.eye[0],Math.max(gc.eye[1],-560));dot2([Math.max(gp[0],70),gp[1]],"GENERAL",-30,-12);
+const tc=terceraCam(0,0,100,100);dot2(P(tc.eye[0],tc.eye[1]),"TERCERA",-30,20);
+const hp=P(HX,HY);dot2(hp,"PRIMERA",-20,20);x.strokeStyle=INK;x.lineWidth=2;x.beginPath();x.moveTo(hp[0],hp[1]);x.lineTo(hp[0]+24,hp[1]);x.stroke();
+const rc=rankingCam(0,0,100,100);dot2(P(rc.eye[0],rc.eye[1]),"RANKING",-20,-12);
+x.strokeStyle=INK;x.lineWidth=1;x.setLineDash([3,3]);x.beginPath();x.moveTo(P(rc.eye[0],rc.eye[1])[0],P(rc.eye[0],rc.eye[1])[1]);x.lineTo(mp[0],mp[1]);x.stroke();x.setLineDash([]);
+k.lines(["• Orden de C: GENERAL > TERCERA > PRIMERA > LIBRE.","• Cambio: 0,6 s smoothstep (instantáneo con","  movimiento reducido). Al monumento: 1,2 s.",
+ "• En pausa la cámara no se mueve (salvo la libre).","• av_camera recuerda la última; si el juego no la","  tiene, GENERAL.",
+ "• Un juego puede sustituir TERCERA o PRIMERA por","  otra cámara inmersiva (su spec lo justifica).","  GENERAL y LIBRE son obligatorias."],720,py+28,7,19);
+}
+
+// ───────────── Imagen 3: flujo ─────────────
+if(N===3){const c=document.getElementById("c3"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1090);
+k.t("SKIN 3D BASE · CONTRATO, CARGA, RANKING Y KIT LOW-POLY",40,48,18);
+k.t("La vista 3D solo sustituye a game.draw(). update, puntuación, campo lógico (480 de alto) y teclas del juego no cambian.",40,76,8);
+const node=(bx,by,w,h,title,ls,fill=SURF,dash=null)=>{k.rect(bx,by,w,h,fill,INK,2,dash);k.t(title,bx+12,by+24,10);x.fillStyle=INK;x.fillRect(bx+12,by+34,w-24,2);ls.forEach((l,i)=>k.t(l,bx+12,by+56+i*18,7))};
+node(40,100,330,168,"JUEGO (ArcadeGame)",["update(dt)   <- sin cambios","draw()       <- vista 2D","snapshot?()  <- opcional, nuevo","  objeto vivo de solo lectura,","  UNA vez por partida"]);
+node(475,100,330,168,"MOTOR (RunningGame)",["state = snapshot() | null","setView(view | null)","con vista: view.render(dt)","applyAspect -> fieldResize","ratón -> view.unproject?"]);
+node(910,100,330,168,"ESCENA 3D (Scene3D)",["render(dt) · resize · dispose","cameras[] · setCamera(kind)","setRanking(state)","showRanking(on)","unproject? (rayo, cámara activa)"]);
+k.arrow(370,184,475,184);k.t("snapshot",422,175,7,INK,"center");
+k.arrow(805,184,910,184);k.t("state",857,175,7,INK,"center");k.t("(lectura)",857,205,7,INK,"center");
+
+const ry=318;k.t("CABINA: AL PULSAR V O \"VISTA 3D\"",40,ry,10);
+const steps=[["1","¿HAY ESCENA?",["ARCADE_SKINS_3D[id]","sin entrada: sin","botones ni teclas V/C"]],
+ ["2","import()",["three + addons + kit","solo al activar 3D","tope 240 kB gzip"]],
+ ["3","FÁBRICA",["factory({canvas,","pointerElement, state,","field, font, ...})"]],
+ ["4","VISTA 3D",["setView(escena)","cámara inicial","canvas 2D opacity 0"]]];
+steps.forEach((s,i)=>{const bx=40+i*305;node(bx,ry+16,270,128,s[0]+") "+s[1],s[2]);if(i<3)k.arrow(bx+270,ry+80,bx+305,ry+80)});
+const fy=ry+180;
+k.arrow(480,ry+144,480,fy);k.arrow(785,ry+144,785,fy);k.t("falla",470,ry+166,7,INK,"right");k.t("lanza (sin WebGL)",795,ry+166,7);
+k.arrow(1100,ry+144,1100,fy,[6,4]);k.t("webglcontextlost",1110,ry+166,7);
+node(345,fy,900,84,"FALLBACK: VUELVE A 2D SIN REINICIAR",["setView(null) + dispose() · \"3D NO DISPONIBLE\" (disabled) · CÁMARA desaparece","av_view no se sobrescribe · console.warn(\"[jugar] vista 3D no disponible\", error)"],SURF,[8,5]);
+
+// ranking en el mundo
+const ky=fy+130;k.t("RANKING EN EL MUNDO",40,ky,10);
+const rs=[["CREAR ESCENA",["setRanking(loading)","fetchTopScoresClient","(sin caché)"]],
+ ["RESPUESTA",["ok: top 10 en la placa","error: \"NO SE PUDO","CARGAR\" (sin datos)"]],
+ ["FIN DE PARTIDA",["showRanking(true)","viaje de 1,2 s","modal sin velo"]],
+ ["GUARDAR (done)",["se pide otra vez el top","fila nueva invertida","o fila 11"]]];
+rs.forEach((s,i)=>{const bx=40+i*305;node(bx,ky+16,270,116,s[0],s[1]);if(i<3)k.arrow(bx+270,ky+74,bx+305,ky+74)});
+k.t("Sin cambio de esquema: la política scores_select ya deja leer a anon. Separar el ranking por vista = pregunta abierta.",40,ky+158,7);
+
+// kit low-poly
+const ly=ky+200;k.t("KIT LOW-POLY: MATERIAL POR CARAS Y ARISTAS NEGRAS",40,ly,10);
+k.rect(40,ly+16,560,250,SURF,LINE,2);
+const cam=makeCam([40,-160,150],[0,0,0],30,50,ly+26,260,230);
+x.save();
+const ico=icoM(0,0,0,60,"");const its=[];
+for(const f of ico.faces){let n=norm(cross(sub(f[1],f[0]),sub(f[2],f[0])));const fc=mul(f.reduce((s2,p)=>add(s2,p),[0,0,0]),1/3);if(dot(n,fc)<0)n=mul(n,-1);if(dot(n,sub(cam.eye,fc))<=0)continue;
+  its.push({d:Math.max(...f.map(p=>cam.toCam(p)[2])),f,n})}
+its.sort((a,b)=>b.d-a.d).forEach(i=>k.poly(i.f.map(p=>cam.proj(cam.toCam(p))),tone(i.n,"claro"),INK,2));
+x.restore();
+k.t("ICOSAEDRO (20 CARAS)",70,ly+252,7);
+const sw=(px2,py2,col,a,b)=>{k.rect(px2,py2,28,22,col,INK,2);k.t(a,px2+40,py2+10,7);k.t(b,px2+40,py2+24,7,INK2)};
+k.t("\"CLARO\" (figuras)",320,ly+46,8);sw(320,ly+60,SURF,"#8aa293","dot >= 0,75");sw(320,ly+94,BG,"#748c7d","dot >= 0,35");sw(320,ly+128,LINE,"#2f3b34","dot < 0,35");
+k.t("\"OSCURO\" (decorado)",320,ly+178,8);
+[[LINE,"#2f3b34"],[INK2,"#0e1511"],[INK,"#000000"]].forEach((p,i)=>k.rect(320+i*40,ly+190,28,22,p[0],INK,2));
+k.t("aristas #000, 2 px",320,ly+236,7);
+k.lines(["• Luz fija L = (-0,35; 0,45; 0,82). La normal de cada","  cara sale de dFdx/dFdy en el shader: caras planas","  aunque la figura gire, y el tono ya cuantizado a la","  paleta. Sin luces de three.js, niebla ni emissive.",
+ "• Aristas: EdgesGeometry (20°) + LineSegments2 negro","  de 2 px a cualquier distancia.",
+ "• Low-poly: 4–12 lados; ≤ 300 triángulos por figura,","  ≤ 40.000 por escena, ≤ 250 llamadas de dibujo.",
+ "• Escenario común: pared baja (16 de alto), suelo","  exterior #748c7d con rejilla, 16 montañas facetadas","  a 1.100, cielo #8aa293.",
+ "• Rebaja < 30 fps: pixelRatio 1 > aristas 1 px >","  sin horizonte ni decorado > sin animaciones."],630,ly+34,7,18);
+}
+document.title="listo";
+});
+</script></body></html>

@@ -1,5 +1,7 @@
 # SPEC ?? — Skin 3D: base (motor, cabina y three.js)
 
+> Promovido a specs/16-skin-3d-base.md: la versión viva es esa; no editar aquí.
+
 > **Estado:** Aprobado
 > **Depende de:** SPEC 04, SPEC 07, SPEC 08, SPEC 09, SPEC 10, SPEC 11, SPEC 13, SPEC 14
 > **Fecha:** 2026-12-01
