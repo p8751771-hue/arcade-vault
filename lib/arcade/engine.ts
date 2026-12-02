@@ -106,9 +106,29 @@ export interface ArcadeGame {
    * esa partida (spec 13).
    */
   usesPointer?: boolean;
+  /**
+   * Opcional (spec 16). Estado de solo lectura para una vista 3D. El motor lo
+   * llama UNA vez al crear la partida: devuelve un objeto vivo (getters sobre
+   * el estado interno), siempre el mismo, así la vista no copia nada por cuadro.
+   */
+  snapshot?(): unknown;
 }
 
 export type GameFactory = (g: GameContext) => ArcadeGame;
+
+/** Una vista que sustituye a `game.draw()` mientras está puesta (spec 16). */
+export interface GameView {
+  /** Dibuja un cuadro. `dt` en segundos; 0 con la partida en pausa o terminada. */
+  render(dt: number): void;
+  /** El campo lógico cambió (spec 09). */
+  fieldResize(width: number, height: number): void;
+  /**
+   * Opcional. Pasa un punto del canvas (0..1 por eje, origen arriba a la
+   * izquierda) a coordenadas lógicas del campo con la cámara activa. Devuelve
+   * false si no cae en el campo. Sin ella el motor usa la regla lineal.
+   */
+  unproject?(nx: number, ny: number, out: { x: number; y: number }): boolean;
+}
 
 // React → Canvas: lo que el componente recibe al arrancar y con lo que manda.
 export interface RunningGame {
@@ -120,6 +140,10 @@ export interface RunningGame {
   readonly pauseOnScreenChange: boolean;
   /** Copia de `ArcadeGame.usesPointer` (false si el juego no lo define). */
   readonly usesPointer: boolean;
+  /** Lo que devolvió `ArcadeGame.snapshot()` al crear la partida, o null (spec 16). */
+  readonly state: unknown;
+  /** Pone o quita la vista. No cambia la pausa, la partida ni el campo (spec 16). */
+  setView(view: GameView | null): void;
 }
 
 // W A S D se tratan como flechas.
@@ -275,6 +299,10 @@ export function startGame(
   const game = factory(context);
   wasdAsArrows = game.wasdAsArrows ?? true;
   notify.field(context.W, context.H);
+  // Spec 16: estado vivo para una vista 3D (una sola llamada) y la vista puesta.
+  const state: unknown = game.snapshot ? game.snapshot() : null;
+  let view: GameView | null = null;
+  const unprojected = { x: 0, y: 0 };
 
   // Solo ratón (ni dedo ni lápiz) y solo sobre el canvas: un clic en un botón
   // superpuesto (p. ej. "VENTANA") no llega aquí.
@@ -282,8 +310,17 @@ export function startGame(
   const readPointer = (e: PointerEvent) => {
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    pointer.x = ((e.clientX - rect.left) * context.W) / rect.width;
-    pointer.y = ((e.clientY - rect.top) * context.H) / rect.height;
+    const nx = (e.clientX - rect.left) / rect.width;
+    const ny = (e.clientY - rect.top) / rect.height;
+    if (view?.unproject) {
+      // Con una vista 3D, el rayo de la cámara activa; fuera del campo se ignora.
+      if (!view.unproject(nx, ny, unprojected)) return;
+      pointer.x = unprojected.x;
+      pointer.y = unprojected.y;
+    } else {
+      pointer.x = nx * context.W;
+      pointer.y = ny * context.H;
+    }
     pointer.moved = true;
   };
   const onPointerMove = (e: PointerEvent) => {
@@ -311,6 +348,7 @@ export function startGame(
     canvas.width = width;
     context.W = width;
     game.resize(width, context.H);
+    view?.fieldResize(width, context.H);
     notify.field(width, context.H);
   };
 
@@ -319,11 +357,14 @@ export function startGame(
     const dt = Math.min(MAX_DT, (t - last) / 1000);
     last = t;
     applyAspect();
-    if (!paused && !over) game.update(dt);
+    const live = !paused && !over;
+    if (live) game.update(dt);
     pressed.length = 0;
     pointer.moved = false;
     pointer.pressed = false;
-    game.draw();
+    // Spec 16: con una vista puesta, ella dibuja el cuadro en lugar del juego.
+    if (view) view.render(live ? dt : 0);
+    else game.draw();
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -331,6 +372,11 @@ export function startGame(
   return {
     pauseOnScreenChange: game.pauseOnScreenChange ?? false,
     usesPointer,
+    state,
+    setView(next) {
+      view = next;
+      if (view) view.fieldResize(context.W, context.H);
+    },
     setPaused(value) {
       paused = value;
     },
@@ -339,6 +385,8 @@ export function startGame(
     },
     destroy() {
       dead = true;
+      view = null; // la libera la cabina
+
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);

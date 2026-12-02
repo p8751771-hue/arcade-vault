@@ -1,6 +1,6 @@
 # Skin 3D base · propuesta de skin
 
-> **Estado:** Propuesta (sin elegir)
+> **Estado:** Promovida (spec único) → specs/16-skin-3d-base.md
 > **Juego:** ninguno (mecanismo común) · **Fecha:** 2026-12-01 · **Coste:** L
 
 ## La idea

@@ -1,0 +1,256 @@
+"use client";
+
+// Vista 3D de la cabina (spec 16). Carga la escena del juego con `import()`
+// solo cuando la vista es 3D, la pone en la partida con `setView`, la cambia
+// de cámara, le pasa el ranking del juego y la libera al volver a 2D, al
+// reiniciar y al desmontar. Si three.js no carga, la escena lanza (sin WebGL)
+// o se pierde el contexto, vuelve a 2D sin reiniciar la partida y la vista 3D
+// queda "NO DISPONIBLE" hasta salir de la cabina. No conoce ningún juego.
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
+import type {
+  CameraInfo,
+  CameraKind,
+  RankingRow,
+  Scene3D,
+  Scene3DLoader,
+} from "@/lib/arcade/3d/types";
+import type { RunningGame } from "@/lib/arcade/engine";
+import type { GameId } from "@/lib/games";
+import type { ScoreEntry } from "@/lib/scores";
+import { fetchTopScoresClient } from "@/lib/scores-client";
+import {
+  readCamera,
+  readViewMode,
+  saveCamera,
+  saveViewMode,
+} from "@/lib/view-preference";
+
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+const reducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
+// `localStorage` no avisa de cambios hechos en esta misma pestaña.
+const noSubscribe = () => () => {};
+
+export interface SavedScore {
+  name: string;
+  score: number;
+}
+
+// Filas del monumento. La puntuación guardada desde esta cabina sale destacada:
+// la fila con su nombre y sus puntos y el `created_at` más reciente; si no
+// entra en el top, una fila 11 "TU PUNTUACIÓN" sin posición.
+function toRows(entries: ScoreEntry[], saved: SavedScore | null): RankingRow[] {
+  let mine: ScoreEntry | null = null;
+  if (saved) {
+    for (const entry of entries) {
+      if (entry.name !== saved.name || entry.score !== saved.score) continue;
+      if (!mine || entry.date > mine.date) mine = entry;
+    }
+  }
+  const rows: RankingRow[] = entries.map((entry, i) => ({
+    pos: i + 1,
+    name: entry.name,
+    score: entry.score,
+    highlight: entry === mine,
+  }));
+  if (saved && !mine)
+    rows.push({
+      pos: 0,
+      name: saved.name,
+      score: saved.score,
+      highlight: true,
+    });
+  return rows;
+}
+
+function initialCamera(cameras: readonly CameraInfo[]): CameraKind {
+  const has = (kind: CameraKind | null) =>
+    !!kind && cameras.some((c) => c.kind === kind);
+  if (reducedMotion()) return "general";
+  const remembered = readCamera();
+  if (has(remembered)) return remembered as CameraKind;
+  return has("tercera") ? "tercera" : cameras[0].kind;
+}
+
+export function useView3D({
+  gameId,
+  gameTitle,
+  loader,
+  running,
+  runGen,
+  gameCanvas,
+  over,
+  saved,
+}: {
+  gameId: GameId;
+  gameTitle: string;
+  /** Cargador de la escena (registro o escena de prueba), o null sin 3D. */
+  loader: Scene3DLoader | null;
+  running: RunningGame | null;
+  /** Cambia con cada partida: la escena y su canvas son de una sola partida. */
+  runGen: number;
+  gameCanvas: RefObject<HTMLCanvasElement | null>;
+  /** La partida terminó: la cámara viaja al monumento. */
+  over: boolean;
+  /** Puntuación guardada con éxito en esta partida (para destacarla). */
+  saved: SavedScore | null;
+}) {
+  // Vista pedida: la recordada en `av_view` (leída en el cliente, después de
+  // hidratar) hasta que se pulsa el botón o V.
+  const remembered = useSyncExternalStore(
+    noSubscribe,
+    () => readViewMode() === "3d",
+    () => false,
+  );
+  const [override, setOverride] = useState<boolean | null>(null);
+  const want3d = override ?? remembered;
+  const [unavailable, setUnavailable] = useState(false);
+  const [scene, setScene] = useState<Scene3D | null>(null);
+  const [camera, setCamera] = useState<CameraKind>("general");
+  const canvas3dRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const available = !!loader && !unavailable;
+  const active = want3d && available;
+
+  const fail = useCallback((error: unknown) => {
+    console.warn("[jugar] vista 3D no disponible", error);
+    setUnavailable(true);
+  }, []);
+
+  // Crear la escena para esta partida y liberarla al salir de 3D o de la partida.
+  useEffect(() => {
+    const canvas = canvas3dRef.current;
+    const pointerElement = gameCanvas.current;
+    if (!active || !loader || !running || !canvas || !pointerElement) return;
+    let cancelled = false;
+    let created: Scene3D | null = null;
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      if (!cancelled) fail(new Error("webglcontextlost"));
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+
+    loader()
+      .then((factory) => {
+        if (cancelled) return; // la partida se reinició o se volvió a 2D
+        const field = {
+          W: pointerElement.width,
+          H: pointerElement.height,
+        };
+        created = factory({
+          canvas,
+          pointerElement,
+          usesPointer: running.usesPointer,
+          state: running.state,
+          field,
+          font:
+            getComputedStyle(pointerElement)
+              .getPropertyValue("--font-press-start")
+              .trim() || "monospace",
+          gameTitle,
+          reducedMotion,
+        });
+        const box = containerRef.current?.getBoundingClientRect();
+        if (box) created.resize(box.width, box.height);
+        const kind = initialCamera(created.cameras);
+        created.setCamera(kind);
+        created.setRanking({ status: "loading" });
+        running.setView(created);
+        setCamera(kind);
+        setScene(created);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) fail(error);
+      });
+
+    return () => {
+      cancelled = true;
+      // Primero sin escuchar: `dispose()` fuerza la pérdida del contexto.
+      canvas.removeEventListener("webglcontextlost", onLost);
+      if (created) {
+        running.setView(null);
+        created.dispose();
+      }
+      setScene(null);
+    };
+  }, [active, loader, running, gameCanvas, gameTitle, fail]);
+
+  // Tamaño: el canvas 3D ocupa la pantalla de la cabina.
+  useEffect(() => {
+    const box = containerRef.current;
+    if (!scene || !box) return;
+    const observer = new ResizeObserver(() => {
+      const rect = box.getBoundingClientRect();
+      scene.resize(rect.width, rect.height);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [scene]);
+
+  // Ranking en el mundo: al crear la escena y tras guardar. Sin caché ni reintento.
+  useEffect(() => {
+    if (!scene) return;
+    let cancelled = false;
+    fetchTopScoresClient(gameId)
+      .then((entries) => {
+        if (!cancelled)
+          scene.setRanking({ status: "ok", rows: toRows(entries, saved) });
+      })
+      .catch((error: unknown) => {
+        console.error("[jugar] no se pudo leer el ranking", error);
+        if (!cancelled) scene.setRanking({ status: "error" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scene, gameId, saved]);
+
+  // Fin de partida: viaje al monumento.
+  useEffect(() => {
+    scene?.showRanking(over);
+  }, [scene, over]);
+
+  const toggleView = useCallback(() => {
+    if (!available) return;
+    const next = !want3d;
+    saveViewMode(next ? "3d" : "2d");
+    setOverride(next);
+  }, [available, want3d]);
+
+  /** Pasa a la siguiente cámara y la devuelve (null sin escena). */
+  const cycleCamera = useCallback((): CameraKind | null => {
+    if (!scene) return null;
+    const list = scene.cameras;
+    const index = list.findIndex((c) => c.kind === camera);
+    const next = list[(index + 1) % list.length].kind;
+    scene.setCamera(next);
+    saveCamera(next);
+    setCamera(next);
+    return next;
+  }, [scene, camera]);
+
+  return {
+    /** La cabina tiene vista 3D (registro o escena de prueba). */
+    has3d: !!loader,
+    available,
+    /** Vista 3D pedida (botón pulsado), aunque la escena aún esté cargando. */
+    want3d: active,
+    /** Escena cargada y puesta: el canvas 2D pasa a opacity 0. */
+    scene,
+    camera,
+    cameraInfo: scene?.cameras.find((c) => c.kind === camera) ?? null,
+    canvas3dRef,
+    containerRef,
+    /** Clave del canvas 3D: uno nuevo por partida (el contexto liberado no se reusa). */
+    canvasKey: runGen,
+    toggleView,
+    cycleCamera,
+  };
+}

@@ -173,7 +173,7 @@ Lista ordenada de lo que falta, empezando por la base.
 
 ## Fase 2: promover lo aprobado
 
-Para `base` y para cada juego, en ese orden:
+Para `base`, después para cada **mejora común** (carpeta de `specs/skin-3d/` que no es `base` ni un id de juego, p. ej. `herramientas/`: un solo `spec.md`, se promueve como `specs/NN-skin-3d-<carpeta>.md` y se implementa después de `base` y antes de los juegos) y después para cada juego, en ese orden:
 
 1. Busca en la carpeta un `spec.md`, `spec-a.md` o `spec-b.md` con `**Estado:** Aprobado` (o su equivalente en otro idioma). Si no hay ninguno, no hay nada que promover. Si hay dos en el mismo juego, para con ese juego y dilo.
 2. Si ya existe `specs/NN-skin-3d-<base|id>.md`, no escribas otro: ya está promovido.
