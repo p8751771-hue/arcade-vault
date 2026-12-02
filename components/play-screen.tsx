@@ -44,6 +44,13 @@ import {
 } from "@/lib/player-name";
 import { formatScore } from "@/lib/scores";
 import type { CameraKind } from "@/lib/arcade/3d/types";
+import {
+  DEFAULT_RADIAL_KEY,
+  currentRadialKey,
+  isReservedRadialKey,
+  subscribeRadialKey,
+  writeRadialKey,
+} from "@/lib/view-preference";
 
 type PlayPhase = "loading" | "running" | "paused" | "over";
 type SaveState = "idle" | "saving" | "typing" | "done" | "error";
@@ -77,6 +84,7 @@ const readPrueba = () =>
   process.env.NODE_ENV !== "production" &&
   new URLSearchParams(window.location.search).get("skin3d") === "prueba";
 const serverPrueba = () => false;
+const serverRadialKey = () => DEFAULT_RADIAL_KEY;
 
 // Teclas de la cabina: se ignoran al escribir el nombre en el modal (spec 11).
 function isTyping(target: EventTarget | null): boolean {
@@ -342,7 +350,11 @@ export function PlayScreen({ game }: { game: Game }) {
 
   // Spec 17: menú radial de herramientas (solo en 3D). `held`: se abrió con la
   // tecla pulsada (mantener y soltar); false: con el botón MENÚ 3D.
-  const radialKey = "KeyQ";
+  const radialKey = useSyncExternalStore(
+    subscribeRadialKey,
+    currentRadialKey,
+    serverRadialKey,
+  );
   const [radial, setRadial] = useState<{ held: boolean } | null>(null);
   const canOpenRadial =
     in3d &&
@@ -361,7 +373,12 @@ export function PlayScreen({ game }: { game: Game }) {
   );
   const closeRadial = useCallback(() => setRadial(null), []);
   useEffect(() => holdFly(radialOpen), [holdFly, radialOpen]);
-  const chooseKey = useCallback((): KeyChoice => "busy", []);
+  // Sector TECLA: rechaza las reservadas ("TECLA OCUPADA") y guarda la nueva.
+  const chooseKey = useCallback((code: string): KeyChoice => {
+    if (isReservedRadialKey(code)) return "busy";
+    writeRadialKey(code);
+    return "ok";
+  }, []);
 
   const radialItems: RadialItem[] = [
     {
@@ -846,7 +863,7 @@ export function PlayScreen({ game }: { game: Game }) {
               </span>
             </div>
           )}
-          {phase === "paused" && !flying && (
+          {phase === "paused" && !flying && !radialOpen && (
             <div
               role="status"
               // Spec 16: en 3D deja pasar el ratón (la cámara libre gira en pausa).
