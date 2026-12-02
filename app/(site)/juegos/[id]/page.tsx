@@ -55,7 +55,9 @@ async function GameDetail({
             className="border-2 border-crt-ink"
           />
           <div className="font-pixel text-[11px] text-crt-ink-2">
-            {game.category}
+            {[game.category, ...game.subcategories.map((s) => s.name)].join(
+              " · ",
+            )}
           </div>
           <h1 className="m-0 font-pixel text-[clamp(24px,5.4vw,50px)] leading-[1.3] font-normal [overflow-wrap:anywhere] text-crt-ink">
             {game.title}
