@@ -25,6 +25,17 @@ La fuente de las tres es `specs/skin-3d/culebra/assets/propuesta.html`.
 
 ---
 
+
+## Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)
+
+> Añadido por skin-designer-3d el 2026-12-02, sin cambiar el estado. Si este apartado contradice algo del resto del spec, manda este apartado.
+
+- **Firmas reales del kit** (`lib/arcade/3d/kit/`, plantilla en `lib/arcade/3d/prueba.ts`): `createRenderer(canvas)`, `createEdgeKit()` (`edges.create(geometry, umbralGrados, clip)`, `setThin`, `setResolution`), `createStage(field, edges)` (devuelve `root`, `clip`, `decor`, `resize(W, H)`), `createFacetMaterial(tono, clip)`, `createCameraRig(ctx, { kinds, general, tercera, primera, rankingPose })` con `rig.update(realDt, target, frozen)` (transiciones en reloj real), `rig.hidesTarget` y `rig.unproject(nx, ny, planeZ, out)`, `createHud(font, field)` + `hud.setPainter(fn)` + `drawPlatedText`, `createOffscreenMarkers(hud)` con `begin()` / `point(x, y, z, cerca)` / `end(camera, mostrar)`, `createRankingBoard(ctx, { x, y, facingDeg }, edges, renderer)` con `pose()` y `fieldResize(H)` (ancla en coordenadas lógicas), `createPerfMonitor()` y `disposeAll(scene, renderer, extra)`. Donde este spec escribe otra firma (p. ej. `createStage(field)`, `createRankingBoard(ctx, anchor)` o una opción que el kit no tiene), vale la real; las opciones que el kit no tiene y este spec pide se añaden al kit en el paso correspondiente, sin cambiar lo que ya usan otras escenas.
+- **Teclas (SPEC 17):** C **ya no recorre las cámaras**. Las cámaras de juego (TERCERA, PRIMERA, GENERAL) se eligen en el **menú radial** (Q por defecto, configurable con `av_radial_key`; también con el botón "MENÚ 3D"). Cada criterio o paso que diga "C recorre GENERAL → TERCERA → PRIMERA → LIBRE" se lee como "los sectores TERCERA, PRIMERA y GENERAL del menú radial cambian de cámara y el botón MENÚ 3D muestra la activa". En el modo libre, W A S D, Shift, Espacio y C son del vuelo y no llegan al juego.
+- **Cámara libre:** la órbita con ratón (`libre`) sigue en el rig, pero el menú no tiene sector para ella (pregunta abierta del SPEC 17). La función de "recorrer el escenario con el ratón" la da el **MODO LIBRE** (cámara `vuelo`, partida en pausa), que la escena recibe sin código propio: su `setCamera` solo tiene que aceptar `"vuelo"` aunque no esté en `cameras` y no ocultar el personaje con ella. El monumento del ranking se visita volando en modo libre.
+- **Imán:** en 3D arranca **apagado** y solo se monta tras encenderlo en el sector IMÁN; donde este spec diga "el imán (salvo en la libre)" se lee "el imán (apagado en 3D hasta encenderlo en el menú radial; nunca en la libre ni en vuelo)".
+- **Teclas reservadas:** si este juego añade una tecla propia, va también a `RESERVED_KEYS` de `lib/view-preference.ts` para que no se pueda elegir como tecla del menú.
+
 ## Alcance
 
 **Dentro:**
@@ -88,11 +99,11 @@ El campo lógico de 480 × 480 es el **suelo del recinto**: la casilla `(cx, cy)
 
 | Pieza | Forma | Tamaño (unidades) | Tonos | Notas |
 | --- | --- | --- | --- | --- |
-| Escenario común | `createStage(field)` del spec base | suelo exterior, horizonte, cielo | los del kit | sin cambios |
+| Escenario común | `createStage(field, edges)` del spec base | suelo exterior, horizonte, cielo | los del kit | sin cambios |
 | Suelo del recinto | el suelo del campo del kit | 480 × 480 | `#6e8677`, borde negro 2 px | — |
 | Puntos de la rejilla | 361 cuadrados planos en cada cruce interior (`(i × 24, j × 24)`, `i, j = 1…19`), `InstancedMesh` | 4 × 4 a `z = 0,3` | `#2f3b34` | en 2D son de 2 × 2; en 3D 4 × 4 para leerse en perspectiva *(Decisión mía.)* |
 | Muro del recinto | la pared baja del kit (16 de alto, 12 de grueso) **más una hilada** de 16 encima, en tramos de 48 | 32 de alto en total | material "claro" + aristas | es la pared que mata, así que se ve como un muro de verdad *(Decisión mía.)* |
-| Monumento del ranking | `createRankingBoard(ctx, { x: 240, y: -300, facingDeg: 90 })` | el del kit | los del kit | al norte, fuera del campo, mirando al sur (al recinto) |
+| Monumento del ranking | `createRankingBoard(ctx, { x: 240, y: -300, facingDeg: 90 }, edges, renderer)` | el del kit | los del kit | al norte, fuera del campo, mirando al sur (al recinto) |
 
 El monumento hace también de **norte**: con 364 de alto asoma por encima del muro (32) desde cualquier punto del recinto, también en primera persona. Su peana (radio 150) deja 138 unidades de hueco hasta el muro norte.
 
@@ -222,7 +233,7 @@ Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` 
 - [ ] "VISTA 3D" / V y "CÁMARA" / C funcionan en `/juegos/culebra/jugar`; la vista y la cámara se recuerdan.
 - [ ] Cambiar de vista o de cámara a mitad de partida no cambia puntuación, vidas, nivel, largo de la culebra ni la posición de las comidas, y no pausa.
 - [ ] Con WebGL desactivado, CULEBRA sigue en 2D y el botón dice "3D NO DISPONIBLE".
-- [ ] P, la ayuda "?" (H), el imán (salvo en la libre) y F funcionan igual en 3D; F pausa la partida como en 2D.
+- [ ] P, la ayuda "?" (H), el imán (apagado en 3D hasta encenderlo en el menú radial, SPEC 17) y F funcionan igual en 3D; F pausa la partida como en 2D.
 - [ ] Tras 10 cambios de vista, 20 de cámara y 5 reinicios no queda más de un contexto WebGL vivo.
 
 **Mundo y modelos**
@@ -234,7 +245,7 @@ Cada paso pasa `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit` 
 
 **Cámaras y ayudas**
 
-- [ ] C recorre GENERAL → TERCERA → PRIMERA → LIBRE; la general enseña las cuatro esquinas del recinto en ventana y en pantalla completa.
+- [ ] Los sectores TERCERA, PRIMERA y GENERAL del menú radial (SPEC 17) cambian de cámara y el modo libre vuela por el escenario; la general enseña las cuatro esquinas del recinto en ventana y en pantalla completa.
 - [ ] En la general el norte (fila 0) queda al fondo: ↑ mueve la culebra hacia el fondo de la pantalla.
 - [ ] En primera persona la cabeza no se ve y el ojo se desliza (no salta) al avanzar, salvo con movimiento reducido.
 - [ ] La rosa de teclas aparece en TERCERA, PRIMERA y LIBRE, no en GENERAL; la tecla de arriba de la rosa es la que mueve la culebra hacia delante en pantalla, la contraria sale discontinua y las vecinas ocupadas llevan cruz (prueba con la culebra pegada a un muro y a su cuerpo).

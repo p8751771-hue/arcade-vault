@@ -4,6 +4,8 @@
 > **Juego:** `ladrillos` · **Fecha:** 2026-12-01
 > **Objetivo:** Fijar el aspecto del patio amurallado low-poly de LADRILLOS en 3D (modelos, escenario, cámaras, ayudas, HUD, monumento y animaciones) que comparten las variantes A y B.
 
+> **Nota (2026-12-02):** los specs de esta carpeta tienen un apartado "Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)": firmas reales del kit, menú radial con Q en lugar del ciclo con C, modo libre y el imán apagado en 3D. El estado no cambia.
+
 Specs: [`spec-a.md`](spec-a.md) (núcleo inmersivo) y [`spec-b.md`](spec-b.md) (inmersión completa). Imágenes: `assets/ladrillos-3d-camaras.png`, `assets/ladrillos-3d-modelos.png` y `assets/ladrillos-3d-ranking.png`. Lo marcado **(solo B)** no existe en la variante A.
 
 ---

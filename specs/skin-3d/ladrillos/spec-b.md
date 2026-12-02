@@ -20,6 +20,17 @@ Variante B, **inmersión completa**: todo lo de la variante A (mundo, modelos, c
 
 ---
 
+
+## Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)
+
+> Añadido por skin-designer-3d el 2026-12-02, sin cambiar el estado. Si este apartado contradice algo del resto del spec, manda este apartado.
+
+- **Firmas reales del kit** (`lib/arcade/3d/kit/`, plantilla en `lib/arcade/3d/prueba.ts`): `createRenderer(canvas)`, `createEdgeKit()` (`edges.create(geometry, umbralGrados, clip)`, `setThin`, `setResolution`), `createStage(field, edges)` (devuelve `root`, `clip`, `decor`, `resize(W, H)`), `createFacetMaterial(tono, clip)`, `createCameraRig(ctx, { kinds, general, tercera, primera, rankingPose })` con `rig.update(realDt, target, frozen)` (transiciones en reloj real), `rig.hidesTarget` y `rig.unproject(nx, ny, planeZ, out)`, `createHud(font, field)` + `hud.setPainter(fn)` + `drawPlatedText`, `createOffscreenMarkers(hud)` con `begin()` / `point(x, y, z, cerca)` / `end(camera, mostrar)`, `createRankingBoard(ctx, { x, y, facingDeg }, edges, renderer)` con `pose()` y `fieldResize(H)` (ancla en coordenadas lógicas), `createPerfMonitor()` y `disposeAll(scene, renderer, extra)`. Donde este spec escribe otra firma (p. ej. `createStage(field)`, `createRankingBoard(ctx, anchor)` o una opción que el kit no tiene), vale la real; las opciones que el kit no tiene y este spec pide se añaden al kit en el paso correspondiente, sin cambiar lo que ya usan otras escenas.
+- **Teclas (SPEC 17):** C **ya no recorre las cámaras**. Las cámaras de juego (TERCERA, PRIMERA, GENERAL) se eligen en el **menú radial** (Q por defecto, configurable con `av_radial_key`; también con el botón "MENÚ 3D"). Cada criterio o paso que diga "C recorre GENERAL → TERCERA → PRIMERA → LIBRE" se lee como "los sectores TERCERA, PRIMERA y GENERAL del menú radial cambian de cámara y el botón MENÚ 3D muestra la activa". En el modo libre, W A S D, Shift, Espacio y C son del vuelo y no llegan al juego.
+- **Cámara libre:** la órbita con ratón (`libre`) sigue en el rig, pero el menú no tiene sector para ella (pregunta abierta del SPEC 17). La función de "recorrer el escenario con el ratón" la da el **MODO LIBRE** (cámara `vuelo`, partida en pausa), que la escena recibe sin código propio: su `setCamera` solo tiene que aceptar `"vuelo"` aunque no esté en `cameras` y no ocultar el personaje con ella. El monumento del ranking se visita volando en modo libre.
+- **Imán:** en 3D arranca **apagado** y solo se monta tras encenderlo en el sector IMÁN; donde este spec diga "el imán (salvo en la libre)" se lee "el imán (apagado en 3D hasta encenderlo en el menú radial; nunca en la libre ni en vuelo)".
+- **Teclas reservadas:** si este juego añade una tecla propia, va también a `RESERVED_KEYS` de `lib/view-preference.ts` para que no se pueda elegir como tecla del menú.
+
 ## Alcance
 
 **Dentro:**
@@ -221,7 +232,7 @@ Las palas de repuesto y los anillos dicen lo mismo que el HUD (vidas y nivel): n
 
 ### Monumento del ranking
 
-`createRankingBoard(ctx, { x: 700, y: -120, facingDeg: 140 })` y `rankingPose` de la tabla de cámaras. Título de la placa: `LADRILLOS`. Todo lo demás (top 10 sin caché, "NO SE PUDO CARGAR", fila nueva invertida, fila 11, viaje de 1,2 s, modal sin velo) es del spec base. Se ve de refilón desde la TERCERA y se visita con la LIBRE durante la partida.
+`createRankingBoard(ctx, { x: 700, y: -120, facingDeg: 140 }, edges, renderer)` y `rankingPose` de la tabla de cámaras. Título de la placa: `LADRILLOS`. Todo lo demás (top 10 sin caché, "NO SE PUDO CARGAR", fila nueva invertida, fila 11, viaje de 1,2 s, modal sin velo) es del spec base. Se ve de refilón desde la TERCERA y se visita con la LIBRE durante la partida.
 
 ---
 
@@ -254,7 +265,7 @@ Los pasos 1–5 son los de la variante A; la variante B añade los pasos 6–9.
 
 **Misma partida**
 
-- [ ] Con la misma partida, la puntuación, las vidas y el nivel del HUD 3D, del HUD de React y del 2D coinciden en todo momento; cambiar de vista (V) o de cámara (C) a mitad de partida no reinicia, no pausa y no cambia ningún valor.
+- [ ] Con la misma partida, la puntuación, las vidas y el nivel del HUD 3D, del HUD de React y del 2D coinciden en todo momento; cambiar de vista (V) o de cámara (menú radial, SPEC 17) a mitad de partida no reinicia, no pausa y no cambia ningún valor.
 - [ ] Romper un ladrillo en 3D suma los mismos puntos que en 2D para su fila (60, 50, 40, 30, 20, 10) y el muro nuevo aparece al romper el último.
 
 **Mundo y modelos**
@@ -265,7 +276,7 @@ Los pasos 1–5 son los de la variante A; la variante B añade los pasos 6–9.
 
 **Cámaras y ratón**
 
-- [ ] C recorre GENERAL → TERCERA → PRIMERA → LIBRE y el rótulo dice la activa.
+- [ ] Los sectores TERCERA, PRIMERA y GENERAL del menú radial (SPEC 17) cambian de cámara y el modo libre vuela por el escenario y el rótulo dice la activa.
 - [ ] La GENERAL muestra las cuatro esquinas del patio en ventana y en pantalla completa.
 - [ ] La TERCERA va detrás de la pala, la acompaña (40 % de su recorrido) y con la pala en `x = 42` y en `x = 438` se ven los 10 ladrillos de cada fila.
 - [ ] La PRIMERA mira al muro desde la cabina y la pala no se ve.

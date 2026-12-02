@@ -18,6 +18,17 @@ La persona pidió que cada juego tenga una versión 3D **mucho más inmersiva** 
 
 ---
 
+
+## Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)
+
+> Añadido por skin-designer-3d el 2026-12-02, sin cambiar el estado. Si este apartado contradice algo del resto del spec, manda este apartado.
+
+- **Firmas reales del kit** (`lib/arcade/3d/kit/`, plantilla en `lib/arcade/3d/prueba.ts`): `createRenderer(canvas)`, `createEdgeKit()` (`edges.create(geometry, umbralGrados, clip)`, `setThin`, `setResolution`), `createStage(field, edges)` (devuelve `root`, `clip`, `decor`, `resize(W, H)`), `createFacetMaterial(tono, clip)`, `createCameraRig(ctx, { kinds, general, tercera, primera, rankingPose })` con `rig.update(realDt, target, frozen)` (transiciones en reloj real), `rig.hidesTarget` y `rig.unproject(nx, ny, planeZ, out)`, `createHud(font, field)` + `hud.setPainter(fn)` + `drawPlatedText`, `createOffscreenMarkers(hud)` con `begin()` / `point(x, y, z, cerca)` / `end(camera, mostrar)`, `createRankingBoard(ctx, { x, y, facingDeg }, edges, renderer)` con `pose()` y `fieldResize(H)` (ancla en coordenadas lógicas), `createPerfMonitor()` y `disposeAll(scene, renderer, extra)`. Donde este spec escribe otra firma (p. ej. `createStage(field)`, `createRankingBoard(ctx, anchor)` o una opción que el kit no tiene), vale la real; las opciones que el kit no tiene y este spec pide se añaden al kit en el paso correspondiente, sin cambiar lo que ya usan otras escenas.
+- **Teclas (SPEC 17):** C **ya no recorre las cámaras**. Las cámaras de juego (TERCERA, PRIMERA, GENERAL) se eligen en el **menú radial** (Q por defecto, configurable con `av_radial_key`; también con el botón "MENÚ 3D"). Cada criterio o paso que diga "C recorre GENERAL → TERCERA → PRIMERA → LIBRE" se lee como "los sectores TERCERA, PRIMERA y GENERAL del menú radial cambian de cámara y el botón MENÚ 3D muestra la activa". En el modo libre, W A S D, Shift, Espacio y C son del vuelo y no llegan al juego.
+- **Cámara libre:** la órbita con ratón (`libre`) sigue en el rig, pero el menú no tiene sector para ella (pregunta abierta del SPEC 17). La función de "recorrer el escenario con el ratón" la da el **MODO LIBRE** (cámara `vuelo`, partida en pausa), que la escena recibe sin código propio: su `setCamera` solo tiene que aceptar `"vuelo"` aunque no esté en `cameras` y no ocultar el personaje con ella. El monumento del ranking se visita volando en modo libre.
+- **Imán:** en 3D arranca **apagado** y solo se monta tras encenderlo en el sector IMÁN; donde este spec diga "el imán (salvo en la libre)" se lee "el imán (apagado en 3D hasta encenderlo en el menú radial; nunca en la libre ni en vuelo)".
+- **Teclas reservadas:** si este juego añade una tecla propia, va también a `RESERVED_KEYS` de `lib/view-preference.ts` para que no se pueda elegir como tecla del menú.
+
 ## Alcance
 
 **Dentro:**
@@ -143,7 +154,7 @@ Toda la parte fija de la torre (zócalo, jambas, remates y muro) se fusiona en *
 
 ### Monumento del ranking
 
-`createRankingBoard(ctx, { x: 430, y: 220, facingDeg: -20 })`: a la derecha de la torre y 220 por detrás de su plano, girado 20° hacia ella. Nunca tapa una celda en las cámaras de juego (está detrás del plano del pozo, que mira a `-y`) y se ve en la general al lado de la torre. Título de la placa: "BLOQUES".
+`createRankingBoard(ctx, { x: 430, y: 220, facingDeg: -20 }, edges, renderer)`: a la derecha de la torre y 220 por detrás de su plano, girado 20° hacia ella. Nunca tapa una celda en las cámaras de juego (está detrás del plano del pozo, que mira a `-y`) y se ve en la general al lado de la torre. Título de la placa: "BLOQUES".
 
 `rankingPose`: ojo en `(238, -306, 230)`, mirando a `(423, 201, 194)` (centro de la placa), FOV 45°: 560 por delante de la placa, de frente. Viaje de 1,2 s al terminar la partida (instantáneo con movimiento reducido), como dice el spec base.
 
@@ -241,7 +252,7 @@ Requisito: el spec base está `Implementado` en la rama actual o en la de la que
 1. **Extensiones del kit (si faltan).** `CameraRigOptions.pose` y `libre`, `CameraPose.shiftX/shiftY` con `setViewOffset` (comprobar la firma en `node_modules/three`), opciones de `createStage`, `anchor` en unidades de escena. Manual: `?skin3d=prueba` se ve y se mueve igual que antes.
 2. **Snapshot.** `snapshot()` y `BloquesSnapshot` en `lib/arcade/bloques.ts`. Script de Node: con `Math.random` sembrado, 2 000 cuadros con la misma secuencia de teclas dan el mismo tablero, puntos, líneas y nivel llamando a `snapshot()` y sin llamarlo. Manual: BLOQUES igual en 2D.
 3. **Mundo y general.** `lib/arcade/3d/bloques.ts`: escenario, torre, celdas fusionadas, pieza, monumento (con "CARGANDO"), cámara general con su encuadre y HUD. Entrada en `ARCADE_SKINS_3D`. Manual: "VISTA 3D" en `/juegos/bloques/jugar`, la jugada se ve como en 2D desde la general.
-4. **Tercera, primera y libre.** Poses, amortiguados, `libre.target`. Manual: C recorre las cuatro; la pieza no se oculta en primera.
+4. **Tercera, primera y libre.** Poses, amortiguados, `libre.target`. Manual: el menú radial cambia entre las tres de juego y el modo libre vuela; la pieza no se oculta en primera.
 5. **Ayudas.** PLANO, muescas e indicador. Manual: PLANO igual al tablero 2D en varios momentos; la general no tiene ninguna.
 6. **Ranking en el mundo.** `anchor`, `rankingPose`, viaje al terminar, actualización tras guardar con `USUARIO-TEST`, "NO SE PUDO CARGAR" con la petición bloqueada.
 7. **Pantalla completa, pausa, rendimiento y cierre.** 16:9 y 5:4, pausa al cambiar de pantalla (sigue `pauseOnScreenChange`), fps, liberación, movimiento reducido; línea en `.claude/rules/juegos.md`.
@@ -267,7 +278,7 @@ Requisito: el spec base está `Implementado` en la rama actual o en la de la que
 
 **Cámaras y ayudas**
 
-- [ ] C recorre GENERAL → TERCERA → PRIMERA → LIBRE → GENERAL, con el rótulo del HUD.
+- [ ] Los sectores TERCERA, PRIMERA y GENERAL del menú radial (SPEC 17) cambian de cámara y el modo libre vuela por el escenario, con el rótulo del HUD.
 - [ ] La general enseña la torre entera (zócalo y remates) dentro del hueco del tablero en ventana (480) y en pantalla completa 16:9 (853) y 5:4 (600), y ningún texto del HUD la tapa.
 - [ ] La tercera sigue a la pieza hacia abajo; con la pieza en la columna 0 o 9 la torre sigue dentro del encuadre.
 - [ ] En primera la pieza se ve entera en el tercio superior y la pila debajo.

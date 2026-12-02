@@ -4,6 +4,8 @@
 > **Juego:** `asteroides` · **Fecha:** 2026-12-01
 > **Objetivo:** Fijar el aspecto del campo espacial low-poly de ASTEROIDES (modelos, plano de vuelo, franja de envoltura, cámaras, ayudas, monumento y HUD) que comparten `spec-a.md` y `spec-b.md`.
 
+> **Nota (2026-12-02):** los specs de esta carpeta tienen un apartado "Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)": firmas reales del kit, menú radial con Q en lugar del ciclo con C, modo libre y el imán apagado en 3D. El estado no cambia.
+
 Lo que solo existe en la variante B va marcado **(B)**. Base común: `specs/skin-3d/base/diseno.md` (material por caras, aristas, escenario, cámaras, monumento y HUD del kit).
 
 ---

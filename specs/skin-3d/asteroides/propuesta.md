@@ -3,6 +3,8 @@
 > **Estado:** Propuesta (sin elegir)
 > **Juego:** `asteroides` · **Fecha:** 2026-12-01 · **Coste:** A = L, B = L
 
+> **Nota (2026-12-02):** los specs de esta carpeta tienen un apartado "Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)": firmas reales del kit, menú radial con Q en lugar del ciclo con C, modo libre y el imán apagado en 3D. El estado no cambia.
+
 ## La idea
 
 El campo de ASTEROIDES se convierte en un espacio que se recorre: la nave (un dardo low-poly) y las rocas (poliedros facetados de tres tamaños) flotan a 48 sobre el suelo, con su contorno 2D como sombra. Se juega detrás de la nave o desde su cabina, y los bordes que envuelven se ven: alrededor del campo, una franja rayada enseña lo que hay al otro lado, y la cámara cruza el borde con la nave sin barrer el campo. Un radar de 8 sectores avisa de las rocas que llegan por la espalda, y el ranking es un monumento al fondo del escenario al que la cámara viaja al terminar.

@@ -4,6 +4,8 @@
 > **Juego:** `culebra` · **Fecha:** 2026-12-01
 > **Objetivo:** Fijar el aspecto del recinto 3D low-poly de CULEBRA (modelos, cámaras, ayudas, HUD, monumento y animaciones) que comparten las variantes A y B; lo que solo existe en B está marcado.
 
+> **Nota (2026-12-02):** los specs de esta carpeta tienen un apartado "Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)": firmas reales del kit, menú radial con Q en lugar del ciclo con C, modo libre y el imán apagado en 3D. El estado no cambia.
+
 Specs: [`spec-a.md`](spec-a.md) y [`spec-b.md`](spec-b.md). Kit común: [`../base/spec.md`](../base/spec.md). Imágenes: `assets/culebra-3d-camaras.png`, `assets/culebra-3d-modelos.png` y `assets/culebra-3d-ranking.png` (fuente: `assets/propuesta.html`).
 
 ---

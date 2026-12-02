@@ -3,6 +3,8 @@
 > **Estado:** Propuesta (sin elegir)
 > **Juego:** `bloques` · **Fecha:** 2026-12-01 · **Coste:** A = M, B = L
 
+> **Nota (2026-12-02):** los specs de esta carpeta tienen un apartado "Ajuste al kit real (SPEC 16) y a las herramientas 3D (SPEC 17)": firmas reales del kit, menú radial con Q en lugar del ciclo con C, modo libre y el imán apagado en 3D. El estado no cambia.
+
 ## La idea
 
 El pozo de 10×20 se levanta como una **torre low-poly en el centro de una plaza**: la pieza cae de verdad hacia abajo, cada celda es un cubo con el filete de 2D hecho volumen y alrededor hay suelo, horizonte y el **monumento del ranking**. Se juega desde una grúa que sigue a la pieza (TERCERA), desde la propia pieza mirando dónde va a encajar (PRIMERA), orbitando con el ratón (LIBRE) o con la torre entera encajada donde estaba el tablero 2D (GENERAL). Las reglas, las teclas y la puntuación son las de siempre; un PLANO en el HUD devuelve en las cámaras inmersivas lo mismo que enseña la vista 2D.
