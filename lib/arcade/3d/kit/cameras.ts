@@ -1,7 +1,8 @@
-// Las cuatro cámaras (spec 16): una sola `PerspectiveCamera` que el rig mueve
+// Las cámaras de juego (spec 16): una sola `PerspectiveCamera` que el rig mueve
 // entre poses. General (todo el campo, quieta), tercera persona (detrás y por
-// encima del personaje), primera persona (desde dentro) y libre (órbita con el
-// ratón). Más la pose del monumento del ranking, fuera del ciclo de C.
+// encima del personaje) y primera persona (desde dentro). Más la pose del
+// monumento del ranking. La órbita "libre" del spec 16 se retiró en el spec 19:
+// el modo libre (vuelo) cubre recorrer el mundo.
 //
 // Spec 17: la cámara "vuelo" del modo libre (W A S D, Shift, Espacio y C con la
 // partida en pausa). Arranca donde estaba la cámara, sin transición; al salir
@@ -9,9 +10,8 @@
 //
 // Las transiciones usan el reloj real (`dt` de pared), no el del juego: con la
 // partida terminada el juego está parado y la cámara sigue viajando al
-// monumento. Con la partida en pausa, C cambia de cámara al instante.
+// monumento. Con la partida en pausa, un cambio de cámara es instantáneo.
 import {
-  MOUSE,
   Matrix4,
   PerspectiveCamera,
   Plane,
@@ -20,7 +20,6 @@ import {
   Vector2,
   Vector3,
 } from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type {
   CameraInfo,
   CameraKind,
@@ -127,23 +126,10 @@ export function createCameraRig(
     eye: opts.primera?.eye ?? 16,
     fov: opts.primera?.fovDeg ?? 75,
   };
-  const LIBRE_FOV = 50;
   const RANKING_FOV = 45;
 
   const camera = new PerspectiveCamera(general.fov, 1, 1, 5000);
-  camera.up.copy(UP); // antes de crear los controles (calculan su giro con `up`)
-
-  const controls = new OrbitControls(camera, ctx.pointerElement);
-  controls.enabled = false;
-  controls.enablePan = false;
-  controls.minDistance = 150;
-  controls.maxDistance = 1600;
-  controls.minPolarAngle = 5 * DEG;
-  controls.maxPolarAngle = 85 * DEG;
-  // Con un juego que usa el ratón, el botón izquierdo es del juego.
-  controls.mouseButtons = ctx.usesPointer
-    ? { LEFT: null, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE }
-    : { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: null };
+  camera.up.copy(UP);
 
   // Estado. Todo lo temporal se reserva aquí: nada se crea por cuadro.
   let kind: CameraKind = "general";
@@ -151,7 +137,6 @@ export function createCameraRig(
   let cssWidth = 1;
   let cssHeight = 1;
   let generalDistance = 800;
-  let libreReady = false;
 
   const fromPos = new Vector3();
   const fromQuat = new Quaternion();
@@ -264,15 +249,9 @@ export function createCameraRig(
       goalFov = RANKING_FOV;
       return;
     }
-    if (kind === "general" || (kind === "libre" && !libreReady)) {
+    if (kind === "general") {
       generalPose(goalPos, goalQuat);
-      goalFov = kind === "libre" ? LIBRE_FOV : general.fov;
-      return;
-    }
-    if (kind === "libre") {
-      goalPos.copy(camera.position);
-      goalQuat.copy(camera.quaternion);
-      goalFov = LIBRE_FOV;
+      goalFov = general.fov;
       return;
     }
     if (kind === "vuelo") {
@@ -345,20 +324,6 @@ export function createCameraRig(
     elapsed = 0;
     duration = ctx.reducedMotion() ? 0 : seconds;
     followReady = false;
-  };
-
-  const leaveLibre = () => {
-    controls.enabled = false;
-    libreReady = false;
-  };
-
-  const enterLibre = () => {
-    // Arranca en la pose de la general, con el centro en el centro del campo.
-    libreReady = true;
-    controls.target.set(W() / 2, H() / 2, 0);
-    controls.enabled = true;
-    controls.enableDamping = !ctx.reducedMotion();
-    controls.update();
   };
 
   // El vuelo arranca en la pose actual de la cámara (sin transición).
@@ -453,14 +418,6 @@ export function createCameraRig(
         duration = 0;
         if (kind === "vuelo" && !ranking) {
           setFly(ctx.fly, realDt);
-        } else if (kind === "libre" && !ranking) {
-          if (!libreReady) {
-            camera.position.copy(goalPos);
-            camera.quaternion.copy(goalQuat);
-            enterLibre();
-          }
-          controls.enableDamping = !ctx.reducedMotion();
-          controls.update(realDt);
         } else {
           camera.position.copy(goalPos);
           camera.quaternion.copy(goalQuat);
@@ -475,7 +432,6 @@ export function createCameraRig(
       if (next !== "vuelo" && !opts.kinds.some((info) => info.kind === next))
         return;
       if (next === kind) return;
-      if (kind === "libre") leaveLibre();
       const leavingFly = kind === "vuelo";
       kind = next;
       if (ranking) return; // se aplica al volver del monumento
@@ -489,7 +445,6 @@ export function createCameraRig(
     },
     showRanking(on) {
       if (on === ranking) return;
-      if (kind === "libre") leaveLibre();
       ranking = on;
       startTransition(on ? RANKING_TRANSITION_S : CAMERA_TRANSITION_S);
     },
@@ -513,7 +468,7 @@ export function createCameraRig(
       return true;
     },
     dispose() {
-      controls.dispose();
+      // Nada que liberar: el rig ya no crea controles (spec 19 retiró la órbita).
     },
   };
 }

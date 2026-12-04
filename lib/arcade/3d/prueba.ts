@@ -28,7 +28,6 @@ const CAMERAS: readonly CameraInfo[] = [
   { kind: "general", label: "GENERAL", name: "cámara general" },
   { kind: "tercera", label: "TERCERA", name: "tercera persona" },
   { kind: "primera", label: "PRIMERA", name: "primera persona" },
-  { kind: "libre", label: "LIBRE", name: "cámara libre" },
 ];
 
 const ORBIT_RADIUS = 140;

@@ -205,5 +205,6 @@ values ('<id>', '<TÍTULO>', '<ARCADE|PUZLE|DISPAROS|LABERINTO>', '<…>', '<…
   - El navegador del MCP solo permite `localhost:3000`: el insert a `supabase.co` se bloquea (`ERR_BLOCKED_BY_CLIENT`). La interfaz del guardado se prueba con `page.route` (respuesta simulada) y la inserción real con `supabase-js` desde Node con la clave pública.
   - Teclas y ratón con `page.keyboard` / `page.mouse` (`browser_run_code_unsafe`).
 - Filas de prueba en `scores`: **solo** `player_name = 'USUARIO-TEST'`; ninguna otra.
+- **Catálogo (spec 19):** la migración del juego inserta, además de su fila en `games`, su categoría principal en `game_categories` (`is_primary = true`, una raíz de `categories`), su subcategoría si tiene, y su fila de `game_modes` para `2d` con la dificultad por defecto (`modes.default_difficulty`). Sin la fila de `game_modes`, la base rechaza cualquier puntuación del juego. Las modalidades 3D las añade su spec de skin 3D.
 - Regresión: `/juegos/asteroides/jugar` funciona igual (HUD 0 / 3 / 1, pausa, fin y guardado).
 - `CLAUDE.md`: resumen del proyecto (spec NN y juego nuevo), `ARCADE_GAMES`, numeración de specs y cualquier extensión del motor.

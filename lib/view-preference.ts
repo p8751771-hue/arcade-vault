@@ -25,10 +25,12 @@ export function saveViewMode(mode: GameViewMode): void {
   }
 }
 
-/** La cámara recordada, o null si no hay o no es válida. */
+/** La cámara recordada, o null si no hay o no es válida. La órbita "libre"
+ *  (retirada en el spec 19) se lee como "general". */
 export function readCamera(): CameraKind | null {
   try {
     const value = window.localStorage.getItem(CAMERA_KEY);
+    if (value === "libre") return "general";
     return CAMERA_KINDS.find((kind) => kind === value) ?? null;
   } catch {
     return null;

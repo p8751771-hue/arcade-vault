@@ -4,6 +4,7 @@
 > **Depende de:** SPEC 10 (imán), SPEC 14 (ayuda "?"), SPEC 16 (skin 3D base)
 > **Fecha:** 2026-12-02
 > **Objetivo:** Añadir a la vista 3D un menú radial transparente, abierto con una tecla configurable, para cambiar al vuelo entre modo juego y modo libre (vuelo con WASD con el juego en pausa), elegir cámara y activar el imán solo cuando se quiera.
+> **Nota (spec 19, 2026-12-02):** la pregunta abierta de la órbita LIBRE se resolvió retirándola; el modo libre (vuelo) queda como la forma de recorrer el mundo. Los sectores de cámara y VISTA 2D muestran la dificultad de su modalidad y, con la partida contando, piden confirmación y reinician.
 
 ## Por qué existe este spec
 

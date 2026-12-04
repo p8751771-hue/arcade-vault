@@ -4,6 +4,7 @@
 > **Depende de:** SPEC 04, SPEC 07, SPEC 08, SPEC 09, SPEC 10, SPEC 11, SPEC 13, SPEC 14
 > **Fecha:** 2026-12-01
 > **Objetivo:** Dar a la cabina una "VISTA 3D" (tecla V) que convierte el juego en un mundo 3D low-poly que se recorre con cuatro cámaras (tecla C) y que muestra el ranking como un monumento dentro del mundo, cargando three.js bajo demanda y sin tocar las reglas del juego.
+> **Nota (spec 19, 2026-12-02):** el ranking ya no es compartido entre 2D y 3D: cada modalidad (2D, 3D GENERAL, 3D TERCERA, 3D PRIMERA) tiene el suyo y la pregunta abierta de equidad queda cerrada. La cámara LIBRE en órbita se retiró; los criterios que la nombran describen la versión de este spec.
 > **Referencia visual:** [`diseno.md`](skin-3d/base/diseno.md), `specs/assets/16-skin-3d-base/base-3d-cabina.png`, `specs/assets/16-skin-3d-base/base-3d-camaras.png` y `specs/assets/16-skin-3d-base/base-3d-flujo.png`.
 
 ---

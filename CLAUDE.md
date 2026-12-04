@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Arcade Vault is a platform for playing games online and competing for the highest score. Every feature was built from a spec in `specs/NN-slug.md` (01–14 and 16–18 implemented; read the spec of the area you touch for its decisions). Games and scores live in Supabase; four games are playable (`asteroides`, `bloques`, `ladrillos`, `culebra`); auth is still simulated. Talk to the user in Spanish.
+Arcade Vault is a platform for playing games online and competing for the highest score. Every feature was built from a spec in `specs/NN-slug.md` (01–14 and 16–19 implemented; read the spec of the area you touch for its decisions). Games and scores live in Supabase; four games are playable (`asteroides`, `bloques`, `ladrillos`, `culebra`); auth is still simulated. Talk to the user in Spanish.
 
 Detail that only matters for some files lives in `.claude/rules/` and loads when you work with them: `juegos.md` (engine, cabin, fullscreen, magnet, game testing), `supabase.md`, `contacto.md`, `fuentes-citadas.md` (Historia and magnet texts).
 
@@ -30,7 +30,7 @@ Implement what the approved spec says. Changes go into the spec first; out-of-sc
 
 `/spec`, `/spec-impl` and `/frontend-design` come from external repos (pinned in `skills-lock.json`): edit the files under `.agents/skills/`, not the `.claude/skills/` symlinks, and review the diff before re-running `npx skills` to update them. `/add-game`, `/game-jam` and `/skin-3d` live only in `.claude/skills/`.
 
-**New games:** start with `/add-game` (combined spec in `Borrador`; technical contract in `.claude/skills/add-game/guia-integracion.md`). A game needs a `games` row via migration **and** an entry in `ARCADE_GAMES` (without it the cabin shows the placeholder and nothing is saved) **and** a cover branch in `components/game-cover.tsx`. Only the logic is ported, never the commercial name or look. Agents `@game-planner` and `/game-jam <tema>` propose games and write specs only (details in their files in `.claude/agents/`); the shared TO DO is `references/game-suggestions-todo.md`.
+**New games:** start with `/add-game` (combined spec in `Borrador`; technical contract in `.claude/skills/add-game/guia-integracion.md`). A game needs a `games` row via migration (plus its `game_categories` rows and at least its `game_modes` row for `2d`, spec 19, or no score can be saved) **and** an entry in `ARCADE_GAMES` (without it the cabin shows the placeholder and nothing is saved) **and** a cover branch in `components/game-cover.tsx`. Only the logic is ported, never the commercial name or look. Agents `@game-planner` and `/game-jam <tema>` propose games and write specs only (details in their files in `.claude/agents/`); the shared TO DO is `references/game-suggestions-todo.md`.
 
 **3D skin:** one command, `/skin-3d [id]`, runs the `@skin-designer-3d` agent through its whole cycle: audit that every game in `ARCADE_GAMES` has a switchable immersive 3D view (WebGL / three.js) that keeps the spec 04 brand (palette only, no neon, same rules and scores as 2D), promote what the human approved, implement it, and create the missing proposals. Like `/game-jam`, each proposal lives in `specs/skin-3d/<base|id>/` (`propuesta.md`, `spec.md` or `spec-a.md` / `spec-b.md`, `diseno.md`, `assets/`), and the audit in `specs/skin-3d/auditoria.md`. A proposal only becomes `specs/NN-skin-3d-<base|id>.md` after the human sets one variant to `Aprobado` inside its folder. The base mechanism (spec 16: three.js loaded with `import()`, V key, `ARCADE_SKINS_3D`, kit in `lib/arcade/3d/kit/`, test scene with `?skin3d=prueba` outside production) and the radial tools menu with free flight (spec 17: Q key, magnet off in 3D) are implemented; CULEBRA has the first game scene (spec 18: walled enclosure, key rose for its absolute keys, events deduced from the snapshot). Details in `.claude/rules/juegos.md`.
 
@@ -57,7 +57,8 @@ Usa siempre `/frontend-design` para diseñar la interfaz de usuario en este proy
 
 - Pages read Supabase inside `<Suspense>` with `components/data-states.tsx`. Every `catch` around a read starts with `unstable_rethrow(error)`, otherwise it swallows Next's prerender rejection of `cookies()` and logs a false error at build.
 - There is never fallback data: if the database fails the screen says "NO SE PUDO CARGAR"; rankings are not cached (a new score must show on reload).
-- Test rows written to `scores` use the player name `USUARIO-TEST` and only that name.
+- Test rows written to `scores` use the player name `USUARIO-TEST` and only that name. The one exception, asked for by the user (spec 19), is Claude's full games per modality, saved as `CLAUDE`: they are real games and stay in the ranking.
+- Every score has a modality (`scores.mode_id`: `2d`, `3d-general`, `3d-tercera`, `3d-primera`) and each modality has its own ranking; the difficulty is only a label (spec 19).
 - The landing's `ACTIVITY`, `TOP_PLAYERS` and `STATS` in `lib/home.ts` are invented example data; no `Date.now()` or database reads there.
 - `proxy.ts` returns the real HTTP 404 for unknown game ids on `/juegos/:id` and `/juegos/:id/jugar` by rewriting to `/_not-found`, because with `cacheComponents` the shell is sent first and `notFound()` only yields a 200 with the 404 UI. Add new game routes to its `matcher`. `/juegos/[id]/jugar` lives outside `app/(site)/` on purpose (no header, no footer).
 
