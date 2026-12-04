@@ -1,6 +1,6 @@
 # SPEC 19 — Modalidades de juego con dificultad y catálogo de categorías
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 11 (games y scores), SPEC 16 (vista 3D), SPEC 17 (menú radial), SPEC 18 (CULEBRA 3D, para sus modalidades 3D; PR #27)
 > **Fecha:** 2026-12-02
 > **Objetivo:** Que cada puntuación guarde en qué **modalidad** se jugó (2D, 3D GENERAL, 3D TERCERA, 3D PRIMERA), con su **dificultad** visible al jugar, al cambiar de vista y en los rankings; que cada modalidad tenga su propio ranking; pasar la categoría de los juegos a un catálogo con categorías y subcategorías; y retirar la cámara LIBRE en órbita.
@@ -26,7 +26,7 @@ Todas las decisiones de este spec las revisó la persona punto por punto el 2026
 - Rankings con modalidad: ficha del juego (`app/(site)/juegos/[id]/page.tsx`) y Salón de la Fama (`app/(site)/salon-de-la-fama/page.tsx`, `components/hall-of-fame.tsx`).
 - Tarjetas y filtros de la biblioteca con la categoría principal desde el catálogo (sin cambio visual); la ficha del juego muestra además la subcategoría.
 - **Retirar la cámara LIBRE en órbita** (pregunta abierta del SPEC 17): sale de las cámaras de las escenas y del kit; el modo libre (vuelo) queda como la única forma de recorrer el mundo.
-- **Partidas completas de Claude** en cada modalidad de CULEBRA, guardadas con el nombre `CLAUDE` (ver "Prueba de dificultad").
+- **Partidas completas de Claude**, guardadas con el nombre `CLAUDE` (ver "Partidas completas de Claude": se jugaron 2D y parte de 3D GENERAL; la persona decidió no jugar el resto).
 - Diseño de la placa, el aviso y las pestañas con `/frontend-design`, en la paleta del spec 04.
 
 **Fuera de alcance:**
@@ -120,7 +120,28 @@ Claude jugó CULEBRA con el MCP de Playwright el 2026-12-02 (nivel 1): una parti
 
 Una sola partida corta por vista, jugada por una IA: el orden es claro, pero las distancias entre niveles no son una medida. Esas cuatro puntuaciones parciales **no se guardan**.
 
-En su lugar, con este spec implementado, Claude juega **una partida completa por modalidad de CULEBRA, hasta perder las tres vidas** (petición de la persona: "no te limites a romper el récord, juega hasta que pierdas"), con el mismo método, y las guarda con el nombre **`CLAUDE`** y su `mode_id`. Es una excepción, pedida por la persona, a la regla de CLAUDE.md de que las filas de prueba usan solo `USUARIO-TEST`: las partidas de `CLAUDE` son partidas reales, no pruebas, y se quedan en el ranking. Las comprobaciones técnicas siguen usando `USUARIO-TEST`.
+La persona pidió después partidas completas, hasta perder, guardadas con el nombre **`CLAUDE`** y su `mode_id`. Es una excepción, pedida por la persona, a la regla de CLAUDE.md de que las filas de prueba usan solo `USUARIO-TEST`: las partidas de `CLAUDE` son partidas reales y se quedan en el ranking. Las comprobaciones técnicas siguen usando `USUARIO-TEST`.
+
+### Partidas completas de Claude (ejemplo de la experiencia)
+
+Jugadas con el spec ya implementado (2026-12-02), con reloj simulado: Claude mira una captura, decide una ruta de varios pasos, el reloj avanza solo lo que dura esa ruta y vuelve a mirar. Solo usa lo que enseña la cámara de esa modalidad (y la ayuda "?", como haría una persona).
+
+| Modalidad | Resultado | Guardada |
+| --- | --- | --- |
+| 2D · FÁCIL | **11.640** puntos, nivel 16, partida completa (3 vidas perdidas) | Sí, `CLAUDE` · `2d` |
+| 3D GENERAL · NORMAL | **755** puntos, nivel 4, 1 vida restante, **interrumpida** (la sesión se cortó) | No |
+| 3D TERCERA · DIFÍCIL | No se jugó | — |
+| 3D PRIMERA · MUY DIFÍCIL | No se jugó | — |
+
+La persona decidió el 2026-12-04 no jugar las restantes: estas dos partidas bastan como ejemplo para leer.
+
+Qué enseñaron:
+
+- **2D:** con el tablero entero a la vista, el límite fue la planificación, no la vista. Las tres vidas se perdieron por quedarse encerrado en el propio cuerpo con la culebra larga y por una calavera que apareció en mitad de una ruta larga sin mirar (desde entonces, rutas más cortas entre mirada y mirada). En 2D también cuesta distinguir las comidas que restan: la ayuda "?" resolvió la duda.
+- **3D GENERAL:** el fallo constante fue la **profundidad**. La perspectiva junta las filas del fondo y Claude giró una casilla antes o después varias veces; dos de las vidas se perdieron contra el muro norte por creer que quedaba una fila más. Al nivel 4, en 2D llevaba unos 580 puntos y ninguna vida perdida; en GENERAL, 755 pero con 2 vidas perdidas.
+- **Conclusión:** la diferencia de dificultad entre 2D y la vista 3D GENERAL se nota incluso con la cámara que ve todo el campo, lo que respalda tener rankings separados y la escala FÁCIL → MUY DIFÍCIL.
+
+**Guardado verificado** (2026-12-04): el navegador del MCP de Playwright bloquea `supabase.co` (`ERR_BLOCKED_BY_CLIENT`, limitación conocida), así que el modal decía "No se pudo guardar". Con `supabase-js` desde Node y la clave pública, la misma inserción que hace `submitScore` guarda una fila de `USUARIO-TEST` en `3d-primera` y la base rechaza `asteroides` + `3d-primera` (`23503`, clave foránea).
 
 ### Datos iniciales
 
@@ -225,7 +246,7 @@ interface ScoreEntry { /* … */ modeId: ModeId; modeName: string; difficulty: D
 5. **Modalidad fijada en la cabina.** Estado de la modalidad de la partida, aviso de cambio con reinicio, regla de los 3 s, placa MODALIDAD y modal de fin (diseño con `/frontend-design`).
 6. **Menú radial y monumento** con la dificultad y el top de la modalidad.
 7. **Rankings con pestañas** en la ficha y el Salón de la Fama.
-8. **Partidas de Claude.** Una partida completa por modalidad de CULEBRA hasta perder, guardada como `CLAUDE`, con tabla de resultados en este spec.
+8. **Partidas de Claude.** Partidas completas hasta perder, guardadas como `CLAUDE`, con tabla de resultados en este spec. *(Reducido por la persona el 2026-12-04: 2D completa y 3D GENERAL interrumpida bastan como ejemplo.)*
 9. **Documentación.** `.claude/rules/supabase.md`, `.claude/rules/juegos.md`, `CLAUDE.md` (la excepción de `CLAUDE` en la regla de puntuaciones de prueba), y notas en los specs 16, 17 y 18.
 
 Cada paso deja el sistema funcionando y cabe en un commit.
@@ -234,29 +255,30 @@ Cada paso deja el sistema funcionando y cabe en un commit.
 
 ## Criterios de aceptación
 
-- [ ] Las tablas `categories` (con las 5 subcategorías), `game_categories`, `modes` y `game_modes` existen, con lectura pública y sin escritura; cada juego tiene una categoría principal y su subcategoría.
-- [ ] `games.category_old` conserva los valores anteriores, sin `CHECK` ni relación, y el código no lee ni `category` ni `category_old`; tras la parte 2 (después del merge), `games.category` ya no existe y `scores.mode_id` no tiene valor por defecto.
-- [ ] Las puntuaciones anteriores tienen su `mode_id` según la regla por juego y fecha.
-- [ ] Insertar una puntuación con una modalidad que el juego no tiene falla.
-- [ ] La biblioteca, las tarjetas y los filtros muestran la misma categoría que antes, y la ficha muestra la subcategoría.
-- [ ] La placa MODALIDAD de la cabina dice la modalidad y la dificultad de la partida, en 2D y en cada cámara 3D.
-- [ ] Con la partida contando, cambiar de vista o de cámara de juego abre el aviso.
+- [x] Las tablas `categories` (con las 5 subcategorías), `game_categories`, `modes` y `game_modes` existen, con lectura pública y sin escritura; cada juego tiene una categoría principal y su subcategoría.
+- [x] `games.category_old` conserva los valores anteriores, sin `CHECK` ni relación, y el código no lee ni `category` ni `category_old`.
+- [ ] Tras la parte 2 de la migración (después del merge), `games.category` ya no existe y `scores.mode_id` no tiene valor por defecto. **Pendiente:** se aplica después del merge.
+- [x] Las puntuaciones anteriores tienen su `mode_id` según la regla por juego y fecha.
+- [x] Insertar una puntuación con una modalidad que el juego no tiene falla. Verificado: `23503` con SQL y con `supabase-js`.
+- [x] La biblioteca, las tarjetas y los filtros muestran la misma categoría que antes, y la ficha muestra la subcategoría.
+- [x] La placa MODALIDAD de la cabina dice la modalidad y la dificultad de la partida, en 2D y en cada cámara 3D.
+- [x] Con la partida contando, cambiar de vista o de cámara de juego abre el aviso.
   - Aceptar reinicia en la nueva modalidad: puntuación 0 y placa nueva.
   - Rechazar no cambia nada.
   - Con puntuación 0 y menos de 3 s no hay aviso.
-- [ ] El modo libre no cambia la modalidad de la partida.
-- [ ] La cámara LIBRE en órbita ya no existe; un `av_camera = libre` guardado empieza en GENERAL.
-- [ ] Una partida en 3D PRIMERA:
+- [x] El modo libre no cambia la modalidad de la partida.
+- [x] La cámara LIBRE en órbita ya no existe; un `av_camera = libre` guardado empieza en GENERAL.
+- [x] Una partida en 3D PRIMERA:
   - se guarda con `mode_id = '3d-primera'`;
   - sale en la pestaña "3D PRIMERA" de la ficha y del Salón de la Fama;
   - **no** sale en la pestaña 2D.
-- [ ] El modal de fin y el monumento 3D muestran la modalidad, y el monumento enseña el top de esa modalidad.
-- [ ] El ranking global muestra la modalidad y la dificultad en cada fila.
-- [ ] La dificultad se entiende sin color (texto y marca de cuadrados) y todo el texto nuevo cumple el contraste del spec 04.
-- [ ] Hay una partida completa de `CLAUDE` (hasta perder) en cada modalidad de CULEBRA, con sus resultados en este spec.
-- [ ] Las demás puntuaciones de prueba usan solo `USUARIO-TEST`.
-- [ ] `npx tsc --noEmit`, `npx eslint` y `next build` salen limpios.
-- [ ] Verificado con Playwright, con evidencias en `.mcp-evidencias/spec19/`.
+- [x] El modal de fin y el monumento 3D muestran la modalidad, y el monumento enseña el top de esa modalidad.
+- [x] El ranking global muestra la modalidad y la dificultad en cada fila.
+- [x] La dificultad se entiende sin color (texto y marca de cuadrados) y todo el texto nuevo cumple el contraste del spec 04. Todo el texto nuevo usa `crt-ink` / `crt-ink-2`, los dos colores de texto aprobados por el spec 04.
+- [x] Hay partidas de `CLAUDE` con sus resultados en este spec: 2D completa y guardada (11.640) y 3D GENERAL interrumpida. *(Criterio reducido por la persona el 2026-12-04: no se juegan TERCERA ni PRIMERA.)*
+- [x] Las demás puntuaciones de prueba usan solo `USUARIO-TEST`.
+- [x] `npx tsc --noEmit`, `npx eslint` y `next build` salen limpios.
+- [x] Verificado con Playwright, con evidencias en `.mcp-evidencias/spec19/` (aviso, placa, menú, monumento, pestañas, Salón de la Fama) y `.mcp-evidencias/spec19-partidas/`.
 
 ---
 
