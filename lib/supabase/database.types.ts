@@ -116,7 +116,6 @@ export type Database = {
       };
       games: {
         Row: {
-          category: string;
           category_old: string | null;
           controls: string;
           created_at: string;
@@ -127,7 +126,6 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          category: string;
           category_old?: string | null;
           controls: string;
           created_at?: string;
@@ -137,7 +135,6 @@ export type Database = {
           title: string;
         };
         Update: {
-          category?: string;
           category_old?: string | null;
           controls?: string;
           created_at?: string;
@@ -185,7 +182,7 @@ export type Database = {
           created_at?: string;
           game_id: string;
           id?: string;
-          mode_id?: string;
+          mode_id: string;
           player_name: string;
           score: number;
           user_id?: string | null;

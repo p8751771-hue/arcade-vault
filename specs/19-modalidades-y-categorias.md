@@ -257,7 +257,7 @@ Cada paso deja el sistema funcionando y cabe en un commit.
 
 - [x] Las tablas `categories` (con las 5 subcategorías), `game_categories`, `modes` y `game_modes` existen, con lectura pública y sin escritura; cada juego tiene una categoría principal y su subcategoría.
 - [x] `games.category_old` conserva los valores anteriores, sin `CHECK` ni relación, y el código no lee ni `category` ni `category_old`.
-- [ ] Tras la parte 2 de la migración (después del merge), `games.category` ya no existe y `scores.mode_id` no tiene valor por defecto. **Pendiente:** se aplica después del merge.
+- [x] Tras la parte 2 de la migración (después del merge), `games.category` ya no existe y `scores.mode_id` no tiene valor por defecto. Aplicada el 2026-12-04 tras el merge del PR #28; `database.types.ts` actualizado (`games` sin `category`, `scores.mode_id` obligatorio al insertar).
 - [x] Las puntuaciones anteriores tienen su `mode_id` según la regla por juego y fecha.
 - [x] Insertar una puntuación con una modalidad que el juego no tiene falla. Verificado: `23503` con SQL y con `supabase-js`.
 - [x] La biblioteca, las tarjetas y los filtros muestran la misma categoría que antes, y la ficha muestra la subcategoría.
