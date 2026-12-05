@@ -618,9 +618,11 @@ export function PlayScreen({ game }: { game: Game }) {
   const hasActions = (pad?.actions.length ?? 0) > 0;
   // Carcasa de la consola: rejilla que ocupa la pantalla del móvil. En
   // vertical: cabecera, pantalla, cruceta + acciones y píldoras; en
-  // horizontal: agarre izquierdo, pantalla y agarre derecho.
+  // horizontal: agarre izquierdo, pantalla y agarre derecho. Columnas
+  // `minmax(0,1fr)` (no `1fr` como el resto de rejillas): sin referencia que
+  // pida ensanchar, y así la cruceta y las acciones nunca desbordan a 360 px.
   const consoleLayout = pad
-    ? `pointer-coarse:m-1.5 pointer-coarse:grid pointer-coarse:h-[calc(100svh_-_12px)] pointer-coarse:min-h-0 pointer-coarse:items-center pointer-coarse:gap-2 pointer-coarse:rounded-[26px] pointer-coarse:border-[3px] pointer-coarse:border-crt-ink pointer-coarse:bg-crt-surface pointer-coarse:p-3 pointer-coarse:grid-cols-[1fr_1fr] pointer-coarse:grid-rows-[auto_minmax(0,1fr)_auto_auto] ${
+    ? `pointer-coarse:m-1.5 pointer-coarse:grid pointer-coarse:h-[calc(100svh_-_12px)] pointer-coarse:min-h-0 pointer-coarse:items-center pointer-coarse:gap-2 pointer-coarse:rounded-[26px] pointer-coarse:border-[3px] pointer-coarse:border-crt-ink pointer-coarse:bg-crt-surface pointer-coarse:p-3 pointer-coarse:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] pointer-coarse:grid-rows-[auto_minmax(0,1fr)_auto_auto] ${
         hasActions
           ? "pointer-coarse:[grid-template-areas:'head_head'_'screen_screen'_'left_right'_'foot_foot']"
           : "pointer-coarse:[grid-template-areas:'head_head'_'screen_screen'_'left_left'_'foot_foot']"
@@ -1243,7 +1245,7 @@ export function PlayScreen({ game }: { game: Game }) {
           cruceta y A / B / X bajo la pantalla; en horizontal, en los agarres de
           los lados con las píldoras. Oculto con el modal de fin. */}
       {pad && (
-        <div className="hidden flex-col items-center justify-center gap-1 justify-self-center [grid-area:left] [--cross:172px] pointer-coarse:flex pointer-coarse:landscape:h-full pointer-coarse:landscape:justify-between pointer-coarse:landscape:[--cross:148px]">
+        <div className="hidden flex-col items-center justify-center gap-1 justify-self-center [grid-area:left] [--cross:172px] max-[381px]:[--cross:150px] pointer-coarse:flex pointer-coarse:landscape:h-full pointer-coarse:landscape:justify-between pointer-coarse:landscape:[--cross:148px]">
           <div className="hidden w-full flex-col items-start gap-0.5 pointer-coarse:landscape:flex">
             <span className="font-pixel text-[8px] text-crt-ink">
               ARCADE VAULT
@@ -1269,7 +1271,14 @@ export function PlayScreen({ game }: { game: Game }) {
             </span>
             {consoleScreen}
           </div>
-          {phase !== "over" && <TouchActions pad={pad} keys={touchKeys} />}
+          {phase !== "over" && (
+            // A 360 px de ancho, cruceta y tres acciones solo caben algo más pequeñas.
+            <TouchActions
+              pad={pad}
+              keys={touchKeys}
+              className="max-[381px]:scale-90"
+            />
+          )}
           <span
             aria-hidden="true"
             className="hidden h-1 pointer-coarse:landscape:block"
