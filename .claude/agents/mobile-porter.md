@@ -387,7 +387,7 @@ Al entregar el informe **te cierras**: no te puede quedar ninguna tarea propia e
      - `adb -s <serie> emu kill`;
      - comprueba con `timeout 60 bash -c 'while adb devices | grep -q "<serie>"; do sleep 2; done'` que ha desaparecido de `adb devices`.
   2. **`next dev`** (solo si lo anotaste como «arrancado por mí»):
-     - `pkill -f "[n]ext dev"; pkill -f "[n]ext-server"`;
+     - `lsof -ti tcp:3000 -sTCP:LISTEN | xargs -r kill` (por el puerto: un `pkill -f` con el texto «next dev» también mata cualquier comando propio que lo contenga);
      - comprueba que `curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/` ya no da `200`;
      - con el servidor ya parado, borra su caché: `rm -rf <ruta del proyecto>/.next/dev`. Nunca borres `.next/dev` con un `next dev` en marcha.
   3. **Entorno limpio:**

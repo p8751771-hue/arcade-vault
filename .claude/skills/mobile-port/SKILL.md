@@ -95,7 +95,7 @@ Igual que `/skin-3d`: la auditoría vive en `specs/mobile/auditoria.md` y cada a
         - `pm trim-caches`;
         - `adb reverse --remove`;
         - `emu kill`;
-        - `pkill -f "[n]ext dev"; pkill -f "[n]ext-server"`;
+        - `lsof -ti tcp:3000 -sTCP:LISTEN | xargs -r kill` (por el puerto: un `pkill -f` con el texto «next dev» también mata cualquier comando propio que lo contenga);
         - `rm -rf .next/dev`;
         - borrar `video-tmp/`.
    3. **Qué verás en el emulador:** la ventana abierta, los círculos de los toques, las pausas de 1,5 s y el recorrido de la modalidad elegida.
