@@ -157,6 +157,7 @@ Cada paso deja la app funcionando.
 9. **Cabecera en horizontal táctil.** Con puntero táctil la cabecera del sitio usa la disposición móvil (hamburguesa, sin enlaces ni créditos) hasta 1199 px de ancho, no solo hasta 840 px: la de escritorio mide 1034 px (1116 con un nombre de sesión de 14 letras) y en un teléfono en horizontal (914 px CSS) desborda, Chrome aleja el zoom para que quepa y al volver a vertical deja la página ampliada (×1,13) y cortada. Dos variantes Tailwind en `app/globals.css` (`nav-movil` / `nav-escritorio`) sustituyen a `max-[841px]:` / `min-[841px]:` en `components/site-header.tsx`; con ratón el corte sigue en 840 px como la referencia. Verificar en el emulador: entrar en horizontal, salir del juego al menú, volver a vertical y que el zoom sea 1.
 10. **Cámara elegida tras reiniciar.** Con movimiento reducido la escena 3D arranca en GENERAL (spec 16), así que "CAMBIAR Y REINICIAR" (spec 19) hacia TERCERA o PRIMERA reiniciaba en GENERAL y la elección se perdía. Se vio en el emulador con las animaciones de Android a 0, que Chrome lee como `prefers-reduced-motion`. `components/use-view-3d.ts` recuerda la última cámara elegida a mano en la visita (`chosenCamera`) y, con movimiento reducido, `initialCamera` / `expectedCamera` la usan en vez de GENERAL; sin elección sigue siendo GENERAL. `docs/pruebas-mobile-android.md` avisa de que quitar las animaciones activa el movimiento reducido.
 11. **Radial y fin de partida en horizontal.** En horizontal en ventana la pantalla de la consola mide ~240 px y el radial (328 px fijos) se cortaba por los lados: `components/radial-menu.tsx` hace de su capa un contenedor de tamaño y el dial mide `min(328px, 100cqmin)` (el SVG escala con su `viewBox`; la elección por ángulo ya usa el centro real). En horizontal en pantalla completa el modal de fin en 3D (458 px) era más alto que la pantalla (307 px), se cortaba por arriba y tapaba VISTA 3D / MENÚ 3D: el modal lleva `max-h-full overflow-y-auto` y, con `pointer-coarse:landscape:`, en 3D va centrado y más compacto.
+12. **Panel del menú en horizontal.** Con la cabecera móvil en horizontal (paso 9) el panel de la hamburguesa mide 399 px de contenido en una pantalla de 307 px: "Iniciar Sesión" y "CRÉDITOS · 03" quedaban fuera y, al ser un panel fijo, no se podían alcanzar. El `<aside>` de `components/site-header.tsx` lleva `overflow-y-auto` y se desliza por dentro; en vertical cabe y no cambia nada.
 
 ---
 
@@ -206,6 +207,10 @@ Cada paso deja la app funcionando.
 - [x] Con puntero táctil a 914 × 307 en ventana, el radial cabe dentro de la pantalla del juego (239 px) y tocar un sector lo elige.
 - [x] En 3D en horizontal con pantalla completa, el modal de fin cabe en la pantalla (se desplaza si hace falta) y no tapa los botones de los lados; con ratón el radial sigue midiendo 328 px y el modal sigue abajo a la izquierda.
 
+**Panel del menú en horizontal**
+
+- [x] Con puntero táctil a 914 × 307 el panel del menú se desliza por dentro y se alcanzan "Iniciar Sesión" y "CRÉDITOS · 03"; en vertical a 411 × 810 el panel no tiene barra de desplazamiento.
+
 **Sin regresiones**
 
 - [x] Con teclado y ratón, en escritorio, todo funciona igual que antes: teclas, P / F / H / V / Q, imán, LADRILLOS con ratón, pantalla completa y modal de fin.
@@ -234,6 +239,7 @@ Cada paso deja la app funcionando.
 - **Sí:** con puntero táctil la cabecera usa la disposición móvil hasta 1199 px. **No:** cambiar el corte de 840 px también con ratón (la referencia manda en escritorio) ni bloquear el zoom con `maximum-scale` (rompe la accesibilidad). *(Respuesta de la persona: añadirlo al spec 20, 2026-12-05.)*
 - **Sí:** con movimiento reducido, una cámara elegida a mano se mantiene en las partidas siguientes de la visita; solo la primera escena arranca en GENERAL. **No:** ignorar el movimiento reducido ni guardar esa elección más allá de la visita (eso ya lo hace `av_camera` sin movimiento reducido). *(Respuesta de la persona: añadirlo al spec 20, 2026-12-05.)*
 - **Sí:** el radial se encoge para caber y el modal de fin en 3D se centra en horizontal táctil, aunque tape el monumento. *(Respuesta de la persona: incluirlo en el spec 20, 2026-12-05.)*
+- **Sí:** el panel del menú se desliza por dentro cuando no cabe. **No:** compactar sus enlaces en horizontal (cambia el diseño de la referencia). *(Respuesta de la persona: arreglarlo en una rama corta y anotarlo en el spec 20, 2026-12-05.)*
 ---
 
 ## Riesgos

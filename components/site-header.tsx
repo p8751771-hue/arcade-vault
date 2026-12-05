@@ -155,12 +155,14 @@ export function SiteHeader() {
         }`}
       />
 
-      {/* .av-mobile-panel: hereda 14px / 1.5 / 0.01em como en la referencia */}
+      {/* .av-mobile-panel: hereda 14px / 1.5 / 0.01em como en la referencia.
+          `overflow-y-auto`: en un teléfono en horizontal (307 px de alto) el contenido mide 399 px
+          y el panel es fijo, así que se desliza por dentro (spec 20, paso 12). */}
       <aside
         id="mobile-menu"
         aria-label="Menú"
         inert={!menuOpen}
-        className={`fixed top-0 right-0 bottom-0 z-[60] flex w-[min(320px,86vw)] flex-col gap-2 border-l border-crt-line bg-crt-surface px-5 py-6 text-[14px] leading-[1.5] tracking-[0.01em] text-crt-ink transition-transform duration-[220ms] ease-[ease] nav-escritorio:hidden ${
+        className={`fixed top-0 right-0 bottom-0 z-[60] flex w-[min(320px,86vw)] flex-col gap-2 overflow-y-auto overscroll-contain border-l border-crt-line bg-crt-surface px-5 py-6 text-[14px] leading-[1.5] tracking-[0.01em] text-crt-ink transition-transform duration-[220ms] ease-[ease] nav-escritorio:hidden ${
           menuOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
