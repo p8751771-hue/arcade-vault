@@ -32,9 +32,10 @@ export const TOUCH_PADS: Partial<Record<GameId, TouchPad>> = {
     dirs: { ArrowUp: "EMPUJE", ArrowLeft: "GIRAR", ArrowRight: "GIRAR" },
     actions: [{ code: "Space", label: "DISPARA" }],
   },
-  // `wasdAsArrows: false`: KeyA llega como KeyA (gira antihorario).
+  // `wasdAsArrows: false`: KeyA llega como KeyA (gira antihorario). ↓ mantenida
+  // es la bajada rápida (spec 12); sin etiqueta para no alargar la cruceta (spec 21).
   bloques: {
-    dirs: { ArrowLeft: "MOVER", ArrowRight: "MOVER" },
+    dirs: { ArrowLeft: "MOVER", ArrowRight: "MOVER", ArrowDown: "" },
     actions: [
       { code: "ArrowUp", label: "ROTAR" },
       { code: "KeyA", label: "ROTAR IZQ" },
