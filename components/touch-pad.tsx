@@ -39,6 +39,16 @@ export interface TouchKeys {
 
 const NONE: ReadonlySet<KeyCode> = new Set();
 
+// Vibración corta al apoyar el dedo (spec 20). Solo donde existe
+// `navigator.vibrate` (no en iPhone) y nunca con movimiento reducido, que se
+// lee en cada toque por si cambia durante la partida. Sin interruptor.
+const BUZZ_MS = 10;
+function buzz(): void {
+  if (typeof navigator.vibrate !== "function") return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  navigator.vibrate(BUZZ_MS);
+}
+
 /**
  * Estado de las teclas del gamepad. Solo pulsa con `enabled` (partida en marcha
  * y nada que la pause); al dejar de estarlo, al cambiar de partida, al perder
@@ -97,6 +107,7 @@ export function useTouchKeys(
         if (!on || !send) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
+        buzz();
         let fingers = held.current.get(code);
         if (!fingers) {
           fingers = new Set();
@@ -268,7 +279,12 @@ export function TouchCross({
           viewBox="0 0 172 172"
           className="pointer-events-none absolute inset-0 h-full w-full"
         >
-          <path d={PLUS} fill="none" stroke="var(--color-crt-ink)" strokeWidth="3" />
+          <path
+            d={PLUS}
+            fill="none"
+            stroke="var(--color-crt-ink)"
+            strokeWidth="3"
+          />
         </svg>
         {(["ArrowLeft", "ArrowRight"] as const).map((dir) =>
           pad.dirs[dir] ? (
