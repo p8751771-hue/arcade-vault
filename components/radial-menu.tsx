@@ -34,6 +34,9 @@ export interface RadialItem {
   /** Spec 19: elegirlo cambia la modalidad y reinicia la partida (pide
    *  confirmación); su rótulo lleva borde discontinuo. */
   restarts?: boolean;
+  /** Spec 20: rótulo con borde discontinuo sin reiniciar (p. ej. MODO LIBRE
+   *  deshabilitado con puntero táctil). */
+  dashed?: boolean;
 }
 
 /** Resultado de proponer una tecla nueva para el menú. */
@@ -381,9 +384,11 @@ export function RadialMenu({
                   width={w}
                   height={h}
                   fill={plate}
-                  stroke={item.restarts ? ink : undefined}
-                  strokeWidth={item.restarts ? 1.5 : undefined}
-                  strokeDasharray={item.restarts ? "3 2" : undefined}
+                  stroke={item.restarts || item.dashed ? ink : undefined}
+                  strokeWidth={item.restarts || item.dashed ? 1.5 : undefined}
+                  strokeDasharray={
+                    item.restarts || item.dashed ? "3 2" : undefined
+                  }
                 />
                 {item.active && (
                   <rect

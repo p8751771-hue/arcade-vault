@@ -46,6 +46,7 @@ import {
   FIELD_HEIGHT,
   FIELD_MIN_WIDTH,
   startGame,
+  type KeyCode,
   type RunningGame,
 } from "@/lib/arcade/engine";
 import { submitScore } from "@/lib/api";
@@ -484,12 +485,22 @@ export function PlayScreen({ game }: { game: Game }) {
       name: "Modo juego",
       active: !flying,
     },
-    {
-      action: "modo-libre",
-      label: ["MODO", "LIBRE"],
-      name: "Modo libre: volar con la partida en pausa",
-      active: flying,
-    },
+    // Spec 20: con puntero táctil no hay mando de vuelo: MODO LIBRE se
+    // deshabilita (rótulo discontinuo, "NO TÁCTIL").
+    coarse
+      ? {
+          action: "modo-libre",
+          label: ["MODO LIBRE", "NO TÁCTIL"],
+          name: "Modo libre: no disponible con pantalla táctil",
+          disabled: true,
+          dashed: true,
+        }
+      : {
+          action: "modo-libre",
+          label: ["MODO", "LIBRE"],
+          name: "Modo libre: volar con la partida en pausa",
+          active: flying,
+        },
     ...(
       [
         ["tercera", "TERCERA", "Cámara en tercera persona"],
@@ -584,10 +595,25 @@ export function PlayScreen({ game }: { game: Game }) {
     !flying &&
     !radialOpen &&
     modeChange === null;
-  const touchInput = useMemo<TouchInput | null>(
-    () => (running ? (code, down) => running.input(code, down) : null),
-    [running],
-  );
+  // Spec 20: en 3D las pulsaciones del gamepad pasan por `Scene3D.mapKey` igual
+  // que las del teclado (CULEBRA: flechas relativas a la cabeza en TERCERA y
+  // PRIMERA). Al soltar se suelta la tecla que se envió al pulsar.
+  const touchInput = useMemo<TouchInput | null>(() => {
+    if (!running) return null;
+    const sent = new Map<KeyCode, KeyCode | null>();
+    return (code, down) => {
+      if (down) {
+        const mapped = scene3d?.mapKey?.(code);
+        const target = mapped === undefined ? code : (mapped as KeyCode | null);
+        sent.set(code, target);
+        if (target) running.input(target, true);
+        return;
+      }
+      const target = sent.has(code) ? sent.get(code) : code;
+      sent.delete(code);
+      if (target) running.input(target, false);
+    };
+  }, [running, scene3d]);
   const touchKeys = useTouchKeys(touchInput, touchEnabled);
   const hasActions = (pad?.actions.length ?? 0) > 0;
   // Carcasa de la consola: rejilla que ocupa la pantalla del móvil. En
