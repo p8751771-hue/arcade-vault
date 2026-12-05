@@ -56,6 +56,27 @@ export function useFullscreen<T extends HTMLElement>(): {
     };
   }, []);
 
+  // Spec 20: con puntero táctil, la pantalla completa se bloquea en horizontal
+  // y se desbloquea al salir. `lock` / `unlock` no existen en todos los
+  // navegadores (iPhone) y pueden rechazar: se ignora y el juego sigue.
+  useEffect(() => {
+    if (!active || !window.matchMedia("(pointer: coarse)").matches) return;
+    const orientation = screen.orientation as
+      | (ScreenOrientation & {
+          lock?: (orientation: string) => Promise<void>;
+          unlock?: () => void;
+        })
+      | undefined;
+    orientation?.lock?.("landscape").catch(() => {});
+    return () => {
+      try {
+        orientation?.unlock?.();
+      } catch {
+        // Sin soporte: no hay nada que desbloquear.
+      }
+    };
+  }, [active]);
+
   // Wake Lock: pedido al entrar, liberado al salir o al desmontar. El navegador
   // lo suelta al ocultar la pestaña, así que se repite al volver a verla.
   // Sin soporte o con rechazo no pasa nada: la pantalla completa sigue igual.

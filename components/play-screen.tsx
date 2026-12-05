@@ -13,6 +13,7 @@ import {
 import { MagnetDialog } from "@/components/magnet/magnet-dialog";
 import { MagnetLayer } from "@/components/magnet/magnet-layer";
 import { useSession } from "@/components/session-provider";
+import { useCoarsePointer } from "@/components/use-coarse-pointer";
 import { useFullscreen } from "@/components/use-fullscreen";
 import { GameHelpDialog } from "@/components/game-help-dialog";
 import {
@@ -219,6 +220,10 @@ export function PlayScreen({ game }: { game: Game }) {
 
   // Juego real (canvas) o placeholder: lo decide el registro, no este componente.
   const factory = ARCADE_GAMES[game.id];
+  // Spec 20: gamepad táctil (variante C, consola portátil). Solo los juegos con
+  // entrada en `TOUCH_PADS`; la disposición de consola solo se aplica con
+  // puntero táctil (`pointer-coarse:`), así que con ratón la cabina no cambia.
+  const pad = factory ? TOUCH_PADS[game.id] : undefined;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runningRef = useRef<RunningGame | null>(null);
   // Spec 16: la partida en marcha también como estado (la vista 3D se crea para
@@ -279,6 +284,29 @@ export function PlayScreen({ game }: { game: Game }) {
 
   useEffect(() => clearSaveTimers, [clearSaveTimers]);
 
+  // Spec 20: en pantalla completa con la consola, el campo toma la proporción
+  // del hueco de la pantalla (la celda menos el bisel de 26 px y, en vertical,
+  // el rótulo de 24 px), no la de la ventana: así los agarres no lo tapan.
+  const coarse = useCoarsePointer();
+  const cellRef = useRef<HTMLDivElement>(null);
+  const screenAspect = useCallback((): number => {
+    const cell = cellRef.current;
+    if (document.fullscreenElement && pad && coarse && cell) {
+      const box = cell.getBoundingClientRect();
+      const title = window.matchMedia("(orientation: portrait)").matches
+        ? 24
+        : 0;
+      const w = box.width - 26;
+      const h = box.height - 26 - title;
+      if (w > 0 && h > 0) return w / h;
+    }
+    return currentAspect();
+  }, [pad, coarse]);
+  const screenAspectRef = useRef(screenAspect);
+  useEffect(() => {
+    screenAspectRef.current = screenAspect;
+  }, [screenAspect]);
+
   // Canvas → React: el juego vive dentro del canvas y avisa de sus cambios. Se
   // arranca al terminar la carga y se destruye al reiniciar o al salir.
   const loaded = phase !== "loading";
@@ -302,7 +330,7 @@ export function PlayScreen({ game }: { game: Game }) {
       field: (w, h) => setField({ w, h }),
     });
     // Una partida nueva en pantalla completa debe empezar ya con el campo ancho.
-    running.setScreenAspect(currentAspect());
+    running.setScreenAspect(screenAspectRef.current());
     runningRef.current = running;
     // Spec 13: un juego que usa el ratón no tiene imán.
     setUsesPointer(running.usesPointer);
@@ -547,11 +575,7 @@ export function PlayScreen({ game }: { game: Game }) {
     );
   }, [phase, magnet, helpOpen, flying, radialOpen, modeChange]);
 
-  // Spec 20: gamepad táctil (variante C, consola portátil). Solo los juegos con
-  // entrada en `TOUCH_PADS`; la disposición de consola solo se aplica con
-  // puntero táctil (`pointer-coarse:`), así que con ratón la cabina no cambia.
-  const pad = factory ? TOUCH_PADS[game.id] : undefined;
-  // Solo pulsa con la partida en marcha y sin nada que la pause: el motor sí
+  // Spec 20: el gamepad solo pulsa con la partida en marcha y sin nada que la pause: el motor sí
   // registraría teclas en pausa.
   const touchEnabled =
     phase === "running" &&
@@ -567,13 +591,14 @@ export function PlayScreen({ game }: { game: Game }) {
   const touchKeys = useTouchKeys(touchInput, touchEnabled);
   const hasActions = (pad?.actions.length ?? 0) > 0;
   // Carcasa de la consola: rejilla que ocupa la pantalla del móvil. En
-  // vertical: cabecera, pantalla, cruceta + acciones y píldoras.
+  // vertical: cabecera, pantalla, cruceta + acciones y píldoras; en
+  // horizontal: agarre izquierdo, pantalla y agarre derecho.
   const consoleLayout = pad
     ? `pointer-coarse:m-1.5 pointer-coarse:grid pointer-coarse:h-[calc(100svh_-_12px)] pointer-coarse:min-h-0 pointer-coarse:items-center pointer-coarse:gap-2 pointer-coarse:rounded-[26px] pointer-coarse:border-[3px] pointer-coarse:border-crt-ink pointer-coarse:bg-crt-surface pointer-coarse:p-3 pointer-coarse:grid-cols-[1fr_1fr] pointer-coarse:grid-rows-[auto_minmax(0,1fr)_auto_auto] ${
         hasActions
           ? "pointer-coarse:[grid-template-areas:'head_head'_'screen_screen'_'left_right'_'foot_foot']"
           : "pointer-coarse:[grid-template-areas:'head_head'_'screen_screen'_'left_left'_'foot_foot']"
-      }`
+      } pointer-coarse:landscape:grid-cols-[auto_minmax(0,1fr)_auto] pointer-coarse:landscape:grid-rows-[minmax(0,1fr)] pointer-coarse:landscape:gap-3 pointer-coarse:landscape:p-2.5 pointer-coarse:landscape:[grid-template-areas:'left_screen_right']`
     : "";
 
   // React → Canvas: la proporción de la pantalla. Se recalcula al entrar y salir
@@ -581,12 +606,12 @@ export function PlayScreen({ game }: { game: Game }) {
   // navegador aún no ha cambiado el tamaño de la ventana, así que el aviso
   // definitivo llega con el evento `resize`.
   useEffect(() => {
-    const apply = () => runningRef.current?.setScreenAspect(currentAspect());
+    const apply = () => runningRef.current?.setScreenAspect(screenAspect());
     apply();
     if (!fullscreen) return;
     window.addEventListener("resize", apply);
     return () => window.removeEventListener("resize", apply);
-  }, [fullscreen]);
+  }, [fullscreen, screenAspect]);
 
   // Spec 12: un juego puede pedir que entrar o salir de pantalla completa pause
   // la partida en marcha (`pauseOnScreenChange`). Se escucha el mismo evento del
@@ -715,6 +740,68 @@ export function PlayScreen({ game }: { game: Game }) {
       }
     }, TYPING_MS);
   };
+
+  // Spec 20: botones de la consola. Cada uno se pinta en la cabecera / el pie
+  // (vertical) y en un agarre (horizontal); el CSS muestra solo uno.
+  const consoleHelp = help && (
+    <button
+      type="button"
+      onClick={toggleHelp}
+      aria-label="Ayuda del juego"
+      aria-haspopup="dialog"
+      className="h-12 w-12 cursor-pointer border-2 border-crt-ink bg-transparent font-pixel text-[14px] text-crt-ink active:bg-crt-ink active:text-crt-invert"
+    >
+      ?
+    </button>
+  );
+  const consoleExit = (
+    <Link
+      href={`/juegos/${game.id}`}
+      className="flex h-12 items-center border-2 border-crt-ink bg-transparent px-3.5 font-pixel text-[9px] text-crt-ink no-underline active:bg-crt-ink active:text-crt-invert"
+    >
+      SALIR
+    </Link>
+  );
+  const consolePause = (
+    <ConsolePill onClick={togglePause}>
+      {phase === "paused" ? "REANUDAR" : "PAUSA"}
+    </ConsolePill>
+  );
+  const consoleScreen = canFullscreen && (
+    <ConsolePill onClick={toggleFullscreen}>
+      {fullscreen ? "VENTANA" : "PANTALLA"}
+    </ConsolePill>
+  );
+  const console3d = (
+    <>
+      {has3d && (
+        <button
+          type="button"
+          onClick={toggleView}
+          disabled={!available3d}
+          aria-pressed={available3d ? want3d : undefined}
+          className={`h-12 border-2 border-crt-ink px-3 font-pixel text-[8px] ${
+            want3d
+              ? "bg-crt-ink text-crt-invert"
+              : "bg-transparent text-crt-ink"
+          } ${available3d ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}
+        >
+          {available3d ? "VISTA 3D" : "3D NO DISPONIBLE"}
+        </button>
+      )}
+      {in3d && (
+        <button
+          type="button"
+          onClick={() => openRadial(false)}
+          aria-haspopup="menu"
+          aria-label="Herramientas 3D"
+          className="h-12 cursor-pointer border-2 border-crt-ink bg-transparent px-3 font-pixel text-[8px] text-crt-ink active:bg-crt-ink active:text-crt-invert"
+        >
+          MENÚ 3D
+        </button>
+      )}
+    </>
+  );
 
   return (
     <main
@@ -852,31 +939,16 @@ export function PlayScreen({ game }: { game: Game }) {
         </div>
       )}
 
-      {/* Spec 20: cabecera de la consola (solo con puntero táctil) */}
+      {/* Spec 20: cabecera de la consola (solo con puntero táctil y en vertical) */}
       {pad && (
-        <div className="hidden w-full min-w-0 flex-col gap-1 [grid-area:head] pointer-coarse:flex">
+        <div className="hidden w-full min-w-0 flex-col gap-1 [grid-area:head] pointer-coarse:flex pointer-coarse:landscape:hidden">
           <div className="flex items-center justify-between gap-2">
             <span className="font-pixel text-[10px] text-crt-ink">
               ARCADE VAULT
             </span>
             <span className="flex gap-2">
-              {help && (
-                <button
-                  type="button"
-                  onClick={toggleHelp}
-                  aria-label="Ayuda del juego"
-                  aria-haspopup="dialog"
-                  className="h-12 w-12 cursor-pointer border-2 border-crt-ink bg-transparent font-pixel text-[14px] text-crt-ink active:bg-crt-ink active:text-crt-invert"
-                >
-                  ?
-                </button>
-              )}
-              <Link
-                href={`/juegos/${game.id}`}
-                className="flex h-12 items-center border-2 border-crt-ink bg-transparent px-3.5 font-pixel text-[9px] text-crt-ink no-underline active:bg-crt-ink active:text-crt-invert"
-              >
-                SALIR
-              </Link>
+              {consoleHelp}
+              {consoleExit}
             </span>
           </div>
           <div className="truncate text-center font-pixel text-[7px] leading-[1.6] text-crt-ink-2">
@@ -889,6 +961,7 @@ export function PlayScreen({ game }: { game: Game }) {
       {/* Spec 20: con la consola, la pantalla ocupa su celda y se ajusta a ella
           (consultas de contenedor); sin ella, esta caja no existe para el layout. */}
       <div
+        ref={cellRef}
         className={
           pad
             ? "contents pointer-coarse:flex pointer-coarse:h-full pointer-coarse:min-h-0 pointer-coarse:w-full pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:[container-type:size] pointer-coarse:[grid-area:screen]"
@@ -1091,6 +1164,20 @@ export function PlayScreen({ game }: { game: Game }) {
                 VENTANA
               </button>
             )}
+            {/* Spec 20: en horizontal en ventana se juega igual; este aviso
+                invita a la pantalla completa (toca 48 px de alto). Abajo:
+                arriba el canvas dibuja la puntuación y el nivel. */}
+            {pad && canFullscreen && !fullscreen && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className="absolute inset-x-0 bottom-0 z-10 mx-auto hidden h-12 w-fit cursor-pointer items-end justify-center bg-transparent pointer-coarse:landscape:flex"
+              >
+                <span className="mb-1 border-2 border-crt-ink bg-crt-surface px-2 py-1 font-pixel text-[7px] text-crt-ink active:bg-crt-ink active:text-crt-invert">
+                  TOCA: PANTALLA COMPLETA
+                </span>
+              </button>
+            )}
           </div>
           {pad && (
             <div className="hidden justify-center pt-2 pointer-coarse:portrait:flex">
@@ -1126,56 +1213,48 @@ export function PlayScreen({ game }: { game: Game }) {
         </div>
       </div>
 
-      {/* Spec 20: gamepad táctil, variante C (consola portátil). Cruceta y
-          botones A / B / X; oculto con el modal de fin. */}
-      {pad && phase !== "over" && (
-        <>
-          <div className="hidden justify-self-center [grid-area:left] pointer-coarse:block">
-            <TouchCross pad={pad} keys={touchKeys} />
+      {/* Spec 20: gamepad táctil, variante C (consola portátil). En vertical,
+          cruceta y A / B / X bajo la pantalla; en horizontal, en los agarres de
+          los lados con las píldoras. Oculto con el modal de fin. */}
+      {pad && (
+        <div className="hidden flex-col items-center justify-center gap-1 justify-self-center [grid-area:left] [--cross:172px] pointer-coarse:flex pointer-coarse:landscape:h-full pointer-coarse:landscape:justify-between pointer-coarse:landscape:[--cross:148px]">
+          <div className="hidden w-full flex-col items-start gap-0.5 pointer-coarse:landscape:flex">
+            <span className="font-pixel text-[8px] text-crt-ink">
+              ARCADE VAULT
+            </span>
+            {consolePause}
           </div>
-          {hasActions && (
-            <div className="hidden justify-self-center [grid-area:right] pointer-coarse:block">
-              <TouchActions pad={pad} keys={touchKeys} />
-            </div>
-          )}
-        </>
+          {phase !== "over" && <TouchCross pad={pad} keys={touchKeys} />}
+          <div className="hidden gap-1.5 pointer-coarse:landscape:flex">
+            {console3d}
+          </div>
+        </div>
       )}
       {pad && (
-        <div className="hidden w-full flex-wrap items-center justify-center gap-x-2 [grid-area:foot] pointer-coarse:flex">
-          <ConsolePill onClick={togglePause}>
-            {phase === "paused" ? "REANUDAR" : "PAUSA"}
-          </ConsolePill>
-          {canFullscreen && (
-            <ConsolePill onClick={toggleFullscreen}>
-              {fullscreen ? "VENTANA" : "PANTALLA"}
-            </ConsolePill>
-          )}
-          {has3d && (
-            <button
-              type="button"
-              onClick={toggleView}
-              disabled={!available3d}
-              aria-pressed={available3d ? want3d : undefined}
-              className={`h-12 border-2 border-crt-ink px-3 font-pixel text-[8px] ${
-                want3d
-                  ? "bg-crt-ink text-crt-invert"
-                  : "bg-transparent text-crt-ink"
-              } ${available3d ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}
-            >
-              {available3d ? "VISTA 3D" : "3D NO DISPONIBLE"}
-            </button>
-          )}
-          {in3d && (
-            <button
-              type="button"
-              onClick={() => openRadial(false)}
-              aria-haspopup="menu"
-              aria-label="Herramientas 3D"
-              className="h-12 cursor-pointer border-2 border-crt-ink bg-transparent px-3 font-pixel text-[8px] text-crt-ink active:bg-crt-ink active:text-crt-invert"
-            >
-              MENÚ 3D
-            </button>
-          )}
+        <div
+          className={`hidden flex-col items-center justify-center gap-1 justify-self-center [grid-area:right] pointer-coarse:flex pointer-coarse:landscape:h-full pointer-coarse:landscape:justify-between ${
+            hasActions ? "" : "pointer-coarse:portrait:hidden"
+          }`}
+        >
+          <div className="hidden flex-col items-end gap-0.5 pointer-coarse:landscape:flex">
+            <span className="flex gap-1.5">
+              {consoleHelp}
+              {consoleExit}
+            </span>
+            {consoleScreen}
+          </div>
+          {phase !== "over" && <TouchActions pad={pad} keys={touchKeys} />}
+          <span
+            aria-hidden="true"
+            className="hidden h-1 pointer-coarse:landscape:block"
+          />
+        </div>
+      )}
+      {pad && (
+        <div className="hidden w-full flex-wrap items-center justify-center gap-x-2 [grid-area:foot] pointer-coarse:flex pointer-coarse:landscape:hidden">
+          {consolePause}
+          {consoleScreen}
+          {console3d}
           {!has3d && (
             <span
               aria-hidden="true"
