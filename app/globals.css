@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* Cabecera móvil / escritorio (spec 20, paso 9). Con ratón el corte es el de la
+   referencia (≤ 840 px). Con puntero táctil la móvil llega hasta 1199 px: la de
+   escritorio mide ~1034 px (1116 con un nombre de 14 letras) y en un teléfono en horizontal desbordaba, y Chrome
+   dejaba la página ampliada al volver a vertical. */
+@custom-variant nav-movil {
+  @media (max-width: 840px), (pointer: coarse) and (max-width: 1199px) {
+    @slot;
+  }
+}
+@custom-variant nav-escritorio {
+  @media (min-width: 841px) and (not (pointer: coarse)), (min-width: 1200px) {
+    @slot;
+  }
+}
+
 /* ==========================================================================
    ARCADE VAULT — tema global
    Maquetación: /references (Arcade Vault.dc.html y home-about/).
@@ -51,8 +66,12 @@
   --animate-crt-roll: crt-roll 8s linear infinite;
 
   @keyframes crt-roll {
-    from { transform: translateY(-18vh); }
-    to { transform: translateY(100vh); }
+    from {
+      transform: translateY(-18vh);
+    }
+    to {
+      transform: translateY(100vh);
+    }
   }
   /* Landing */
   --animate-fade-up: fade-up 240ms ease-out;
@@ -65,45 +84,98 @@
   --animate-shake: shake 0.4s;
 
   @keyframes px-blink {
-    50% { opacity: 0.2; }
+    50% {
+      opacity: 0.2;
+    }
   }
   @keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    20% { transform: translateX(-6px); }
-    40% { transform: translateX(6px); }
-    60% { transform: translateX(-4px); }
-    80% { transform: translateX(4px); }
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20% {
+      transform: translateX(-6px);
+    }
+    40% {
+      transform: translateX(6px);
+    }
+    60% {
+      transform: translateX(-4px);
+    }
+    80% {
+      transform: translateX(4px);
+    }
   }
 
   @keyframes tick-in {
-    from { opacity: 0; transform: translateX(-8px); }
-    to { opacity: 1; transform: none; }
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
   @keyframes fade-up {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
   @keyframes float {
-    0%, 100% { transform: translateY(0) rotate(-2deg); }
-    50% { transform: translateY(-14px) rotate(2deg); }
+    0%,
+    100% {
+      transform: translateY(0) rotate(-2deg);
+    }
+    50% {
+      transform: translateY(-14px) rotate(2deg);
+    }
   }
   @keyframes bounce-soft {
-    50% { transform: translateY(6px); }
+    50% {
+      transform: translateY(6px);
+    }
   }
   @keyframes btn-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 transparent, inset 0 0 0 0 transparent; }
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 0 transparent,
+        inset 0 0 0 0 transparent;
+    }
     50% {
-      box-shadow: 0 0 0 3px rgb(0 0 0 / 0.35), inset 0 0 0 2px rgb(0 0 0 / 0.25);
+      box-shadow:
+        0 0 0 3px rgb(0 0 0 / 0.35),
+        inset 0 0 0 2px rgb(0 0 0 / 0.25);
     }
   }
 
   @keyframes flicker {
-    0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
-    20%, 24%, 55% { opacity: 0.3; }
+    0%,
+    19%,
+    21%,
+    23%,
+    25%,
+    54%,
+    56%,
+    100% {
+      opacity: 1;
+    }
+    20%,
+    24%,
+    55% {
+      opacity: 0.3;
+    }
   }
   /* Spec 04: el pulso del botón JUGAR AHORA es un contorno negro, sin brillo amarillo */
   @keyframes pulse-coin {
-    0%, 100% {
+    0%,
+    100% {
       box-shadow: 0 0 0 0 rgb(0 0 0 / 0.35);
       transform: scale(1);
     }
@@ -113,26 +185,52 @@
     }
   }
   @keyframes fade-slide {
-    from { opacity: 0; transform: translateX(26px); }
-    to { opacity: 1; transform: none; }
+    from {
+      opacity: 0;
+      transform: translateX(26px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
   @keyframes row-in {
-    from { opacity: 0; transform: translateX(-34px); }
-    to { opacity: 1; transform: none; }
+    from {
+      opacity: 0;
+      transform: translateX(-34px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
   @keyframes blink {
-    50% { opacity: 0; }
+    50% {
+      opacity: 0;
+    }
   }
   @keyframes px-spin {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
   @keyframes wipe {
-    from { transform: translateY(-100%); }
-    to { transform: translateY(100%); }
+    from {
+      transform: translateY(-100%);
+    }
+    to {
+      transform: translateY(100%);
+    }
   }
   @keyframes modal-in {
-    from { opacity: 0; transform: scale(0.88); }
-    to { opacity: 1; transform: none; }
+    from {
+      opacity: 0;
+      transform: scale(0.88);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 }
 
@@ -214,7 +312,8 @@ input[type="search"]::-webkit-search-cancel-button {
   width: 14px;
   height: 14px;
   cursor: pointer;
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'><path fill='black' d='M0 0h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h-1v-1h-1v-1h-1v-1h-1v1h-1v1h-1v1h-1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1z'/></svg>") center / contain no-repeat;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'><path fill='black' d='M0 0h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h-1v-1h-1v-1h-1v-1h-1v1h-1v1h-1v1h-1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1z'/></svg>")
+    center / contain no-repeat;
 }
 
 /* En @layer base: es solo el color por defecto; las utilidades (text-crt-ink-2, …) deben poder ganarle */
@@ -256,7 +355,11 @@ body::after {
 /* Viñeta: bordes ligeramente más oscuros, como el cristal curvo de un CRT */
 html::before {
   inset: 0;
-  background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.12) 100%);
+  background: radial-gradient(
+    ellipse at center,
+    transparent 55%,
+    rgb(0 0 0 / 0.12) 100%
+  );
 }
 
 /* Scanlines fijas: 1 px oscuro cada 3 px */
@@ -387,7 +490,10 @@ body::after {
     background: var(--color-crt-surface);
     color: var(--color-crt-ink);
     border: 2px solid var(--color-crt-line);
-    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+    transition:
+      background-color 0.2s,
+      color 0.2s,
+      border-color 0.2s;
   }
   .card-crt:hover,
   .card-crt:focus-visible {
@@ -432,8 +538,18 @@ body::after {
     background: transparent;
     border: 1px solid var(--color-crt-ink);
     cursor: pointer;
-    transition: transform 80ms ease, background-color 160ms ease, color 160ms;
-    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    transition:
+      transform 80ms ease,
+      background-color 160ms ease,
+      color 160ms;
+    clip-path: polygon(
+      8px 0,
+      100% 0,
+      100% calc(100% - 8px),
+      calc(100% - 8px) 100%,
+      0 100%,
+      0 8px
+    );
   }
   .btn-cut::before {
     content: "";
@@ -472,7 +588,9 @@ body::after {
      prefers-reduced-motion nada queda oculto. Los ítems escalonan solo la opacidad
      con --reveal-delay. */
   [data-reveal] {
-    transition: opacity 600ms ease, transform 600ms ease;
+    transition:
+      opacity 600ms ease,
+      transform 600ms ease;
   }
   [data-reveal="armed"] {
     opacity: 0;
