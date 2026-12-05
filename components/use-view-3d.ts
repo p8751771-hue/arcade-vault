@@ -83,12 +83,20 @@ function toRows(entries: ScoreEntry[], saved: SavedScore | null): RankingRow[] {
 }
 
 /**
+ * Spec 20, paso 10: la última cámara elegida a mano en esta visita. Con
+ * movimiento reducido la primera escena arranca en GENERAL (spec 16), pero una
+ * elección explícita se respeta en las partidas siguientes: si no, "CAMBIAR Y
+ * REINICIAR" (spec 19) reiniciaba en GENERAL y la cámara elegida se perdía.
+ */
+let chosenCamera: CameraKind | null = null;
+
+/**
  * Spec 19: la cámara con la que arrancará la escena antes de que cargue (la de
  * `initialCamera` sin conocer aún sus cámaras), para saber la modalidad de la
  * partida desde el primer cuadro. Solo en el cliente.
  */
 export function expectedCamera(): CameraKind {
-  if (reducedMotion()) return "general";
+  if (reducedMotion()) return chosenCamera ?? "general";
   const remembered = readCamera();
   return remembered === "general" ||
     remembered === "tercera" ||
@@ -100,7 +108,9 @@ export function expectedCamera(): CameraKind {
 function initialCamera(cameras: readonly CameraInfo[]): CameraKind {
   const has = (kind: CameraKind | null) =>
     !!kind && cameras.some((c) => c.kind === kind);
-  if (reducedMotion()) return "general";
+  if (reducedMotion()) {
+    return chosenCamera && has(chosenCamera) ? chosenCamera : "general";
+  }
   const remembered = readCamera();
   if (has(remembered)) return remembered as CameraKind;
   return has("tercera") ? "tercera" : cameras[0].kind;
@@ -288,6 +298,7 @@ export function useView3D({
       if (!scene || !scene.cameras.some((c) => c.kind === kind)) return;
       scene.setCamera(kind);
       saveCamera(kind);
+      chosenCamera = kind;
       setCamera(kind);
       setFlying(false);
     },

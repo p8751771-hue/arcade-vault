@@ -1,0 +1,167 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#748c7d;overflow:hidden}canvas{display:block}</style></head><body>
+<canvas id="c"></canvas>
+<script>
+// Gamepad táctil (spec 20) · imágenes de propuesta. Solo los 6 tonos de la marca (spec 04).
+// ?img=1..6 → 1 A vertical · 2 A horizontal · 3 B vertical · 4 B horizontal · 5 C vertical · 6 C horizontal.
+// Vertical 390×844 y horizontal 844×390 (px CSS de un móvil), dibujado a ×devicePixelRatio.
+const INK="#000000",INK2="#0e1511",LINE="#2f3b34",SCREEN="#6e8677",BG="#748c7d",SURF="#8aa293";
+const GLASS="rgba(138,162,147,0.45)",GLASS_ON="rgba(0,0,0,0.72)";
+const F=(s)=>`${s}px "Press Start 2P", monospace`;
+const N=Math.min(6,Math.max(1,Number(new URLSearchParams(location.search).get("img")||"1")));
+const VERT=N%2===1, W=VERT?390:844, H=VERT?844:390, DPR=window.devicePixelRatio||1;
+const cv=document.getElementById("c");cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+"px";cv.style.height=H+"px";
+const x=cv.getContext("2d");x.scale(DPR,DPR);
+
+// ─────────── Primitivas ───────────
+function t(s,px,py,sz,col=INK,al="left"){x.font=F(sz);x.fillStyle=col;x.textAlign=al;x.textBaseline="middle";x.fillText(s,px,py)}
+function rect(bx,by,w,h,fill,stroke,lw=2,dash=null){if(fill){x.fillStyle=fill;x.fillRect(bx,by,w,h)}
+  if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.setLineDash(dash||[]);x.strokeRect(bx+lw/2,by+lw/2,w-lw,h-lw);x.setLineDash([])}}
+function circle(cx,cy,r,fill,stroke,lw=3,dash=null){x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);if(fill){x.fillStyle=fill;x.fill()}
+  if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.setLineDash(dash||[]);x.stroke();x.setLineDash([])}}
+function rrect(bx,by,w,h,r,fill,stroke,lw=2){x.beginPath();x.roundRect(bx,by,w,h,r);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.stroke()}}
+// Flecha como triángulo (Press Start 2P no trae flechas).
+function tri(cx,cy,dir,s,col){const a={up:-Math.PI/2,down:Math.PI/2,left:Math.PI,right:0}[dir];x.beginPath();
+  for(let i=0;i<3;i++){const b=a+i*2*Math.PI/3;const r=i?s*0.75:s;x.lineTo(cx+Math.cos(b)*r,cy+Math.sin(b)*r)}x.closePath();x.fillStyle=col;x.fill()}
+// Dedo apoyado: círculo discontinuo (dos toques a la vez = multitáctil).
+function finger(cx,cy,r=22,col=SURF){circle(cx,cy,r,null,col,2,[4,4]);circle(cx,cy,3,col,null)}
+
+// Botón de la botonera. o: {on, glass, round, dashed, sub}
+function pad(bx,by,w,h,o={}){
+  const fill=o.dashed?null:o.on?(o.glass?GLASS_ON:INK):(o.glass?GLASS:SURF);
+  const txt=o.on?SURF:INK;
+  if(o.round){const r=Math.min(w,h)/2;circle(bx+r,by+r,r-1.5,fill,INK,3,o.dashed?[6,5]:null)}
+  else rect(bx,by,w,h,fill,INK,o.glass?2:3,o.dashed?[6,5]:null);
+  const cx=bx+w/2,cy=by+h/2;
+  if(o.arrow)tri(cx,o.sub?cy-7:cy,o.arrow,o.size||11,txt);
+  if(o.label)t(o.label,cx,o.sub&&!o.arrow?cy-7:cy,o.lsz||10,txt,"center");
+  if(o.sub)t(o.sub,cx,cy+(o.arrow?14:9),7,txt,"center");
+}
+// Cruceta de botones sueltos (A, B). Solo los botones declarados; el hueco sin uso va discontinuo.
+function cross(cx,cy,s,o={}){const g=o.gap??6,h=s/2;
+  pad(cx-h,cy-s-g-h,s,s,{arrow:"up",sub:"EMPUJE",on:o.upOn,glass:o.glass});
+  pad(cx-s-g-h,cy-h,s,s,{arrow:"left",sub:"GIRAR",glass:o.glass});
+  pad(cx+g+h,cy-h,s,s,{arrow:"right",sub:"GIRAR",glass:o.glass});
+  pad(cx-h,cy+g+h,s,s,{dashed:true});
+  if(o.upOn)finger(cx,cy-s-g+s*0.28,14);
+}
+
+// ─────────── Escena de ASTEROIDES en el canvas ───────────
+function game(bx,by,w,h,border=true){
+  rect(bx,by,w,h,SCREEN,null);x.save();x.beginPath();x.rect(bx,by,w,h);x.clip();
+  const k=h/480;const P=(px,py)=>[bx+px*k,by+py*k];
+  x.strokeStyle=INK;x.lineWidth=Math.max(1.5,2*k);x.lineJoin="round";
+  const rock=(cx,cy,r,seed)=>{x.beginPath();for(let i=0;i<10;i++){const a=i/10*Math.PI*2,rr=r*(0.72+0.28*Math.abs(Math.sin(seed*7+i*2.3)));
+    const [px,py]=P(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr);i?x.lineTo(px,py):x.moveTo(px,py)}x.closePath();x.stroke()};
+  const fw=w/k;
+  rock(fw*0.18,120,46,1);rock(fw*0.82,90,30,2);rock(fw*0.75,360,52,3);rock(fw*0.22,390,22,4);rock(fw*0.55,70,18,5);rock(fw*0.08,260,26,6);
+  // Nave con empuje (↑ pulsado) apuntando arriba-derecha y dos balas (DISPARA pulsado).
+  const sx=fw*0.48,sy=250,a=-Math.PI/3;const pt=(r,da)=>P(sx+Math.cos(a+da)*r,sy+Math.sin(a+da)*r);
+  x.beginPath();[pt(18,0),pt(14,2.5),pt(7,Math.PI),pt(14,-2.5)].forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.stroke();
+  x.beginPath();[pt(9,Math.PI-0.45),pt(20,Math.PI),pt(9,Math.PI+0.45)].forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.stroke();
+  x.fillStyle=INK;[[40],[78]].forEach(([d])=>{const [px,py]=P(sx+Math.cos(a)*d,sy+Math.sin(a)*d);x.fillRect(px-2,py-2,4,4)});
+  // HUD dibujado por el propio juego.
+  const hs=Math.max(7,Math.round(12*k));t("004500",bx+10,by+16,hs);t("NIVEL 2",bx+w-10,by+16,hs,INK,"right");
+  for(let i=0;i<3;i++){const lx=bx+12+i*16,ly=by+38;x.beginPath();x.moveTo(lx+5,ly-7);x.lineTo(lx+10,ly+6);x.lineTo(lx,ly+6);x.closePath();x.lineWidth=1.5;x.stroke()}
+  x.restore();if(border)rect(bx,by,w,h,null,INK,2);
+}
+// Marcadores del HUD de React (borde crt-line, etiqueta crt-ink-2).
+function hud(bx,by,w,h,label,value,vs=12){rect(bx,by,w,h,SURF,LINE,2);t(label,bx+8,by+12,6,INK2);t(value,bx+8,by+h-14,vs)}
+function modeBox(bx,by,w,h){rect(bx,by,w,h,SURF,LINE,2);t("MODALIDAD",bx+8,by+12,6,INK2);t("2D",bx+8,by+h-14,10);
+  for(let i=0;i<4;i++)rect(bx+34+i*9,by+h-19,7,7,i<1?INK:null,INK,1.5)}
+function btn(bx,by,w,h,label,sz=8,o={}){rect(bx,by,w,h,o.glass?GLASS:o.on?INK:null,INK,2);t(label,bx+w/2,by+h/2+1,sz,o.on?SURF:INK,"center")}
+
+// ─────────── A · CLÁSICA ───────────
+function aVertical(){
+  hud(14,14,124,46,"PUNTUACIÓN","004500");hud(146,14,60,46,"VIDAS","3");hud(214,14,60,46,"NIVEL","2");modeBox(282,14,94,46);
+  btn(14,68,40,36,"?",12);btn(62,68,170,36,"PANTALLA COMPLETA",8);btn(240,68,72,36,"PAUSA",8);btn(320,68,56,36,"SALIR",8);
+  rect(14,116,362,362,SURF,INK,3);game(22,124,346,346);
+  // Botonera opaca bajo el canvas.
+  rect(14,494,362,300,SURF,INK,3);t("MANDO · ASTEROIDES",28,512,7,INK2);
+  cross(122,650,62,{upOn:true});
+  pad(232,566,130,166,{label:"DISPARA",lsz:12,sub:"ESPACIO",on:true});finger(297,692,18);
+  t("MANTÉN PULSADO · VARIOS DEDOS",195,770,7,INK2,"center");
+  t("A · CLÁSICA · VERTICAL",195,822,7,INK2,"center");
+}
+function aHorizontal(){
+  // Pantalla completa: solo canvas + botonera a los lados (columnas opacas).
+  rect(0,0,184,H,SURF,null);rect(660,0,184,H,SURF,null);x.fillStyle=INK;x.fillRect(182,0,3,H);x.fillRect(659,0,3,H);
+  game(194,10,456,354);
+  t("MANDO",14,22,7,INK2);cross(92,232,52,{upOn:true,gap:5});
+  btn(674,12,74,32,"PAUSA",7);btn(756,12,76,32,"VENTANA",7);
+  pad(682,148,140,140,{label:"DISPARA",lsz:11,sub:"ESPACIO",on:true});finger(752,250,22);
+  t("A · CLÁSICA · HORIZONTAL",422,H-12,6,INK2,"center");
+}
+
+// ─────────── B · OVERLAY TRANSLÚCIDO ───────────
+function bVertical(){
+  // Canvas a todo el ancho; los controles flotan encima, translúcidos, sobre las esquinas de abajo.
+  rect(0,0,W,H,BG,null);
+  btn(10,12,120,30,"004500 · NV 2",7,{glass:true});btn(138,12,52,30,"2D",7,{glass:true});
+  btn(214,12,74,30,"PAUSA",7,{glass:true});btn(296,12,84,30,"COMPLETA",7,{glass:true});
+  game(0,120,390,390,false);x.fillStyle=INK;x.fillRect(0,118,390,2);x.fillRect(0,510,390,2);
+  cross(98,520,58,{upOn:true,glass:true,gap:5});
+  pad(238,420,126,126,{round:true,label:"DISPARA",lsz:10,on:true,glass:true});finger(301,515,20);
+  t("CONTROLES TRANSLÚCIDOS (45 %)",195,690,7,INK2,"center");t("ENCIMA DEL CANVAS",195,710,7,INK2,"center");
+  t("B · OVERLAY · VERTICAL",195,822,7,INK2,"center");
+}
+function bHorizontal(){
+  // Pantalla completa: canvas panorámico (spec 09) con bandas a los lados y controles encima.
+  rect(0,0,W,H,BG,null);game(75,0,694,390,false);x.fillStyle=INK;x.fillRect(73,0,2,H);x.fillRect(769,0,2,H);
+  btn(5,10,64,30,"PAUSA",7,{glass:true});btn(775,10,64,30,"VENTANA",6,{glass:true});
+  cross(110,272,52,{upOn:true,glass:true,gap:5});
+  pad(680,214,124,124,{round:true,label:"DISPARA",lsz:10,on:true,glass:true});finger(742,306,18);
+  t("B · OVERLAY · HORIZONTAL",422,H-8,6,INK2,"center");
+}
+
+// ─────────── C · CONSOLA PORTÁTIL ───────────
+// Cruceta de una pieza: cuatro brazos unidos; solo el brazo pulsado se invierte.
+function dpad(cx,cy,arm,len,o={}){const a=arm/2,l=len/2;
+  x.beginPath();x.moveTo(cx-a,cy-l);x.lineTo(cx+a,cy-l);x.lineTo(cx+a,cy-a);x.lineTo(cx+l,cy-a);x.lineTo(cx+l,cy+a);x.lineTo(cx+a,cy+a);
+  x.lineTo(cx+a,cy+l);x.lineTo(cx-a,cy+l);x.lineTo(cx-a,cy+a);x.lineTo(cx-l,cy+a);x.lineTo(cx-l,cy-a);x.lineTo(cx-a,cy-a);x.closePath();
+  x.fillStyle=SURF;x.fill();
+  if(o.upOn){x.fillStyle=INK;x.fillRect(cx-a,cy-l,arm,l-a)}
+  // Brazo de abajo sin uso en ASTEROIDES: rayado.
+  x.save();x.beginPath();x.rect(cx-a,cy+a,arm,l-a);x.clip();x.strokeStyle=LINE;x.lineWidth=2;
+  for(let i=-arm;i<len;i+=8){x.beginPath();x.moveTo(cx-a+i,cy+a);x.lineTo(cx-a+i+arm,cy+l);x.stroke()}x.restore();
+  x.beginPath();x.moveTo(cx-a,cy-l);x.lineTo(cx+a,cy-l);x.lineTo(cx+a,cy-a);x.lineTo(cx+l,cy-a);x.lineTo(cx+l,cy+a);x.lineTo(cx+a,cy+a);
+  x.lineTo(cx+a,cy+l);x.lineTo(cx-a,cy+l);x.lineTo(cx-a,cy+a);x.lineTo(cx-l,cy+a);x.lineTo(cx-l,cy-a);x.lineTo(cx-a,cy-a);x.closePath();
+  x.strokeStyle=INK;x.lineWidth=3;x.stroke();circle(cx,cy,a*0.42,null,LINE,2);
+  const d=(l+a)/2;tri(cx,cy-d,"up",9,o.upOn?SURF:INK);tri(cx-d,cy,"left",9,INK);tri(cx+d,cy,"right",9,INK);
+  t("EMPUJE",cx,cy-l-12,7);t("GIRAR",cx-l+6,cy+a+14,6,INK2,"center");t("GIRAR",cx+l-6,cy+a+14,6,INK2,"center");
+  if(o.upOn)finger(cx,cy-d+16,13);
+}
+function pill(cx,cy,w,label){x.save();x.translate(cx,cy);x.rotate(-0.35);rrect(-w/2,-10,w,20,10,SURF,INK,2);t(label,0,1,6,INK,"center");x.restore()}
+function grill(bx,by){x.strokeStyle=LINE;x.lineWidth=3;for(let i=0;i<5;i++){x.beginPath();x.moveTo(bx+i*12,by+30);x.lineTo(bx+i*12+24,by);x.stroke()}}
+function aButtons(ax,ay,r,bx2,by2,r2){
+  circle(ax,ay,r,INK,INK,3);t("A",ax,ay+1,16,SURF,"center");t("DISPARA",ax,ay+r+14,7,INK,"center");finger(ax+6,ay+22,16);
+  circle(bx2,by2,r2,null,INK,3,[6,5]);t("B",bx2,by2+1,12,INK2,"center");t("SIN USO",bx2,by2+r2+12,6,INK2,"center");
+}
+function cVertical(){
+  rrect(6,6,W-12,H-12,26,SURF,INK,3);
+  t("ARCADE VAULT",26,34,9);btn(306,20,62,28,"SALIR",7);
+  t("004500 · VIDAS 3 · NIVEL 2 · 2D",195,66,7,INK2,"center");
+  rrect(20,82,350,370,10,LINE,INK,3);game(32,94,326,326);
+  t("ASTEROIDES",195,438,7,SURF,"center");
+  dpad(110,604,58,172,{upOn:true});
+  aButtons(306,566,46,250,654,28);
+  pill(150,732,86,"PAUSA");pill(250,732,96,"PANTALLA");
+  btn(132,770,126,28,"VISTA 3D",7);
+  grill(296,768);
+  t("C · CONSOLA · VERTICAL",195,822,7,INK2,"center");
+}
+function cHorizontal(){
+  // En ventana (barra del navegador visible): se juega igual y aparece el aviso PANTALLA COMPLETA.
+  rrect(4,4,W-8,H-8,30,SURF,INK,3);
+  rrect(196,16,452,340,10,LINE,INK,3);game(208,40,428,304);
+  rect(316,20,212,18,SURF,INK,2);t("TOCA: PANTALLA COMPLETA",422,30,6,INK,"center");
+  t("ARCADE VAULT",26,32,7);pill(110,62,80,"PAUSA");
+  dpad(100,232,52,156,{upOn:true});
+  pill(740,48,86,"PANTALLA");btn(752,322,70,26,"SALIR",7);
+  aButtons(770,206,42,690,284,28);
+  t("C · CONSOLA · HORIZONTAL",422,H-20,6,INK2,"center");
+}
+
+document.fonts.load(F(10)).then(()=>{rect(0,0,W,H,BG,null);[aVertical,aHorizontal,bVertical,bHorizontal,cVertical,cHorizontal][N-1]();document.title="listo"});
+</script></body></html>
