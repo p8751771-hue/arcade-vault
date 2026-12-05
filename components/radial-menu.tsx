@@ -302,7 +302,9 @@ export function RadialMenu({
     <div
       ref={rootRef}
       // Capa transparente: el clic fuera del dial cierra y no llega a la escena.
-      className="absolute inset-0 z-[7] flex items-center justify-center"
+      // Spec 20, paso 11: es un contenedor de tamaño para que el dial quepa en
+      // pantallas bajas (consola en horizontal en ventana).
+      className="absolute inset-0 z-[7] flex items-center justify-center [container-type:size]"
       onPointerDown={(e) => {
         if (e.target === rootRef.current && capture === "off") onClose();
       }}
@@ -312,13 +314,16 @@ export function RadialMenu({
         role="menu"
         aria-label="Herramientas de la vista 3D"
         className="relative shrink-0"
-        style={{ width: SIZE, height: SIZE }}
+        // Spec 20, paso 11: nunca más grande que la pantalla; el SVG escala con
+        // su viewBox y la elección por ángulo usa el centro real del dial.
+        style={{
+          width: `min(${SIZE}px, 100cqmin)`,
+          height: `min(${SIZE}px, 100cqmin)`,
+        }}
       >
         <svg
-          width={SIZE}
-          height={SIZE}
           viewBox={`0 0 ${SIZE} ${SIZE}`}
-          className="block"
+          className="block h-full w-full"
           style={{ fontFamily: "var(--font-press-start), monospace" }}
         >
           {/* Muescas del selector, entre sector y sector */}

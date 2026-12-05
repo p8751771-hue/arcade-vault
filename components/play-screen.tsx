@@ -1333,7 +1333,9 @@ export function PlayScreen({ game }: { game: Game }) {
           // Spec 16: en 3D sin velo y abajo a la izquierda, para ver el monumento.
           className={`fixed inset-0 z-[150] flex p-4 ${
             in3d
-              ? "items-end justify-start"
+              ? // Spec 20, paso 11: con la consola en horizontal, centrado para
+                // no tapar los botones de los lados.
+                "items-end justify-start pointer-coarse:landscape:justify-center pointer-coarse:landscape:p-2"
               : "items-center justify-center bg-black/60"
           }`}
         >
@@ -1341,9 +1343,11 @@ export function PlayScreen({ game }: { game: Game }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="game-over-title"
-            className={`animate-modal-in flex w-full ${
+            // Spec 20, paso 11: en pantallas bajas se desplaza en vez de
+            // cortarse por arriba.
+            className={`animate-modal-in flex max-h-full w-full overflow-y-auto ${
               in3d ? "max-w-[420px]" : "max-w-[480px]"
-            } flex-col items-center gap-5 border-[3px] border-crt-ink bg-crt-surface px-6 py-[30px] text-center`}
+            } flex-col items-center gap-5 border-[3px] border-crt-ink bg-crt-surface px-6 py-[30px] text-center pointer-coarse:landscape:gap-3 pointer-coarse:landscape:py-4`}
           >
             <div
               id="game-over-title"
