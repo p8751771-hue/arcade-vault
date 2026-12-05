@@ -88,7 +88,7 @@ Si una fase no tiene nada que hacer, lo dices en una línea y sigues. Si la fase
 ### Preparación
 
 1. `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/`. Si no da `200`, arranca tú `next dev`:
-   - lánzalo en segundo plano (Bash con `run_in_background: true`): `cd <ruta del proyecto> && source ~/.nvm/nvm.sh && nvm use >/dev/null && npm run dev`;
+   - lánzalo **desvinculado de ti**, con un Bash normal (no `run_in_background`): `cd <ruta del proyecto> && mkdir -p .mcp-evidencias && setsid nohup bash -c 'source ~/.nvm/nvm.sh && nvm use >/dev/null && npm run dev' > .mcp-evidencias/next-dev.log 2>&1 < /dev/null &`. Si lo lanzaras con `run_in_background`, quedaría como tarea tuya que nunca termina y no podrías cerrarte al acabar (ver "Cierre");
    - espera a que responda con `timeout 120 bash -c 'until [ "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/)" = "200" ]; do sleep 2; done'`;
    - si a los 120 s sigue sin dar `200` (o el puerto 3000 está ocupado por otro proceso), dilo, audita solo el código (criterios con evidencia de archivo) y marca las pruebas de navegador como "pendiente: next dev parado";
    - si lo arrancaste tú, déjalo en marcha al terminar y dilo en el informe; no lo arranques si ya respondía `200`.
@@ -105,8 +105,8 @@ Si una fase no tiene nada que hacer, lo dices en una línea y sigues. Si la fase
    - **`GPU: SwiftShader opción B`** (paso 7): `~/Android/Sdk/emulator/emulator -avd <AVD> -gpu swiftshader_indirect -cores 4 -no-snapshot-load -no-snapshot-save -no-boot-anim`.
    - En los dos casos que lo arrancas tú:
      - si los ajustes incluyen «Menos RAM», añade `-memory 1536`;
-     - añade `-verbose -logcat '*:E'` (paso 6 de la guía) y manda su salida a un archivo fijo, para que la persona siga la consola del emulador desde otra terminal: `mkdir -p .mcp-evidencias && <comando> > .mcp-evidencias/emulador.log 2>&1` (el archivo se sobrescribe en cada arranque y `.mcp-evidencias/` está en `.gitignore`);
-     - lánzalo en segundo plano (Bash con `run_in_background: true`);
+     - añade `-verbose -logcat '*:E'` (paso 6 de la guía) y manda su salida a un archivo fijo, para que la persona siga la consola del emulador desde otra terminal: `mkdir -p .mcp-evidencias && setsid nohup <comando> > .mcp-evidencias/emulador.log 2>&1 < /dev/null &` (el archivo se sobrescribe en cada arranque y `.mcp-evidencias/` está en `.gitignore`);
+     - lánzalo así, **desvinculado de ti**, con un Bash normal: nunca con `run_in_background`, por la misma razón que `next dev`;
      - espera a que arranque con `timeout 240 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = "1" ]; do sleep 3; done'`;
      - si falla un requisito o no arranca en 240 s, **no** cambies de GPU ni de AVD: dilo y deja M7 "pendiente: revisión manual";
      - al terminar déjalo en marcha y di en el informe la serie, el AVD y la GPU.
@@ -373,6 +373,16 @@ Repasa al final que `propuesta.md`, `spec.md` y `auditoria.md` den las mismas me
 ## Fase 5: reauditar y responder
 
 Actualiza `specs/mobile/auditoria.md` con lo que cambió en las fases 2–4 (propuestas nuevas, specs promovidos o implementados) y la sección "Pendientes".
+
+## Cierre
+
+Al entregar el informe **te cierras**: no te puede quedar ninguna tarea propia en segundo plano.
+
+- `next dev` y el emulador siguen en marcha porque los lanzaste desvinculados (`setsid nohup … &`).
+- Cualquier otra cosa que hayas lanzado con `run_in_background` (una grabación `screenrecord`, un script de Playwright largo) tiene que haber terminado o haberse parado antes de responder: para `screenrecord` usa `pkill -INT`, y espera a que acaben tus scripts.
+- En el informe pon cómo parar lo que dejas en marcha, por si la persona quiere cerrarlo:
+  - `next dev`: `pkill -f "next dev"`;
+  - el emulador: `adb -s <serie> emu kill`. Lo ejecuta la persona, no tú.
 
 ## Respuesta
 
