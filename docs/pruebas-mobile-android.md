@@ -2,6 +2,8 @@
 
 Guía para abrir Arcade Vault (`next dev`) en emuladores Android de distintos tamaños y revisar el diseño responsive y los controles táctiles.
 
+> Antes de la revisión a mano puedes lanzar `/mobile-port`: el agente `mobile-porter` recorre esta guía y el spec 20 de forma automática (Playwright con puntero táctil y, si hay un emulador arrancado, capturas con `adb`) y deja los hallazgos en `specs/mobile/auditoria.md`.
+
 ## Requisitos
 
 - **Android Studio** con el Android SDK (incluye `platform-tools`, que trae `adb`).
