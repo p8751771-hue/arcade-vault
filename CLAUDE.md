@@ -73,4 +73,5 @@ Usa siempre `/frontend-design` para diseñar la interfaz de usuario en este proy
 - `Reveal` only sets `data-reveal="armed"` from the client when the section is below the fold and motion is allowed, so with no JavaScript or `prefers-reduced-motion` nothing is hidden. `prefers-reduced-motion` is handled globally.
 - Press Start 2P has no uppercase Ó/É: titles like "SIN CONEXIÓN" show a lowercase-looking accent (accepted, same as the reference).
 - The Playwright MCP browser hides scrollbars: check them with a real Chrome screenshot.
+- **Mobile changes (mandatory, see README):** after any change or new work that affects mobile (responsive layout, breakpoints, touch controls, the play screen on phones), always ask the user whether they want to emulate the device to review it manually, before calling it done. If yes, follow `docs/pruebas-mobile-android.md` (several emulator sizes, `adb reverse tcp:3000 tcp:3000`, `http://localhost:3000`, its "Qué revisar en cada tamaño" checklist).
 - `app/layout.tsx` types its props with the global `LayoutProps<"/">` helper (no import needed).

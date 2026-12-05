@@ -26,3 +26,5 @@ npm run lint #ESLint (Next.js confing
 ## Pruebas mobile
 
 Cómo abrir la app en emuladores Android de distintos tamaños: [docs/pruebas-mobile-android.md](docs/pruebas-mobile-android.md)
+
+**Obligatorio:** cualquier cambio o creación que afecte a la versión mobile (diseño responsive, breakpoints, controles táctiles, pantalla de juego en móvil, etc.) debe revisarse a mano en emuladores siguiendo esa guía antes de darlo por terminado. Quien haga el cambio, persona o agente, **pregunta siempre** si se quiere emular el dispositivo para revisarlo manualmente. Si la respuesta es sí, sigue la guía: varios tamaños de emulador, `adb reverse` y la lista de "Qué revisar en cada tamaño".
