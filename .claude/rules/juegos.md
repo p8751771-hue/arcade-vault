@@ -5,6 +5,8 @@ paths:
   - "lib/player-name.ts"
   - "components/play-screen.tsx"
   - "components/use-fullscreen.ts"
+  - "components/touch-pad.tsx"
+  - "components/use-coarse-pointer.ts"
   - "components/game-*.tsx"
   - "components/magnet/**"
   - "app/juegos/**"
@@ -19,17 +21,28 @@ Specs 07–14 hold the full rules of each game; this file keeps the contract and
 Each game lives alone; the route and the engine know none of them. `index.ts` → `ARCADE_GAMES` is the only place that maps a `GameId` to a game (a game becomes playable by being added there; `play-screen.tsx` never names a game). It also holds `GAME_HELP: Partial<Record<GameId, GameHelp>>` (type in `help.ts`).
 
 - `engine.ts` → `startGame(factory, canvas, handlers)`: `requestAnimationFrame` loop with `dt` capped at 0.05 s, keyboard (W A S D alias the arrows; `preventDefault` only while the game runs, so the game-over modal and the buttons keep working with the keyboard), pause and `destroy()`. It hands each game the site font from the `--font-press-start` CSS variable (`GameContext.font`).
-- Two directions only: canvas → React through `GameHandlers` (`score` / `lives` / `level` / `over`, called only when the value changes, so React does not render at 60 fps; plus the engine-driven `field`) and React → canvas through `RunningGame` (`setPaused`, `setScreenAspect`, `destroy`). The game owns its state; React owns pause, the game-over modal and saving. P and the PAUSA button are the app's; a game has no pause control.
+- Two directions only: canvas → React through `GameHandlers` (`score` / `lives` / `level` / `over`, called only when the value changes, so React does not render at 60 fps; plus the engine-driven `field`) and React → canvas through `RunningGame` (`setPaused`, `setScreenAspect`, `input`, `destroy`). The game owns its state; React owns pause, the game-over modal and saving. P and the PAUSA button are the app's; a game has no pause control.
 - Look: black strokes on `#6e8677` like Asteroides. Games draw their own HUD inside the canvas and the React HUD stays too (same values).
 - Optional game options, all off by default so Asteroides is unchanged:
   - `wasdAsArrows?: boolean` (default `true`; with `false` A / D reach the game as `"KeyA"` / `"KeyD"` and W / S are ignored).
   - `pauseOnScreenChange?: boolean` (default `false`; `play-screen.tsx` listens to `fullscreenchange` and moves `running` → `paused`). On in BLOQUES, LADRILLOS, CULEBRA.
-  - `usesPointer?: boolean` (default `false`): the engine listens to `pointermove` / `pointerdown` **on the canvas** (mouse only, left button only; removed in `destroy()`) and fills `GameContext.pointer` (`x` / `y` in logical field coordinates, `moved` / `pressed` reset every frame, also while paused). Listening on the canvas, not `window`, keeps a click on the fullscreen "VENTANA" button from reaching the game. Pointer games get no magnet. Touch does nothing yet.
+  - `usesPointer?: boolean` (default `false`): the engine listens to `pointermove` / `pointerdown` **on the canvas** (mouse only, left button only; removed in `destroy()`) and fills `GameContext.pointer` (`x` / `y` in logical field coordinates, `moved` / `pressed` reset every frame, also while paused). Listening on the canvas, not `window`, keeps a click on the fullscreen "VENTANA" button from reaching the game. Pointer games get no magnet. A finger on the canvas does nothing; touch plays through the gamepad (spec 20).
   - `resize(width, height)` (wide playfield, spec 09): see below.
 - `lives` stays `number`: a game without lives is still an open gap (BLOQUES uses `lives(1)` / `lives(0)`).
 - **Ordered keys:** `GameContext.pressed: readonly KeyCode[]` is the engine's own per-frame array of presses in arrival order (same data as `hit`). The engine empties it in place (`pressed.length = 0`) every frame, so it must stay the same array; a game must not keep it.
 - Timers and animation clocks only advance in `update` (frozen while paused).
 - F (fullscreen), P (pause), for games with help H, and for games with a 3D view V (spec 16) and the radial-menu key (Q by default, spec 17) are taken by the cabin; in free-flight mode W A S D, Shift, Space and C belong to the flight. A future game that needs one of them must solve that in its own spec and add it to `RESERVED_KEYS` in `lib/view-preference.ts`.
+
+## Touch gamepad (spec 20)
+
+One gamepad for every game, variant C "portable console". `TOUCH_PADS: Partial<Record<GameId, TouchPad>>` in `index.ts` (types in `touch-pad.ts`): the cross slots the game reads (`dirs`, label or `""`; missing slots are hatched and do nothing) and 1–3 `actions` `{ code, label }` (A, B, X; with one action B is drawn dashed "SIN USO"). No entry → no gamepad.
+
+- **Engine:** `RunningGame.input(code, down)` presses / releases a `KeyCode` through the same `press` / `release` as the keyboard (no W A S D aliases, no synthetic `KeyboardEvent`). The engine registers keys while paused, so the gamepad itself only sends with phase `running` and nothing pausing the run.
+- **Component** `components/touch-pad.tsx`: `useTouchKeys(input, enabled)` (one `Set` of pointer ids per key, `setPointerCapture`, so several buttons at once and dragging out does not release; releases everything when disabled, on a new run, `blur` and hidden tab; `navigator.vibrate(10)` per touch, never with reduced motion), `TouchCross` (one-piece cross, size from `--cross`), `TouchActions`, `ConsolePill` (48 px tall hit area).
+- **Layout is CSS only:** with `pointer-coarse:` the cabin `<main>` becomes the console grid (portrait: head / screen / cross + actions / pills; landscape: left grip / screen / right grip), any width and also in fullscreen. With a mouse nothing changes. Buttons that live in two places (help, SALIR, PAUSA, PANTALLA, VISTA 3D, MENÚ 3D) are rendered twice and `portrait:` / `landscape:` show one. The screen cell is a size container: the screen width is `min(100cqw − 26px, (100cqh − 26px − --title) × --fa)`. In landscape windowed a "TOCA: PANTALLA COMPLETA" button sits at the bottom of the screen.
+- **JS only where needed:** `components/use-coarse-pointer.ts` (`useSyncExternalStore`, false on the server) for MODO LIBRE (disabled, dashed "NO TÁCTIL", `RadialItem.dashed`) and for the fullscreen aspect: with the console it is the screen cell minus bezel (and title in portrait), not the window. `use-fullscreen.ts` calls `screen.orientation.lock("landscape")` on entering with a coarse pointer and `unlock()` on leaving; missing APIs or rejections are ignored.
+- **3D:** gamepad presses go through `Scene3D.mapKey` too (the key sent on press is the one released).
+- **Testing:** `playwright-core` with `hasTouch` + `isMobile` gives `pointer: coarse`; hold several fingers with CDP `Input.dispatchTouchEvent`.
 
 ## 3D view (spec 16)
 
@@ -56,7 +69,7 @@ The logical field is always 480 high (`FIELD_HEIGHT`); its width is `clamp(round
 
 ## Fullscreen (`components/use-fullscreen.ts`, spec 08)
 
-`useFullscreen<T>()` → `{ ref, supported, active, toggle }`. The whole `<main>` goes fullscreen (so the modal stays visible) but, while `active`, only the canvas is shown (no cabin frame, React HUD, buttons bar, touch pad, vignette / scanlines or "SIMULAR"). Enter: "PANTALLA COMPLETA" buttons or F (ignored when held or with Ctrl / Meta / Alt). Leave: "VENTANA" over the bottom-right corner (bottom, because the canvas draws "NIVEL n" top-right), F or Esc.
+`useFullscreen<T>()` → `{ ref, supported, active, toggle }`. The whole `<main>` goes fullscreen (so the modal stays visible) but, while `active`, only the canvas is shown (no cabin frame, React HUD, buttons bar, vignette / scanlines or "SIMULAR"); with a coarse pointer the console layout of spec 20 stays, gamepad included. Enter: "PANTALLA COMPLETA" buttons or F (ignored when held or with Ctrl / Meta / Alt). Leave: "VENTANA" over the bottom-right corner (bottom, because the canvas draws "NIVEL n" top-right), F or Esc.
 
 - `active` comes from `fullscreenchange`, never from the click. `supported` uses `useSyncExternalStore` (`false` on the server and while hydrating) to avoid a hydration mismatch.
 - With `cacheComponents` Next keeps the previous route hidden instead of unmounting it, and the browser does not leave fullscreen for a hidden element: the hook calls `document.exitFullscreen()` in an effect cleanup.
