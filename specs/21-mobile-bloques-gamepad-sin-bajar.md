@@ -1,6 +1,6 @@
 # SPEC 21 — Mobile: bajada rápida de BLOQUES en el gamepad táctil
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04 (paleta), SPEC 12 (BLOQUES), SPEC 20 (gamepad táctil, `TOUCH_PADS`)
 > **Fecha:** 2026-12-05
 > **Objetivo:** Que en BLOQUES el brazo de abajo de la cruceta táctil, mantenido, haga la bajada rápida igual que `↓` en el teclado.
@@ -67,14 +67,16 @@ bloques: {
 
 ## Criterios de aceptación
 
-- [ ] Con puntero táctil a 360 × 800 y a 844 × 390, la cabina de BLOQUES tiene un botón "Abajo" visible, sin rayado, de al menos 48 × 48 px.
-- [ ] Mantener "Abajo" 700 ms a 360 × 800 baja la pieza al menos 5 filas más que sin pulsar en el mismo tiempo, y la puntuación no cambia.
-- [ ] Levantar el dedo, `touchCancel` o `blur` sueltan "Abajo" (no queda pulsado).
-- [ ] Los botones del gamepad de BLOQUES son exactamente: Izquierda, Derecha, Abajo, A: ROTAR, B: ROTAR IZQ, X: CAER.
-- [ ] La altura de la cruceta y la posición de PAUSA / PANTALLA no cambian a 360 × 800, 844 × 390 y 914 × 307 (diferencia 0 px con la medida de la auditoría: PAUSA en y = 731 a 360 × 800, cruceta izquierda en y = 165,5 a 914 × 307).
-- [ ] Con ratón a 1280 × 800 y a 390 × 844 nada cambia: no hay gamepad, y ↓ del teclado sigue bajando rápido.
-- [ ] Los otros tres juegos tienen los mismos botones que antes.
-- [ ] `npx tsc --noEmit` pasa.
+- [x] Con puntero táctil a 360 × 800 y a 844 × 390, la cabina de BLOQUES tiene un botón "Abajo" visible, sin rayado, de al menos 48 × 48 px.
+- [x] Mantener "Abajo" 700 ms a 360 × 800 baja la pieza al menos 5 filas más que sin pulsar en el mismo tiempo, y la puntuación no cambia.
+- [x] Levantar el dedo, `touchCancel` o `blur` sueltan "Abajo" (no queda pulsado).
+- [x] Los botones del gamepad de BLOQUES son exactamente: Izquierda, Derecha, Abajo, A: ROTAR, B: ROTAR IZQ, X: CAER.
+- [x] La altura de la cruceta y la posición de PAUSA / PANTALLA no cambian a 360 × 800, 844 × 390 y 914 × 307 (diferencia 0 px con la medida de la auditoría: PAUSA en y = 731 a 360 × 800, cruceta izquierda en y = 165,5 a 914 × 307).
+- [x] Con ratón a 1280 × 800 y a 390 × 844 nada cambia: no hay gamepad, y ↓ del teclado sigue bajando rápido.
+- [x] Los otros tres juegos tienen los mismos botones que antes.
+- [x] `npx tsc --noEmit` pasa.
+
+Verificado el 2026-12-05 (`.mcp-evidencias/2026-12-05_06-11-34/spec21/`): botón "Abajo" de 50,6 × 49,7 px a 360 × 800 y 49,9 × 49 a 844 × 390 y 914 × 307; mantenerlo 700 ms baja la pieza 11 filas (1 sin pulsar) y la puntuación sigue en 0; PAUSA en y = 731 a 360 × 800 y la cruceta en y = 165,5 a 914 × 307, como antes; con ratón no hay gamepad y ↓ baja 11 filas; en el emulador, mantener ▼ 0,9 s lleva la pieza al fondo (`emu-bloques-bajada-vertical.mp4`).
 
 ## Decisiones
 
