@@ -11,6 +11,7 @@ import { culebraHelp } from "./culebra-comidas";
 import type { GameFactory } from "./engine";
 import type { GameHelp } from "./help";
 import { ladrillos } from "./ladrillos";
+import type { TouchPad } from "./touch-pad";
 
 export const ARCADE_GAMES: Partial<Record<GameId, GameFactory>> = {
   asteroides,
@@ -22,6 +23,32 @@ export const ARCADE_GAMES: Partial<Record<GameId, GameFactory>> = {
 // Ayuda "?" de la cabina (spec 14). Un id sin entrada no tiene botón ni tecla H.
 export const GAME_HELP: Partial<Record<GameId, GameHelp>> = {
   culebra: culebraHelp,
+};
+
+// Gamepad táctil de cada juego (spec 20): las teclas que lee su `update`. Un id
+// sin entrada no muestra gamepad.
+export const TOUCH_PADS: Partial<Record<GameId, TouchPad>> = {
+  asteroides: {
+    dirs: { ArrowUp: "EMPUJE", ArrowLeft: "GIRAR", ArrowRight: "GIRAR" },
+    actions: [{ code: "Space", label: "DISPARA" }],
+  },
+  // `wasdAsArrows: false`: KeyA llega como KeyA (gira antihorario).
+  bloques: {
+    dirs: { ArrowLeft: "MOVER", ArrowRight: "MOVER" },
+    actions: [
+      { code: "ArrowUp", label: "ROTAR" },
+      { code: "KeyA", label: "ROTAR IZQ" },
+      { code: "Space", label: "CAER" },
+    ],
+  },
+  ladrillos: {
+    dirs: { ArrowLeft: "MOVER", ArrowRight: "MOVER" },
+    actions: [{ code: "Space", label: "LANZAR" }],
+  },
+  culebra: {
+    dirs: { ArrowUp: "", ArrowLeft: "", ArrowRight: "", ArrowDown: "" },
+    actions: [],
+  },
 };
 
 // Vista 3D de cada juego (spec 16). Solo `import()` dinámicos: three.js no entra
