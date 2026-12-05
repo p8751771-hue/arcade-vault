@@ -5,7 +5,7 @@ Guía para abrir Arcade Vault (`next dev`) en emuladores Android de distintos ta
 ## Requisitos
 
 - **Android Studio** con el Android SDK (incluye `platform-tools`, que trae `adb`).
-- El proyecto arrancado en tu máquina con `npm run dev` (puerto 3000; ver el README para la versión de Node).
+- El proyecto arrancado en tu máquina con `npm run dev` (puerto 3000). Node está fijado en `.nvmrc`: con nvm, `nvm use` antes de arrancar.
 - `adb` en el `PATH`. En Linux suele estar en `~/Android/Sdk/platform-tools`; en macOS en `~/Library/Android/sdk/platform-tools`; en Windows en `%LOCALAPPDATA%\Android\Sdk\platform-tools`.
 
   ```bash
@@ -27,7 +27,7 @@ Crea al menos un emulador por cada franja de breakpoints del proyecto:
 | Pixel Fold / Foldable (abierto) | ~670–840 px                           | Franja `760 px` (pantallas de la spec 01) y `840 px` (header)   |
 | Medium Tablet / Pixel Tablet    | ~800 px vertical, ~1280 px horizontal | Tablet; `max-[901px]`, `max-[981px]` y escritorio en horizontal |
 
-Gira cada emulador a horizontal (botones de rotación de la barra lateral o `Ctrl + ←/→`): así cubres más anchos con el mismo dispositivo.
+Gira cada emulador a horizontal (botones de rotación de la barra lateral o `Ctrl + ←/→`, `Cmd + ←/→` en macOS): así cubres más anchos con el mismo dispositivo.
 
 > El ancho CSS es la resolución física dividida por la densidad (`devicePixelRatio`). Para ver el valor real, abre la consola remota (paso 5) y ejecuta `window.innerWidth`.
 
@@ -103,12 +103,12 @@ Tras cambiar `next.config.ts`, reinicia `next dev`.
 
 ## Comandos útiles
 
-| Comando                                   | Para qué                              |
-| ----------------------------------------- | ------------------------------------- |
-| `adb devices`                             | Listar emuladores y dispositivos      |
-| `adb reverse --list`                      | Ver los puentes activos               |
-| `adb reverse --remove tcp:3000`           | Quitar un puente                      |
-| `adb reverse --remove-all`                | Quitarlos todos                       |
-| `adb shell wm size`                       | Resolución física del emulador        |
-| `adb shell wm density`                    | Densidad (para calcular el ancho CSS) |
-| `adb exec-out screencap -p > captura.png` | Captura de pantalla del emulador      |
+| Comando                                                    | Para qué                              |
+| ---------------------------------------------------------- | ------------------------------------- |
+| `adb devices`                                              | Listar emuladores y dispositivos      |
+| `adb reverse --list`                                       | Ver los puentes activos               |
+| `adb reverse --remove tcp:3000`                            | Quitar un puente                      |
+| `adb reverse --remove-all`                                 | Quitarlos todos                       |
+| `adb shell wm size`                                        | Resolución física del emulador        |
+| `adb shell wm density`                                     | Densidad (para calcular el ancho CSS) |
+| `adb -s emulator-5554 exec-out screencap -p > captura.png` | Captura de pantalla del emulador      |
