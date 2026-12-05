@@ -144,6 +144,12 @@ export interface RunningGame {
   readonly state: unknown;
   /** Pone o quita la vista. No cambia la pausa, la partida ni el campo (spec 16). */
   setView(view: GameView | null): void;
+  /**
+   * Pulsa (`down` true) o suelta una tecla del juego como si viniera del
+   * teclado (spec 20, gamepad táctil). Una pulsación repetida sin soltar no
+   * cuenta como nueva (`hit`). No pasa por los alias de W A S D.
+   */
+  input(code: KeyCode, down: boolean): void;
 }
 
 // W A S D se tratan como flechas.
@@ -382,6 +388,11 @@ export function startGame(
     },
     setScreenAspect(aspect) {
       if (Number.isFinite(aspect) && aspect > 0) pendingAspect = aspect;
+    },
+    input(code, down) {
+      if (dead) return;
+      if (down) press(code);
+      else release(code);
     },
     destroy() {
       dead = true;
