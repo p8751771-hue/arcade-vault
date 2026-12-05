@@ -1,6 +1,6 @@
 # SPEC 22 — Mobile: el modal de fin no abre el teclado del móvil
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04 (paleta), SPEC 11 (guardar puntuación desde el modal de fin), SPEC 20 (gamepad táctil, `useCoarsePointer`, paso 11)
 > **Fecha:** 2026-12-05
 > **Objetivo:** Que, con puntero táctil, terminar una partida no abra el teclado virtual ni lo deje escribiendo en "TU NOMBRE" sin pedirlo; con ratón y teclado el foco automático sigue igual.
@@ -42,11 +42,13 @@ Vídeos "antes" (las capturas originales eran imágenes y no se promueven; se gr
 
 ## Criterios de aceptación
 
-- [ ] Con puntero táctil (Playwright `hasTouch` + `isMobile`) a 390 × 844, 844 × 390 y 914 × 307, en 2D y en 3D, al abrirse el modal de fin `document.activeElement` no es el `<input>` "TU NOMBRE".
-- [ ] En esos tamaños, tocar el campo lo enfoca, se puede escribir y GUARDAR PUNTUACIÓN se activa con un nombre (sin guardar nada, o solo como `USUARIO-TEST`).
-- [ ] Con ratón a 1280 × 800 y a 390 × 844 nada cambia: al abrirse el modal el foco está en "TU NOMBRE" y Enter envía el formulario, como antes.
-- [ ] En el emulador (Medium Phone, vertical y horizontal), al terminar una partida de CULEBRA en 3D no aparece el teclado virtual y JUGAR DE NUEVO se ve o se alcanza desplazando el modal.
-- [ ] `npx tsc --noEmit` y `npm run build` (con `next dev` parado) terminan sin errores.
+- [x] Con puntero táctil (Playwright `hasTouch` + `isMobile`) a 390 × 844, 844 × 390 y 914 × 307, en 2D y en 3D, al abrirse el modal de fin `document.activeElement` no es el `<input>` "TU NOMBRE".
+- [x] En esos tamaños, tocar el campo lo enfoca, se puede escribir y GUARDAR PUNTUACIÓN se activa con un nombre (sin guardar nada, o solo como `USUARIO-TEST`).
+- [x] Con ratón a 1280 × 800 y a 390 × 844 nada cambia: al abrirse el modal el foco está en "TU NOMBRE" y Enter envía el formulario, como antes.
+- [ ] En el emulador (Medium Phone, vertical y horizontal), al terminar una partida de CULEBRA en 3D no aparece el teclado virtual y JUGAR DE NUEVO se ve o se alcanza desplazando el modal. **Pendiente de la revisión manual:** en esta sesión (modalidad 2D) se comprobó en el emulador con BLOQUES 2D en vertical y en horizontal en ventana: el teclado no se abre (`mInputShown=false`) y el modal se ve o se desliza hasta JUGAR DE NUEVO (`.mcp-evidencias/2026-12-05_06-11-34/spec22/emu-bloques-fin-vertical.mp4` @ 0:34, `emu-bloques-fin-horizontal.mp4` @ 0:20). CULEBRA en 3D queda para la revisión manual.
+- [x] `npx tsc --noEmit` y `npm run build` (con `next dev` parado) terminan sin errores.
+
+Verificado el 2026-12-05 (`.mcp-evidencias/2026-12-05_06-11-34/spec22/`): con puntero táctil a 390 × 844, 844 × 390 y 914 × 307, en 2D (BLOQUES) y en 3D (CULEBRA), `document.activeElement` es `BODY` al abrirse el modal; tocar el campo lo enfoca, se escribe `USUARIO-TEST` y GUARDAR PUNTUACIÓN se activa (sin guardar). Con ratón a 1280 × 800 y 390 × 844 (2D) y 1280 × 800 (3D) el foco está en el campo y Enter envía el formulario (inserción interceptada con `page.route`: no se guardó ninguna fila). `npx tsc --noEmit` y `npm run build` (con `next dev` parado) sin errores.
 
 ## Decisiones tomadas y descartadas
 

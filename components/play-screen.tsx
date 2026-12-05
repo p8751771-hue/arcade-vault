@@ -1386,9 +1386,12 @@ export function PlayScreen({ game }: { game: Game }) {
                     <span className="font-pixel text-[9px] text-crt-ink-2">
                       TU NOMBRE
                     </span>
+                    {/* Spec 22: con puntero táctil no se enfoca solo, para que no
+                        se abra el teclado del móvil (ni escriba un dedo que
+                        sigue en el gamepad); con ratón y teclado, como siempre. */}
                     <input
                       type="text"
-                      autoFocus
+                      autoFocus={!coarse}
                       autoComplete="off"
                       spellCheck={false}
                       maxLength={PLAYER_NAME_MAX}
