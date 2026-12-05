@@ -41,7 +41,7 @@ Igual que `/skin-3d`: la auditoría vive en `specs/mobile/auditoria.md` y cada a
 ## Instrucciones
 
 1. Si `$ARGUMENTS` trae algo, comprueba que es un id de `ARCADE_GAMES` (arriba) o una ruta que empieza por `/`. Si no, dilo, muestra los ids válidos y para.
-2. Si `next dev` no responde `200`, avisa a la persona de que el agente lo arrancará con `npm run dev` (en segundo plano, con el Node de `.nvmrc`) y lo dejará en marcha; sigue igualmente. Si no hay emulador en estado `device`, avisa de que el agente arrancará uno con las opciones que elijas en el paso 3 y también lo dejará en marcha.
+2. Si `next dev` no responde `200`, avisa a la persona de que el agente lo arrancará con `npm run dev` (en segundo plano, con el Node de `.nvmrc`) y al terminar lo cerrará y borrará su caché (`.next/dev`); sigue igualmente. Si no hay emulador en estado `device`, avisa de que el agente arrancará uno con las opciones que elijas en el paso 3 y al terminar vaciará su caché y lo cerrará. Lo que ya estuviera abierto antes no lo cierra.
 3. **Antes de lanzar el agente**, pregunta a la persona en **dos** llamadas a `AskUserQuestion` (3a y 3b) y muéstrale el resumen para que lo confirme (3c). El agente es un subagente y no puede preguntar: hace solo lo que traiga el encargo.
 
    **3a. Primero, qué modalidad se prueba.** Pregunta sola: «¿Qué tipo de juego quiere que pruebe el agente?». Si el alcance es un juego sin `ARCADE_SKINS_3D`, o una ruta que no es de juego, no la preguntes: es `2D`. Opciones:
@@ -90,7 +90,14 @@ Igual que `/skin-3d`: la auditoría vive en `specs/mobile/auditoria.md` y cada a
       - `adb reverse tcp:3000 tcp:3000` y `adb reverse --list`, si se autorizó;
       - los ajustes de fluidez elegidos;
       - `show_touches 1`;
-      - y los comandos con los que, al terminar, deshace los ajustes y `show_touches`.
+      - y los comandos con los que, al terminar, deshace los ajustes y `show_touches` y deja el entorno limpio. Si los arrancó el agente:
+        - borrar `/sdcard/av-*.mp4`;
+        - `pm trim-caches`;
+        - `adb reverse --remove`;
+        - `emu kill`;
+        - `pkill -f "[n]ext dev"; pkill -f "[n]ext-server"`;
+        - `rm -rf .next/dev`;
+        - borrar `video-tmp/`.
    3. **Qué verás en el emulador:** la ventana abierta, los círculos de los toques, las pausas de 1,5 s y el recorrido de la modalidad elegida.
    4. **Comandos para ver la consola y los registros del emulador** desde otra terminal (pasos 5 y 6 de la guía). Si ya hay un emulador, rellena `<serie>`; si no, usa `emulator-5554` y avisa de que es la serie habitual:
       - `tail -f <ruta del proyecto>/.mcp-evidencias/emulador.log`: la consola del emulador que arranque el agente (`-verbose` y errores de Android);
@@ -120,5 +127,5 @@ Igual que `/skin-3d`: la auditoría vive en `specs/mobile/auditoria.md` y cada a
    - los vídeos de evidencia, con su ruta absoluta y el segundo de cada hallazgo, para que la persona los abra;
    - las acciones que hizo el agente en el emulador, en orden, y los comandos de «Ver la consola del emulador» con la serie real;
    - qué tiene que hacer ahora (abrir `specs/mobile/<slug>/propuesta.md` y aprobar a mano, revisar una rama, abrir un PR) y que después basta con volver a ejecutar `/mobile-port`.
-7. **Siempre**, al final, pregunta con `AskUserQuestion` si quiere revisar la versión mobile a mano en emuladores (obligatorio por `CLAUDE.md` y `README.md`). Si dice que sí, guíale con `docs/pruebas-mobile-android.md`: elegir la GPU (paso 7: por defecto opción A NVIDIA, la que mejor funcionó; B SwiftShader solo si con la NVIDIA el 3D no se ve), o usar el emulador que dejó arrancado el agente, `adb reverse tcp:3000 tcp:3000`, abrir `http://localhost:3000` y la lista "Qué revisar en cada tamaño", empezando por las rutas y tamaños de los hallazgos.
+7. **Siempre**, al final, pregunta con `AskUserQuestion` si quiere revisar la versión mobile a mano en emuladores (obligatorio por `CLAUDE.md` y `README.md`). Si dice que sí, guíale con `docs/pruebas-mobile-android.md`: elegir la GPU (paso 7: por defecto opción A NVIDIA, la que mejor funcionó; B SwiftShader solo si con la NVIDIA el 3D no se ve), arrancar el emulador y `next dev` de nuevo (el agente cierra los que arrancó él), `adb reverse tcp:3000 tcp:3000`, abrir `http://localhost:3000` y la lista "Qué revisar en cada tamaño", empezando por las rutas y tamaños de los hallazgos.
 8. No cambies tú el estado de ningún spec, no hagas push y no abras PR.
