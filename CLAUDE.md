@@ -28,7 +28,9 @@ Hooks (`.claude/settings.json`) run Prettier and `eslint --fix` on every file Cl
 
 Implement what the approved spec says. Changes go into the spec first; out-of-scope requests go into a future spec.
 
-`/spec`, `/spec-impl` and `/frontend-design` come from external repos (pinned in `skills-lock.json`): edit the files under `.agents/skills/`, not the `.claude/skills/` symlinks, and review the diff before re-running `npx skills` to update them. `/add-game`, `/game-jam` and `/skin-3d` live only in `.claude/skills/`.
+`/spec`, `/spec-impl` and `/frontend-design` come from external repos (pinned in `skills-lock.json`): edit the files under `.agents/skills/`, not the `.claude/skills/` symlinks, and review the diff before re-running `npx skills` to update them. `/add-game`, `/game-jam`, `/skin-3d`, `/mobile-port` and `/spec-impl-game` live only in `.claude/skills/`.
+
+`/spec-impl-game NN` is `/spec-impl` (it reads and follows `.agents/skills/spec-impl/SKILL.md`) plus, once the spec is `Implementado`, the `/skin-3d <id>` cycle and then the `/mobile-port <id>` cycle, one after the other, never in parallel, scoped to the spec's game (everything if no game id can be deduced).
 
 **New games:** start with `/add-game` (combined spec in `Borrador`; technical contract in `.claude/skills/add-game/guia-integracion.md`). A game needs a `games` row via migration (plus its `game_categories` rows and at least its `game_modes` row for `2d`, spec 19, or no score can be saved) **and** an entry in `ARCADE_GAMES` (without it the cabin shows the placeholder and nothing is saved) **and** a cover branch in `components/game-cover.tsx` **and** its `TOUCH_PADS` entry (without it the game cannot be played on mobile). Only the logic is ported, never the commercial name or look. Agents `@game-planner` and `/game-jam <tema>` propose games and write specs only (details in their files in `.claude/agents/`); the shared TO DO is `references/game-suggestions-todo.md`.
 
