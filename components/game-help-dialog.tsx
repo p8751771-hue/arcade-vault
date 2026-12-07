@@ -15,14 +15,10 @@ import {
 const SPRITE_SCALE = 3;
 
 // Sprite de pixel art en un canvas pequeño (sin suavizado: píxeles cuadrados).
-function HelpSprite({ sprite, name }: {
-  sprite: GameHelpItem["sprite"];
-  name: GameHelpItem["name"];
-}) {
+function HelpSprite({ sprite }: { sprite: GameHelpItem["sprite"] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const size = (sprite[0]?.length ?? 0) * SPRITE_SCALE;
   const height = sprite.length * SPRITE_SCALE;
-  const accesibleLabel=`${name}`;
 
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
@@ -48,7 +44,6 @@ function HelpSprite({ sprite, name }: {
       ref={ref}
       width={size}
       height={height}
-      aria-label={`Icono de ${accesibleLabel}`}
       className="pixelated block bg-crt-well"
     />
   );
@@ -105,8 +100,14 @@ export function GameHelpDialog({
                   item.negative ? "border-crt-ink" : "border-transparent"
                 }`}
               >
-                <span className="row-span-3 min-[760px]:row-span-1">
-                  <HelpSprite sprite={item.sprite} name={item.name}/>
+                {/* Sprite decorativo: el nombre está en el texto de al lado.
+                    aria-hidden va en el span y no en el canvas, porque Sonar
+                    (S6825) trata todo <canvas> como enfocable. */}
+                <span
+                  aria-hidden="true"
+                  className="row-span-3 min-[760px]:row-span-1"
+                >
+                  <HelpSprite sprite={item.sprite} />
                 </span>
                 <span className="font-pixel text-[10px] text-crt-ink">
                   {item.name}
