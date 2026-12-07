@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Arcade Vault is a platform for playing games online and competing for the highest score. Every feature was built from a spec in `specs/NN-slug.md` (01–14 and 16–20 implemented; read the spec of the area you touch for its decisions). Games and scores live in Supabase; four games are playable (`asteroides`, `bloques`, `ladrillos`, `culebra`), on phones and tablets too through a touch gamepad (spec 20, `TOUCH_PADS`); auth is still simulated. Talk to the user in Spanish.
+Arcade Vault is a platform for playing games online and competing for the highest score. Every feature was built from a spec in `specs/NN-slug.md` (01–14 and 16–23 implemented, 15 is a draft; read the spec of the area you touch for its decisions). Games and scores live in Supabase; five games are playable (`asteroides`, `bloques`, `ladrillos`, `culebra`, and `cruce` from spec 23, a game-jam proposal: square 480 × 480 field without `resize`, data and help in `lib/arcade/cruce-datos.ts`), on phones and tablets too through a touch gamepad (spec 20, `TOUCH_PADS`); auth is still simulated. Talk to the user in Spanish.
 
 Detail that only matters for some files lives in `.claude/rules/` and loads when you work with them: `juegos.md` (engine, cabin, fullscreen, magnet, game testing), `supabase.md`, `contacto.md`, `fuentes-citadas.md` (Historia and magnet texts).
 
