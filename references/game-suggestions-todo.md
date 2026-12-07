@@ -34,13 +34,12 @@ Lista mantenida por el agente `game-planner`. Marca o mueve líneas a mano si qu
 
 ## Elegidos (spec en curso)
 
-- [ ] **CRUCE** (`cruce`, ARCADE, coste M) · un erizo cruza carriles de tráfico y un río saltando de casilla en casilla hasta los refugios (estilo Frogger, descripción libre; game-jam en `specs/game-jam/cruce/`, variante A) · specs/23-juego-cruce.md (Borrador)
-
 ## Implementados
 
 - [x] **ASTEROIDES** (`asteroides`) · spec 07
 - [x] **BLOQUES** (`bloques`) · spec 12
 - [x] **LADRILLOS** (`ladrillos`) · spec 13
 - [x] **CULEBRA** (`culebra`) · spec 14
+- [x] **CRUCE** (`cruce`) · spec 23
 
 ## Descartados

@@ -1,6 +1,6 @@
 # SPEC 23 — Juego jugable: Cruce
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 07, SPEC 11, SPEC 12, SPEC 14, SPEC 16, SPEC 19, SPEC 20
 > **Fecha:** 2026-12-06
 > **Objetivo:** Añadir el juego `cruce` (CRUCE) a Arcade Vault, diseñado desde una descripción (un erizo que salta de casilla en casilla por cinco carriles de tráfico y cinco de río hasta llenar cinco refugios), jugable en `/juegos/cruce/jugar` con el aspecto de la pantalla de Asteroides, con su fila en la tabla `games`, su categoría, su modalidad `2d` y su puntuación guardada en `scores` y visible en los rankings.
@@ -286,66 +286,66 @@ El imán (spec 10) funciona como en Asteroides y CULEBRA: CRUCE no usa el ratón
 
 **Integración**
 
-- [ ] Existe `lib/arcade/cruce.ts` y `ARCADE_GAMES` contiene `asteroides`, `bloques`, `ladrillos`, `culebra` y `cruce`; `GAME_HELP` contiene `culebra` y `cruce`; `TOUCH_PADS` contiene `cruce` con las cuatro flechas y ninguna acción.
-- [ ] Aislamiento: `git grep -n "cruce" -- lib/arcade/engine.ts components/play-screen.tsx` no devuelve nada, y `lib/arcade/cruce.ts` solo importa de `./engine` y `./cruce-datos`.
-- [ ] `games` tiene una fila con `id = 'cruce'`, `title = 'CRUCE'` y los tres textos de este spec; `game_categories` tiene `arcade` como principal y `arcade-habilidad`; `game_modes` tiene `2d` con la dificultad por defecto; y existe `supabase/migrations/20261206120000_juego_cruce.sql`.
-- [ ] `/juegos/cruce` y `/juegos/cruce/jugar` responden 200.
-- [ ] `/biblioteca` muestra la tarjeta CRUCE con su portada, la categoría ARCADE y "—" como mejor puntuación si no hay filas en `scores` para el juego. El filtro ARCADE la muestra.
+- [x] Existe `lib/arcade/cruce.ts` y `ARCADE_GAMES` contiene `asteroides`, `bloques`, `ladrillos`, `culebra` y `cruce`; `GAME_HELP` contiene `culebra` y `cruce`; `TOUCH_PADS` contiene `cruce` con las cuatro flechas y ninguna acción.
+- [x] Aislamiento: `git grep -n "cruce" -- lib/arcade/engine.ts components/play-screen.tsx` no devuelve nada, y `lib/arcade/cruce.ts` solo importa de `./engine` y `./cruce-datos`.
+- [x] `games` tiene una fila con `id = 'cruce'`, `title = 'CRUCE'` y los tres textos de este spec; `game_categories` tiene `arcade` como principal y `arcade-habilidad`; `game_modes` tiene `2d` con la dificultad por defecto; y existe `supabase/migrations/20261206120000_juego_cruce.sql`.
+- [x] `/juegos/cruce` y `/juegos/cruce/jugar` responden 200.
+- [x] `/biblioteca` muestra la tarjeta CRUCE con su portada, la categoría ARCADE y "—" como mejor puntuación si no hay filas en `scores` para el juego. El filtro ARCADE la muestra.
 
 **Juego**
 
-- [ ] Tras "CARGANDO...", se ven los 5 refugios libres, el río con balsas, troncos y una losa, la mediana, la carretera con coches, camiones y una moto, el erizo en la columna 7 de la salida, el cartel `NIVEL 1` y la barra de tiempo llena.
-- [ ] El HUD de React empieza en PUNTUACIÓN 0, VIDAS 3 y NIVEL 1, y el del canvas muestra 0, `NIVEL 1`, tres erizos pequeños y la barra de tiempo.
-- [ ] Una pulsación de `↑` mueve al erizo exactamente una casilla (32 px) en 0,12 s; mantener la tecla no repite el salto; `← →` y `A D` lo mueven una casilla sin salir de `16 ≤ x ≤ 464`; `↓` en la salida no hace nada; `Espacio` no hace nada.
-- [ ] Una pulsación que llega durante un salto se ejecuta al aterrizar (solo la última).
-- [ ] Al aterrizar en una fila de tierra, el erizo queda en el centro de una columna.
-- [ ] Los carriles se mueven con las direcciones y velocidades de la tabla del nivel 1, y cada objeto sale entero por un lado y entra entero por el otro.
-- [ ] Tocar un vehículo (también al saltar hacia su fila) quita una vida con la animación de atropello de 0,9 s y el erizo reaparece en la salida con el tiempo completo.
-- [ ] Caer al agua (aterrizar en una fila de río sin apoyo) quita una vida con la animación de agua de 0,9 s.
-- [ ] Sobre un tronco o una balsa el erizo se desplaza con ellos a su misma velocidad; si la plataforma lo lleva a `x < 10` o `x > 470`, muere por agua.
-- [ ] La losa hace su ciclo de 5,4 s (firme 3,0 s, aviso 0,8 s con parpadeo de 0,1 s, hundida 1,6 s); las losas del mismo carril no se hunden a la vez; con el erizo encima al hundirse, muere por agua; en aviso todavía sostiene.
-- [ ] Cada fila nueva (de la 12 a la 2) suma 10 una sola vez por intento; volver atrás y subir de nuevo no suma; morir en mitad de un salto no suma ese salto.
-- [ ] Saltar hacia un muro de la fila 1 no ocurre y no quita vida; saltar a una abertura libre entra en el refugio, suma `50 + 10 × floor(tiempo)` con un texto flotante, y 0,6 s después el erizo reaparece con tiempo completo.
-- [ ] Saltar a un refugio ya ocupado quita una vida (muerte por golpe).
-- [ ] Al ocupar el quinto refugio suma además 200, sale el cartel `+200` durante 1,2 s y después NIVEL pasa a 2 con los refugios vacíos y el cartel `NIVEL 2`.
-- [ ] El tiempo por intento es 30 s en el nivel 1 y 28 s en el 2; al llegar a 0 muere por tiempo; con 5 s o menos la barra parpadea cada 0,25 s.
-- [ ] La velocidad de los carriles sube un 15 % del nivel 1 por nivel (el nivel 2 vale ×1,15) y no pasa de ×2,2 desde el nivel 9.
-- [ ] Al perder la tercera vida, VIDAS pasa a 0, tras la animación el juego avisa (`over`) y el modal "FIN DEL JUEGO" muestra la puntuación del HUD.
-- [ ] Dentro del canvas se ve el HUD del juego y fuera el de React, y los dos muestran la misma puntuación, las mismas vidas y el mismo nivel en todo momento.
-- [ ] "JUGAR DE NUEVO" empieza con los refugios vacíos, 0 puntos, 3 vidas y nivel 1, sin duplicar el bucle (la velocidad no cambia tras reiniciar).
-- [ ] PAUSA y la tecla P congelan el juego (carriles, tiempo, animaciones, textos y cartel) y REANUDAR continúa desde el mismo punto. En pausa, las teclas del juego no actúan.
-- [ ] Al entrar o salir de pantalla completa con la partida en marcha, el juego se pausa; si ya estaba en pausa, sigue en pausa.
-- [ ] Con el modal de fin abierto, `Enter` y `Espacio` activan el botón enfocado.
-- [ ] "SALIR" y "VOLVER AL VAULT" dejan la ruta sin errores en la consola y sin listeners colgados: al volver a entrar, una pulsación de `↑` mueve una sola casilla.
-- [ ] `snapshot()` devuelve siempre el mismo objeto y sus getters reflejan la jugadora, los carriles, los refugios, el tiempo y el nivel.
+- [x] Tras "CARGANDO...", se ven los 5 refugios libres, el río con balsas, troncos y una losa, la mediana, la carretera con coches, camiones y una moto, el erizo en la columna 7 de la salida, el cartel `NIVEL 1` y la barra de tiempo llena.
+- [x] El HUD de React empieza en PUNTUACIÓN 0, VIDAS 3 y NIVEL 1, y el del canvas muestra 0, `NIVEL 1`, tres erizos pequeños y la barra de tiempo.
+- [x] Una pulsación de `↑` mueve al erizo exactamente una casilla (32 px) en 0,12 s; mantener la tecla no repite el salto; `← →` y `A D` lo mueven una casilla sin salir de `16 ≤ x ≤ 464`; `↓` en la salida no hace nada; `Espacio` no hace nada.
+- [x] Una pulsación que llega durante un salto se ejecuta al aterrizar (solo la última).
+- [x] Al aterrizar en una fila de tierra, el erizo queda en el centro de una columna.
+- [x] Los carriles se mueven con las direcciones y velocidades de la tabla del nivel 1, y cada objeto sale entero por un lado y entra entero por el otro.
+- [x] Tocar un vehículo (también al saltar hacia su fila) quita una vida con la animación de atropello de 0,9 s y el erizo reaparece en la salida con el tiempo completo.
+- [x] Caer al agua (aterrizar en una fila de río sin apoyo) quita una vida con la animación de agua de 0,9 s.
+- [x] Sobre un tronco o una balsa el erizo se desplaza con ellos a su misma velocidad; si la plataforma lo lleva a `x < 10` o `x > 470`, muere por agua.
+- [x] La losa hace su ciclo de 5,4 s (firme 3,0 s, aviso 0,8 s con parpadeo de 0,1 s, hundida 1,6 s); las losas del mismo carril no se hunden a la vez; con el erizo encima al hundirse, muere por agua; en aviso todavía sostiene.
+- [x] Cada fila nueva (de la 12 a la 2) suma 10 una sola vez por intento; volver atrás y subir de nuevo no suma; morir en mitad de un salto no suma ese salto.
+- [x] Saltar hacia un muro de la fila 1 no ocurre y no quita vida; saltar a una abertura libre entra en el refugio, suma `50 + 10 × floor(tiempo)` con un texto flotante, y 0,6 s después el erizo reaparece con tiempo completo.
+- [x] Saltar a un refugio ya ocupado quita una vida (muerte por golpe).
+- [x] Al ocupar el quinto refugio suma además 200, sale el cartel `+200` durante 1,2 s y después NIVEL pasa a 2 con los refugios vacíos y el cartel `NIVEL 2`.
+- [x] El tiempo por intento es 30 s en el nivel 1 y 28 s en el 2; al llegar a 0 muere por tiempo; con 5 s o menos la barra parpadea cada 0,25 s.
+- [x] La velocidad de los carriles sube un 15 % del nivel 1 por nivel (el nivel 2 vale ×1,15) y no pasa de ×2,2 desde el nivel 9.
+- [x] Al perder la tercera vida, VIDAS pasa a 0, tras la animación el juego avisa (`over`) y el modal "FIN DEL JUEGO" muestra la puntuación del HUD.
+- [x] Dentro del canvas se ve el HUD del juego y fuera el de React, y los dos muestran la misma puntuación, las mismas vidas y el mismo nivel en todo momento.
+- [x] "JUGAR DE NUEVO" empieza con los refugios vacíos, 0 puntos, 3 vidas y nivel 1, sin duplicar el bucle (la velocidad no cambia tras reiniciar).
+- [x] PAUSA y la tecla P congelan el juego (carriles, tiempo, animaciones, textos y cartel) y REANUDAR continúa desde el mismo punto. En pausa, las teclas del juego no actúan.
+- [x] Al entrar o salir de pantalla completa con la partida en marcha, el juego se pausa; si ya estaba en pausa, sigue en pausa.
+- [x] Con el modal de fin abierto, `Enter` y `Espacio` activan el botón enfocado.
+- [x] "SALIR" y "VOLVER AL VAULT" dejan la ruta sin errores en la consola y sin listeners colgados: al volver a entrar, una pulsación de `↑` mueve una sola casilla.
+- [x] `snapshot()` devuelve siempre el mismo objeto y sus getters reflejan la jugadora, los carriles, los refugios, el tiempo y el nivel.
 
 **Ayuda y móvil**
 
-- [ ] La cabina muestra el botón "?" y la tecla H abre y cierra `CRUCE: QUÉ HAY EN EL CAMINO` con 7 filas (coche, camión, moto, tronco, balsa, losa y refugio, con su icono) y tres notas; la partida queda en pausa mientras está abierta y las filas salen de `OBJETOS` y `CARRILES`.
-- [ ] Con `pointer: coarse` aparece el gamepad con la cruceta de cuatro direcciones sin etiquetas y sin botones de acción; un toque salta una casilla y mantenerlo no repite.
+- [x] La cabina muestra el botón "?" y la tecla H abre y cierra `CRUCE: QUÉ HAY EN EL CAMINO` con 7 filas (coche, camión, moto, tronco, balsa, losa y refugio, con su icono) y tres notas; la partida queda en pausa mientras está abierta y las filas salen de `OBJETOS` y `CARRILES`.
+- [x] Con `pointer: coarse` aparece el gamepad con la cruceta de cuatro direcciones sin etiquetas y sin botones de acción; un toque salta una casilla y mantenerlo no repite.
 
 **Aspecto**
 
-- [ ] En el lienzo solo se usan `#6e8677`, `#000000` y `#2f3b34`, y `git grep -nE "shadowBlur|shadowColor|globalAlpha|#00f5ff|#ff006e|#f5ff00|#39ff88|#00ff88" -- lib/arcade/` no devuelve nada.
-- [ ] Los 9 sprites de `lib/arcade/cruce-datos.ts` son, fila a fila, los de `SPR` en `specs/assets/23-juego-cruce/propuesta.html` (`erizo1`, `erizo2`, `coche`, `camion`, `moto`, `tronco`, `balsa`, `losa` y `refugio`).
-- [ ] El coche (macizo), el camión (remolque hueco y cabina), la moto (dos ruedas finas), el tronco (macizo con vetas), la balsa (tablones) y la losa (piedras) se distinguen sin color; el río, la carretera y la hierba se distinguen por su patrón.
-- [ ] El HUD del canvas se lee en su banda vacía, la barra de tiempo acaba en `x = 348` y no hay nada del HUD en la esquina inferior derecha.
-- [ ] La portada de CRUCE solo usa los cuatro tonos de `game-cover.tsx` y muestra el muro de refugios, el río, la mediana, la carretera y el erizo.
-- [ ] La cabina, el HUD de React, el modal y las páginas se ven igual que antes de este spec.
+- [x] En el lienzo solo se usan `#6e8677`, `#000000` y `#2f3b34`, y `git grep -nE "shadowBlur|shadowColor|globalAlpha|#00f5ff|#ff006e|#f5ff00|#39ff88|#00ff88" -- lib/arcade/` no devuelve nada.
+- [x] Los 9 sprites de `lib/arcade/cruce-datos.ts` son, fila a fila, los de `SPR` en `specs/assets/23-juego-cruce/propuesta.html` (`erizo1`, `erizo2`, `coche`, `camion`, `moto`, `tronco`, `balsa`, `losa` y `refugio`).
+- [x] El coche (macizo), el camión (remolque hueco y cabina), la moto (dos ruedas finas), el tronco (macizo con vetas), la balsa (tablones) y la losa (piedras) se distinguen sin color; el río, la carretera y la hierba se distinguen por su patrón.
+- [x] El HUD del canvas se lee en su banda vacía, la barra de tiempo acaba en `x = 348` y no hay nada del HUD en la esquina inferior derecha.
+- [x] La portada de CRUCE solo usa los cuatro tonos de `game-cover.tsx` y muestra el muro de refugios, el río, la mediana, la carretera y el erizo.
+- [x] La cabina, el HUD de React, el modal y las páginas se ven igual que antes de este spec.
 
 **Leaderboard**
 
-- [ ] El Salón de la Fama tiene las pestañas GLOBAL, ASTEROIDES, BLOQUES, LADRILLOS, CULEBRA y CRUCE. La nueva muestra "SÉ EL PRIMERO EN ENTRAR AL SALÓN DE LA FAMA" mientras no tiene filas.
-- [ ] Al guardar con el nombre "Usuario-test", se crea en `scores` una fila con `game_id = 'cruce'`, `mode_id = '2d'`, `player_name = 'USUARIO-TEST'`, la puntuación exacta del modal y `user_id` nulo.
-- [ ] Esa fila aparece al recargar en el top 10 de `/juegos/cruce`, en GLOBAL y en la pestaña CRUCE, y como mejor puntuación de la tarjeta.
+- [x] El Salón de la Fama tiene las pestañas GLOBAL, ASTEROIDES, BLOQUES, LADRILLOS, CULEBRA y CRUCE. La nueva muestra "SÉ EL PRIMERO EN ENTRAR AL SALÓN DE LA FAMA" mientras no tiene filas.
+- [x] Al guardar con el nombre "Usuario-test", se crea en `scores` una fila con `game_id = 'cruce'`, `mode_id = '2d'`, `player_name = 'USUARIO-TEST'`, la puntuación exacta del modal y `user_id` nulo.
+- [x] Esa fila aparece al recargar en el top 10 de `/juegos/cruce`, en GLOBAL y en la pestaña CRUCE, y como mejor puntuación de la tarjeta.
 
 **Calidad**
 
-- [ ] Asteroides funciona igual: HUD 0 / 3 / 1, el imán, la pausa, el fin y el guardado siguen igual, y no se pausa al cambiar de pantalla completa.
-- [ ] BLOQUES, LADRILLOS y CULEBRA funcionan igual (controles, pausa al cambiar de pantalla completa, LADRILLOS sin imán y con ratón, CULEBRA con su ayuda "?" y su gamepad).
-- [ ] En `scores` solo quedan filas de prueba con `player_name = 'USUARIO-TEST'` (más las partidas `CLAUDE` que pida el spec de modalidades, si las hubiera).
-- [ ] `npx tsc --noEmit`, `npm run lint` y `npm run build` terminan sin errores.
-- [ ] `CLAUDE.md` describe CRUCE y el número de spec.
+- [x] Asteroides funciona igual: HUD 0 / 3 / 1, el imán, la pausa, el fin y el guardado siguen igual, y no se pausa al cambiar de pantalla completa.
+- [x] BLOQUES, LADRILLOS y CULEBRA funcionan igual (controles, pausa al cambiar de pantalla completa, LADRILLOS sin imán y con ratón, CULEBRA con su ayuda "?" y su gamepad).
+- [x] En `scores` solo quedan filas de prueba con `player_name = 'USUARIO-TEST'` (más las partidas `CLAUDE` que pida el spec de modalidades, si las hubiera).
+- [x] `npx tsc --noEmit`, `npm run lint` y `npm run build` terminan sin errores.
+- [x] `CLAUDE.md` describe CRUCE y el número de spec.
 
 ---
 
