@@ -16,7 +16,7 @@ Rama actual: !`git branch --show-current`
 
 Cambios sin guardar: !`git status --short`
 
-Token de Sonar configurado: !`[ -n "$SONAR_TOKEN" ] && echo sí || echo no`
+Token de Sonar configurado: !`[ -n "$SONAR_TOKEN" ] || grep -qE '^SONAR_TOKEN=.+' .env 2>/dev/null && echo sí || echo no`
 
 Issues de Sonar ya rastreados: !`gh issue list --label sonarqube --state all --limit 100 2>/dev/null || echo "ninguno (o la etiqueta aún no existe)"`
 
@@ -35,8 +35,8 @@ Argumento: `$ARGUMENTS`
 
 1. **Token.** Si "Token de Sonar configurado" es `no`, para y explica:
    - Crear un token en SonarCloud (My Account → Security → Generate Token).
-   - Añadir a `.claude/settings.local.json` (ignorado por git): `{ "env": { "SONAR_TOKEN": "<token>" } }`.
-   - Reiniciar Claude Code y volver a lanzar `/scan-sonarqube`.
+   - Añadir la línea `SONAR_TOKEN=<token>` al `.env` de la raíz (ignorado por git).
+   - Volver a lanzar `/scan-sonarqube`. No hace falta reiniciar: el agente lee `.env` en cada comando.
 
 2. **Revisión y trazabilidad.** Lanza el agente `scan-sonarqube` (Agent, `subagent_type: "scan-sonarqube"`) con este encargo:
    - Fases 1, 2 y 3. Filtro: `$ARGUMENTS` (vacío = todo el proyecto).

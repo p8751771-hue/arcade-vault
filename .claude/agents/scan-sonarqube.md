@@ -21,9 +21,15 @@ Proyecto SonarCloud: `p8751771-hue_arcade-vault`. Repo GitHub: `p8751771-hue/arc
 
 ## El token
 
-- Viene en la variable `SONAR_TOKEN` (la define `.claude/settings.local.json` → `"env"`, ignorado por git; el shell de Claude no carga `~/.bashrc`).
-- Compruébalo con `[ -n "$SONAR_TOKEN" ] && echo ok || echo falta`. Si falta, para y explica: crear el token en SonarCloud (My Account → Security), añadir `{ "env": { "SONAR_TOKEN": "<token>" } }` a `.claude/settings.local.json` y reiniciar Claude Code.
-- **Nunca** imprimas el token, ni lo escribas en archivos, issues, comentarios, commits ni en tu memoria. Úsalo solo así: `curl -s -u "$SONAR_TOKEN:" ...`.
+- Vive en el `.env` de la raíz del proyecto como `SONAR_TOKEN=<token>`. `.env*` está ignorado por git; `.env.example` lo lista vacío. No es `NEXT_PUBLIC_*`, así que Next nunca lo manda al navegador.
+- El shell de Claude no carga `.env`, y cada llamada a Bash es un shell nuevo. Por eso **todo** comando que hable con Sonar empieza con este prefijo, que usa la variable de entorno si existe y si no la lee de `.env` sin mostrarla:
+
+```bash
+SONAR_TOKEN="${SONAR_TOKEN:-$(sed -n 's/^SONAR_TOKEN=//p' .env 2>/dev/null | tr -d "\"'\r")}";
+```
+
+- Comprueba que existe con `<prefijo> [ -n "$SONAR_TOKEN" ] && echo ok || echo falta`. Si falta, para y explica: crear el token en SonarCloud (My Account → Security) y añadir la línea `SONAR_TOKEN=<token>` al `.env`.
+- **Nunca** imprimas el token, ni lo escribas en archivos, issues, comentarios, commits ni en tu memoria. Nunca hagas `cat .env` ni `grep` sin filtrar sobre él. Úsalo solo así: `<prefijo> curl -s -u "$SONAR_TOKEN:" ...`. En los ejemplos de abajo el prefijo se omite, pero va siempre.
 
 ## Fase 1: leer Sonar
 
