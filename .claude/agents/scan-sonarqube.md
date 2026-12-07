@@ -46,6 +46,8 @@ curl -s -u "$SONAR_TOKEN:" "https://sonarcloud.io/api/issues/search?componentKey
 
 ## Fase 2: validar contra el código
 
+**Antes de nada, lee `docs/sonarqube-criterios.md`**: es la experiencia acumulada (cuándo aplica cada regla en este proyecto, cuándo no y qué hacer). Aplica el criterio de su regla. Si una regla no está o un caso contradice la guía, dilo en el informe y propón la entrada nueva o el cambio (la guía la edita la sesión principal, no tú). En cada issue nuevo añade la sección `## Lección` (cuándo aplica, cuándo no, qué hacer).
+
 Para cada hallazgo:
 
 1. Busca si ya tiene fix en git: `git log --all --oneline --grep "<clave>"` y `git branch -a --list "*<clave>*"`. Los PR #39 (`AaJO6cKLAtGhNVEZ4EDS`, commit `8508768`) y #40 (`AaJO6cKMAtGhNVEZ4EDT`, commit `f7e7469`) llevan la clave en el nombre de la rama; mira también `gh pr list --state all --search "<clave>"`.
