@@ -6,6 +6,7 @@ import type { GameId } from "@/lib/games";
 import type { Scene3DLoader } from "./3d/types";
 import { asteroides } from "./asteroides";
 import { bloques } from "./bloques";
+import { cruce } from "./cruce";
 import { culebra } from "./culebra";
 import { culebraHelp } from "./culebra-comidas";
 import type { GameFactory } from "./engine";
@@ -18,6 +19,7 @@ export const ARCADE_GAMES: Partial<Record<GameId, GameFactory>> = {
   bloques,
   ladrillos,
   culebra,
+  cruce,
 };
 
 // Ayuda "?" de la cabina (spec 14). Un id sin entrada no tiene botón ni tecla H.
