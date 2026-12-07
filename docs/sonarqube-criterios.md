@@ -12,7 +12,7 @@ Guía de experiencia de Arcade Vault (proyecto SonarCloud `p8751771-hue_arcade-v
 | Falsos positivos | 7       |
 | Ya arreglados    | 2       |
 
-- 68 están en `references/` y en `specs/`, que no son código de la app.
+- 74 están en `references/` (41) y en `specs/` (33), que no son código de la app. Solo 7 tocan la app (`components/` y `lib/`).
 - Los dos ya arreglados (PR #39 y #40) introdujeron problemas nuevos (issues #123 a #126). Esto confirma la regla principal: **validar antes de arreglar.**
 
 ## Cómo decidir
@@ -167,4 +167,4 @@ Guía de experiencia de Arcade Vault (proyecto SonarCloud `p8751771-hue_arcade-v
 - no se importan;
 - ya están en `.prettierignore`.
 
-Generan 64 de los 81 hallazgos, incluidos todos los HIGH de seguridad. Deben excluirse del análisis de SonarCloud para que el panel muestre solo lo que importa.
+Generan 74 de los 81 hallazgos (los 71 que seguían abiertos tras la primera pasada y 3 falsos positivos), incluidos todos los HIGH de seguridad. Deben excluirse del análisis de SonarCloud para que el panel muestre solo lo que importa.
