@@ -5,7 +5,10 @@
 import {
   CARRILES,
   CELDA,
+  CICLO_LOSA,
   type Carril,
+  LOSA_AVISO,
+  LOSA_FIRME,
   OBJETOS,
   type ObjetoId,
 } from "./cruce-datos";
@@ -32,6 +35,7 @@ const SALTO = 0.12;
 const T_REFUGIO = 0.6;
 const T_RONDA = 1.2;
 const T_CARTEL = 1.6;
+const T_MUERTE = 0.9;
 const VIDAS = 3;
 
 const esRio = (fila: number) => fila >= 2 && fila <= 6;
@@ -120,9 +124,9 @@ export const cruce: GameFactory = (g) => {
   const refugios = [false, false, false, false, false];
   let reloj = 0;
   let score = 0;
-  const lives = VIDAS;
+  let lives = VIDAS;
   let level = 1;
-  const ended = false;
+  let ended = false;
 
   // Jugadora: `x` (centro) y `fila` son ya los de destino mientras salta.
   let x = X_SALIDA;
@@ -155,9 +159,42 @@ export const cruce: GameFactory = (g) => {
       const losa = OBJETOS[c.def.objeto].hunde;
       for (let i = 0; i < c.n; i++) {
         c.izq[i] = mod(fase + i * periodo + c.pos, c.largo) - 160;
-        if (losa) c.estado[i] = 0;
+        if (!losa) continue;
+        // Las losas de un carril se desfasan para no hundirse a la vez.
+        const u = mod(reloj + (i * CICLO_LOSA) / c.n, CICLO_LOSA);
+        c.estado[i] = u < LOSA_FIRME ? 0 : u < LOSA_FIRME + LOSA_AVISO ? 1 : 2;
       }
     }
+  };
+
+  /** ¿Hay una plataforma (no hundida) bajo la jugadora en su fila de río? */
+  const hayApoyo = (): boolean => {
+    const c = porFila[fila];
+    if (!c) return false;
+    for (let i = 0; i < c.n; i++) {
+      if (c.estado[i] === 2) continue;
+      if (x >= c.izq[i] + 2 && x <= c.izq[i] + c.ancho - 2) return true;
+    }
+    return false;
+  };
+
+  /** ¿La hitbox de la jugadora toca un vehículo de su fila? */
+  const atropellada = (): boolean => {
+    const c = porFila[fila];
+    if (!c) return false;
+    for (let i = 0; i < c.n; i++) {
+      if (x + 8 >= c.izq[i] + 2 && x - 8 <= c.izq[i] + c.ancho - 2) return true;
+    }
+    return false;
+  };
+
+  const morir = (causa: Causa) => {
+    if (muerte) return;
+    muerte = { causa, t: 0 };
+    salto = null;
+    pendiente = null;
+    lives--;
+    handlers.lives(lives);
   };
 
   const reaparecer = () => {
@@ -205,10 +242,12 @@ export const cruce: GameFactory = (g) => {
     if (fila === FILA_REFUGIOS) {
       const idx = abertura(x);
       x = REFUGIO_X[idx];
-      // Paso 3: un refugio ocupado mata (golpe).
-      if (!refugios[idx]) entrar(idx);
+      if (refugios[idx]) morir("golpe");
+      else entrar(idx);
       return;
     }
+    // En el río, sin apoyo al aterrizar se ahoga (y no suma la fila).
+    if (esRio(fila) && !hayApoyo()) return morir("agua");
     if (!esRio(fila)) x = X_MIN + CELDA * Math.round((x - X_MIN) / CELDA);
     if (fila >= 2 && fila <= 12 && fila < maxFila) {
       maxFila = fila;
@@ -328,15 +367,33 @@ export const cruce: GameFactory = (g) => {
         return;
       }
 
+      // Animación de la muerte (0,9 s): el tráfico sigue, el tiempo no.
+      if (muerte) {
+        muerte.t += dt;
+        if (muerte.t >= T_MUERTE) {
+          if (lives <= 0) {
+            ended = true;
+            g.end(score);
+            return;
+          }
+          reaparecer();
+        }
+        return;
+      }
+
       // 5. Jugadora viva: tiempo, salto y aterrizaje, pulsaciones.
       tiempo -= dt;
-      if (tiempo <= 0) tiempo = tiempoMax(level); // Paso 3: muerte por tiempo.
+      if (tiempo <= 0) {
+        tiempo = 0;
+        return morir("tiempo");
+      }
 
       if (salto !== null) {
         salto += dt;
         if (salto >= SALTO) {
           aterrizar();
-          if (refugioT === null && pendiente) {
+          if (muerte || refugioT !== null) return;
+          if (pendiente) {
             const p = pendiente;
             pendiente = null;
             saltar(p);
@@ -346,10 +403,20 @@ export const cruce: GameFactory = (g) => {
 
       for (const code of g.pressed) {
         if (!DIRS[code]) continue;
-        if (refugioT !== null) break;
         if (salto === null) saltar(code);
         else pendiente = code;
       }
+
+      // Apoyo y arrastre en el río (solo quieta: saltando no la arrastra nada).
+      if (salto === null && esRio(fila)) {
+        if (!hayApoyo()) return morir("agua");
+        const c = porFila[fila];
+        if (c) x += c.def.dir * c.def.velocidad * factor(level) * dt;
+        if (x < 10 || x > 470) return morir("agua");
+      }
+
+      // Vehículos: con la fila de destino, también en mitad del salto.
+      if (esCarretera(fila) && atropellada()) morir("atropello");
     },
 
     draw() {
