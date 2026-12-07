@@ -11,6 +11,7 @@ import {
   LOSA_FIRME,
   OBJETOS,
   type ObjetoId,
+  SPR,
 } from "./cruce-datos";
 import type { GameFactory, KeyCode } from "./engine";
 
@@ -99,6 +100,271 @@ export interface CruceSnapshot {
   readonly tiempoMax: number;
   readonly nivel: number;
   readonly reloj: number;
+}
+
+// ── Dibujo (recetas de `specs/game-jam/cruce/diseno.md`) ──────────────────
+
+const COLORES: Readonly<Record<string, string>> = {
+  "#": INK,
+  "+": LINE,
+  o: SCREEN,
+};
+
+/** Sprite de filas de caracteres a escala `k`, esquina superior izquierda. */
+function dibujarSprite(
+  ctx: CanvasRenderingContext2D,
+  filas: readonly string[],
+  px: number,
+  py: number,
+  k: number,
+) {
+  const ox = Math.round(px);
+  const oy = Math.round(py);
+  for (let j = 0; j < filas.length; j++) {
+    const row = filas[j];
+    for (let i = 0; i < row.length; i++) {
+      const color = COLORES[row[i]];
+      if (!color) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(ox + i * k, oy + j * k, k, k);
+    }
+  }
+}
+
+/** Erizo de 12 × 11 a escala `k`, centrado en `cx`, con su borde de arriba en `top`. */
+function dibujarErizo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  top: number,
+  saltando: boolean,
+  k: number,
+) {
+  dibujarSprite(ctx, saltando ? SPR.erizo2 : SPR.erizo1, cx - 6 * k, top, k);
+}
+
+/** Texto en Press Start 2P, negro, con contorno del color de la pantalla. */
+function texto(
+  ctx: CanvasRenderingContext2D,
+  font: string,
+  s: string,
+  x: number,
+  y: number,
+  px: number,
+  contorno: number,
+  align: CanvasTextAlign,
+) {
+  ctx.font = `${px}px ${font}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = "alphabetic";
+  if (contorno > 0) {
+    ctx.lineJoin = "round";
+    ctx.lineWidth = contorno;
+    ctx.strokeStyle = SCREEN;
+    ctx.strokeText(s, x, y);
+  }
+  ctx.fillStyle = INK;
+  ctx.fillText(s, x, y);
+}
+
+/** Río con rayitas que se mueven, hierba, carretera y bandas del HUD. */
+function dibujarZonas(ctx: CanvasRenderingContext2D, W: number, reloj: number) {
+  ctx.fillStyle = LINE;
+  ctx.fillRect(0, 30, W, 2); // banda 0
+  ctx.fillRect(0, 448, W, 2); // banda 14
+
+  // Río: rayitas de 14 × 2 cada 96 px, a 12 px/s en el sentido del carril.
+  for (const c of CARRILES) {
+    if (!esRio(c.fila)) continue;
+    const y0 = c.fila * CELDA;
+    const off = mod(c.dir * 12 * reloj, 96);
+    for (let x = off - 96; x < W; x += 96) {
+      ctx.fillRect(Math.round(x), y0 + 7, 14, 2);
+      ctx.fillRect(Math.round(x + 48), y0 + 23, 14, 2);
+    }
+  }
+
+  // Mediana y salida: hierba.
+  for (const f of [7, FILA_SALIDA]) {
+    const y0 = f * CELDA;
+    for (let x = 0; x < W; x += 16) {
+      ctx.fillRect(x + 6, y0 + 8, 2, 4);
+      ctx.fillRect(x + 14, y0 + 20, 2, 4);
+    }
+  }
+
+  // Carretera: bordes negros y rayas de carril.
+  for (let f = 9; f <= 12; f++)
+    for (let x = 8; x < W; x += 32) ctx.fillRect(x, f * CELDA - 1, 16, 2);
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 256, W, 2);
+  ctx.fillRect(0, 414, W, 2);
+}
+
+/** Muro de la fila 1 con sus juntas y los 5 refugios (el erizo en los llenos). */
+function dibujarMuro(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  refugios: readonly boolean[],
+) {
+  for (let k = 0; k <= REFUGIO_X.length; k++) {
+    const a = k === 0 ? 0 : REFUGIO_X[k - 1] + MEDIA_ABERTURA;
+    const b = k === REFUGIO_X.length ? W : REFUGIO_X[k] - MEDIA_ABERTURA;
+    ctx.fillStyle = INK;
+    ctx.fillRect(a, 32, b - a, 32);
+    ctx.fillStyle = SCREEN;
+    ctx.fillRect(a, 41, b - a, 2);
+    ctx.fillRect(a, 53, b - a, 2);
+  }
+  ctx.fillStyle = LINE;
+  for (const cx of REFUGIO_X) {
+    ctx.fillRect(cx - MEDIA_ABERTURA, 32, 2 * MEDIA_ABERTURA, 2);
+    ctx.fillRect(cx - MEDIA_ABERTURA, 62, 2 * MEDIA_ABERTURA, 2);
+  }
+  refugios.forEach((lleno, i) => {
+    if (lleno) dibujarErizo(ctx, REFUGIO_X[i], 37, false, 2);
+  });
+}
+
+type Rect = readonly [
+  color: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+];
+
+/** Recetas de rectángulos desde `izq` en el sentido del movimiento; `y` desde la fila. */
+const RECETAS: Readonly<Record<Exclude<ObjetoId, "losa">, readonly Rect[]>> = {
+  coche: [
+    [INK, 2, 8, 60, 16],
+    [INK, 14, 4, 32, 6],
+    [SCREEN, 18, 6, 10, 4],
+    [SCREEN, 32, 6, 10, 4],
+    [LINE, 10, 22, 10, 6],
+    [LINE, 46, 22, 10, 6],
+    [SCREEN, 58, 12, 4, 4],
+  ],
+  camion: [
+    [INK, 2, 6, 64, 20],
+    [SCREEN, 4, 8, 60, 16],
+    [LINE, 10, 16, 44, 2],
+    [INK, 68, 10, 26, 16],
+    [SCREEN, 84, 12, 8, 6],
+    [LINE, 10, 23, 10, 5],
+    [LINE, 40, 23, 10, 5],
+    [LINE, 74, 23, 10, 5],
+  ],
+  moto: [
+    [INK, 2, 14, 10, 10],
+    [INK, 20, 14, 10, 10],
+    [SCREEN, 5, 17, 4, 4],
+    [SCREEN, 23, 17, 4, 4],
+    [INK, 10, 16, 12, 3],
+    [INK, 12, 11, 8, 5],
+    [INK, 14, 4, 6, 6],
+    [INK, 22, 10, 2, 6],
+  ],
+  tronco: [
+    [INK, 2, 5, 124, 22],
+    [LINE, 12, 11, 28, 2],
+    [LINE, 52, 17, 36, 2],
+    [LINE, 96, 11, 20, 2],
+    [LINE, 30, 21, 24, 2],
+    [SCREEN, 4, 9, 2, 14],
+    [SCREEN, 122, 9, 2, 14],
+  ],
+  balsa: [
+    [INK, 2, 5, 92, 22],
+    [SCREEN, 6, 9, 18, 14],
+    [SCREEN, 28, 9, 18, 14],
+    [SCREEN, 50, 9, 18, 14],
+    [SCREEN, 72, 9, 18, 14],
+  ],
+};
+
+/** Un vehículo o una plataforma; con `dir = −1` la receta se espeja. */
+function dibujarObjeto(
+  ctx: CanvasRenderingContext2D,
+  id: Exclude<ObjetoId, "losa">,
+  izq: number,
+  ancho: number,
+  y0: number,
+  dir: 1 | -1,
+) {
+  const base = Math.round(izq);
+  for (const [color, rx, ry, w, h] of RECETAS[id]) {
+    ctx.fillStyle = color;
+    const px = dir === 1 ? base + rx : base + ancho - rx - w;
+    ctx.fillRect(px, y0 + ry, w, h);
+  }
+}
+
+/** Losa de tres piedras: firme, aviso (parpadea cada 0,1 s) o hundida (esquinas). */
+function dibujarLosa(
+  ctx: CanvasRenderingContext2D,
+  izq: number,
+  y0: number,
+  estado: number,
+  reloj: number,
+) {
+  const base = Math.round(izq);
+  for (const sx of [2, 34, 66]) {
+    const px = base + sx;
+    const py = y0 + 6;
+    ctx.fillStyle = INK;
+    if (estado === 2) {
+      ctx.fillRect(px, py, 4, 4);
+      ctx.fillRect(px + 24, py, 4, 4);
+      ctx.fillRect(px, py + 16, 4, 4);
+      ctx.fillRect(px + 24, py + 16, 4, 4);
+      continue;
+    }
+    ctx.fillRect(px, py, 28, 20);
+    const hueca = estado === 1 && Math.floor(reloj * 10) % 2 === 1;
+    ctx.fillStyle = hueca ? SCREEN : LINE;
+    ctx.fillRect(px + 4, py + 4, 20, 12);
+  }
+}
+
+/** Animaciones de 0,9 s de las cuatro muertes. */
+function dibujarMuerte(
+  ctx: CanvasRenderingContext2D,
+  causa: Causa,
+  t: number,
+  x: number,
+  y0: number,
+) {
+  const cx = Math.round(x);
+  if (causa === "atropello") {
+    // Seis fotogramas de 0,15 s: visible en el 0, el 2 y el 4.
+    if (Math.floor(t / 0.15) % 2 === 1) return;
+    ctx.fillStyle = INK;
+    ctx.fillRect(cx - 14, y0 + 20, 28, 8);
+    ctx.fillStyle = LINE;
+    for (let s = 0; s < 4; s++) ctx.fillRect(cx - 11 + 7 * s, y0 + 14, 2, 6);
+    return;
+  }
+  if (causa === "agua") {
+    const cy = y0 + 16;
+    const anillo = (lado: number) => {
+      const h = lado / 2;
+      ctx.fillStyle = INK;
+      ctx.fillRect(cx - h, cy - h, lado, 2);
+      ctx.fillRect(cx - h, cy + h - 2, lado, 2);
+      ctx.fillRect(cx - h, cy - h, 2, lado);
+      ctx.fillRect(cx + h - 2, cy - h, 2, lado);
+    };
+    anillo(10);
+    if (t >= 0.3) anillo(18);
+    if (t >= 0.6) {
+      anillo(26);
+      ctx.fillStyle = LINE;
+      ctx.fillRect(cx - 2, cy - 2, 4, 4);
+    }
+    return;
+  }
+  // Tiempo y golpe: el erizo se queda y parpadea.
+  if (Math.floor(t * 8) % 2 === 0) dibujarErizo(ctx, x, y0 + 5, false, 2);
 }
 
 function crearCarril(def: Carril): CarrilVivo {
@@ -423,44 +689,62 @@ export const cruce: GameFactory = (g) => {
       ctx.fillStyle = SCREEN;
       ctx.fillRect(0, 0, g.W, g.H);
 
-      // Dibujo mínimo (paso 4: el aspecto completo).
-      ctx.fillStyle = INK;
-      for (let k = 0; k <= REFUGIO_X.length; k++) {
-        const a = k === 0 ? 0 : REFUGIO_X[k - 1] + MEDIA_ABERTURA;
-        const b = k === REFUGIO_X.length ? g.W : REFUGIO_X[k] - MEDIA_ABERTURA;
-        ctx.fillRect(a, 32, b - a, 32);
-      }
+      dibujarZonas(ctx, g.W, reloj);
+      dibujarMuro(ctx, g.W, refugios);
+
+      // Objetos de los carriles (solo los que asoman al campo).
       for (const c of carriles) {
         const y0 = c.def.fila * CELDA;
-        ctx.fillStyle = esCarretera(c.def.fila) ? INK : LINE;
-        for (let i = 0; i < c.n; i++)
-          ctx.fillRect(c.izq[i] + 2, y0 + 5, c.ancho - 4, 22);
-      }
-      ctx.fillStyle = INK;
-      refugios.forEach((lleno, i) => {
-        if (lleno) ctx.fillRect(REFUGIO_X[i] - 10, 38, 20, 20);
-      });
-      if (refugioT === null && rondaT === null) {
-        const p = salto === null ? 1 : Math.min(1, salto / SALTO);
-        const dx = x0 + (x - x0) * p;
-        const dy = (fila0 + (fila - fila0) * p) * CELDA;
-        ctx.fillStyle = INK;
-        ctx.fillRect(dx - 10, dy + 6, 20, 20);
+        for (let i = 0; i < c.n; i++) {
+          const izq = c.izq[i];
+          if (izq >= g.W || izq + c.ancho <= 0) continue;
+          if (c.def.objeto === "losa")
+            dibujarLosa(ctx, izq, y0, c.estado[i], reloj);
+          else dibujarObjeto(ctx, c.def.objeto, izq, c.ancho, y0, c.def.dir);
+        }
       }
 
-      ctx.font = `12px ${g.font}`;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(score.toLocaleString("de-DE"), 12, 22);
-      ctx.textAlign = "right";
-      ctx.fillText(`NIVEL ${level}`, g.W - 12, 22);
-      if (cartelT > 0) {
-        ctx.textAlign = "center";
-        ctx.fillText(cartel, g.W / 2, 250);
+      // El erizo: oculto mientras está en un refugio (lo dibuja el muro).
+      if (refugioT === null && rondaT === null) {
+        if (muerte) {
+          dibujarMuerte(ctx, muerte.causa, muerte.t, x, fila * CELDA);
+        } else {
+          const p = salto === null ? 1 : Math.min(1, salto / SALTO);
+          const cx = x0 + (x - x0) * p;
+          const fy = (fila0 + (fila - fila0) * p) * CELDA;
+          if (salto !== null) {
+            ctx.fillStyle = LINE;
+            ctx.fillRect(Math.round(cx - 7), Math.round(fy + 27), 14, 2);
+          }
+          const alza = salto === null ? 0 : 8 * Math.sin(Math.PI * p);
+          dibujarErizo(ctx, cx, fy + 5 - alza, salto !== null, 2);
+        }
       }
-      for (const t of textos) {
-        ctx.textAlign = "center";
-        ctx.fillText(t.s, t.x, t.y);
+
+      // Textos flotantes y cartel.
+      for (const t of textos) texto(ctx, g.font, t.s, t.x, t.y, 8, 4, "center");
+      if (cartelT > 0)
+        texto(ctx, g.font, cartel, g.W / 2, 250, 16, 6, "center");
+
+      // HUD del canvas, lo último.
+      texto(ctx, g.font, score.toLocaleString("de-DE"), 12, 22, 12, 0, "left");
+      texto(ctx, g.font, `NIVEL ${level}`, g.W - 12, 22, 12, 0, "right");
+      for (let i = 0; i < lives; i++)
+        dibujarSprite(ctx, SPR.erizo1, 164 + 18 * i, 10, 1);
+      texto(ctx, g.font, "TIEMPO", 12, 472, 8, 0, "left");
+      ctx.fillStyle = INK;
+      ctx.fillRect(68, 460, 280, 14);
+      ctx.fillStyle = SCREEN;
+      ctx.fillRect(70, 462, 276, 10);
+      const parpadeo = tiempo <= 5 && Math.floor(reloj * 4) % 2 === 1;
+      if (!parpadeo) {
+        ctx.fillStyle = INK;
+        ctx.fillRect(
+          70,
+          462,
+          Math.round((276 * Math.max(0, tiempo)) / tiempoMax(level)),
+          10,
+        );
       }
     },
   };
