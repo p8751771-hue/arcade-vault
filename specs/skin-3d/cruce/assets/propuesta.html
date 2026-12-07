@@ -1,0 +1,454 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#748c7d}canvas{display:none}canvas.on{display:block}</style></head><body>
+<canvas id="c1" width="1280" height="1150" data-alto="1150"></canvas>
+<canvas id="c2" width="1280" height="1060" data-alto="1060"></canvas>
+<canvas id="c3" width="1280" height="1500" data-alto="1500"></canvas>
+<script>
+// CRUCE · skin 3D inmersiva · imágenes de propuesta. Solo los 6 tonos de la marca (spec 04).
+// El 3D se ilustra con una proyección en perspectiva hecha a mano en Canvas 2D (sin WebGL):
+// vértices reales, caras ordenadas por profundidad y tono por cara cuantizado como el kit del SPEC 16.
+const INK="#000000",INK2="#0e1511",LINE="#2f3b34",SCREEN="#6e8677",BG="#748c7d",SURF="#8aa293";
+const F=(s)=>`${s}px "Press Start 2P", monospace`;
+const NIMG=Math.min(3,Math.max(1,Number(new URLSearchParams(location.search).get("img")||"1")));
+document.getElementById("c"+NIMG).classList.add("on");
+
+function kit(x){
+  const t=(s,px,py,sz,col=INK,al="left")=>{x.font=F(sz);x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py)};
+  const rect=(bx,by,w,h,fill,stroke,lw=2,dash=null)=>{if(fill){x.fillStyle=fill;x.fillRect(bx,by,w,h)}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.setLineDash(dash||[]);x.strokeRect(bx+lw/2,by+lw/2,w-lw,h-lw);x.setLineDash([])}};
+  const poly=(pts,fill,stroke,lw=2,dash=null)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.lineJoin="round";x.setLineDash(dash||[]);x.stroke();x.setLineDash([])}};
+  const arrow=(x1,y1,x2,y2,dash=null)=>{x.strokeStyle=INK;x.fillStyle=INK;x.lineWidth=2;x.setLineDash(dash||[]);x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();x.setLineDash([]);const a=Math.atan2(y2-y1,x2-x1);x.beginPath();x.moveTo(x2,y2);x.lineTo(x2-10*Math.cos(a-0.45),y2-10*Math.sin(a-0.45));x.lineTo(x2-10*Math.cos(a+0.45),y2-10*Math.sin(a+0.45));x.closePath();x.fill()};
+  const lines=(arr,px,py,sz=7,gap=17,col=INK)=>arr.forEach((l,i)=>t(l,px,py+i*gap,sz,col));
+  return {t,rect,poly,arrow,lines};
+}
+
+// ─────────── Vectores y material por caras (luz fija del kit) ───────────
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=(a)=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const LIGHT=norm([-0.35,0.45,0.82]);
+function tone(n,kind){const d=dot(n,LIGHT);
+  if(kind==="oscuro")return d>=0.75?LINE:d>=0.35?INK2:INK;
+  if(kind==="plano")return LINE;
+  return d>=0.75?SURF:d>=0.35?BG:LINE}
+
+// Escena: X = x lógica (este), Y = −y lógica (norte arriba), z hacia arriba. 1 unidad = 1 px lógico.
+const W=480,H=480,C=32;
+const P=(xl,yl,z=0)=>[xl,-yl,z];
+const rowY=(f)=>f*C+C/2;
+
+function makeCam(eye,target,fovDeg,vx,vy,vw,vh){
+  const f=norm(sub(target,eye));let r=cross(f,[0,0,1]);if(Math.hypot(...r)<1e-6)r=[1,0,0];r=norm(r);const u=cross(r,f);
+  const focal=(vh/2)/Math.tan(fovDeg*Math.PI/360);
+  return {eye,target,fov:fovDeg,f,r,u,focal,vx,vy,vw,vh,near:1,
+    toCam(p){const v=sub(p,eye);return [dot(v,r),dot(v,u),dot(v,f)]},
+    proj(c){return [vx+vw/2+c[0]/c[2]*focal,vy+vh/2-c[1]/c[2]*focal]}};
+}
+function clipNear(pts,near){const out=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
+  const ai=a[2]>=near,bi=b[2]>=near;if(ai)out.push(a);
+  if(ai!==bi){const t=(near-a[2])/(b[2]-a[2]);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near])}}return out}
+// Recorte en x (los planos de recorte del kit en los bordes del campo, solo para las figuras jugables).
+function clipX(pts,x0,sgn){const out=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
+  const ai=sgn*(a[0]-x0)>=0,bi=sgn*(b[0]-x0)>=0;if(ai)out.push(a);
+  if(ai!==bi){const t=(x0-a[0])/(b[0]-a[0]);out.push([x0,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t])}}return out}
+
+// ─────────── Geometrías low-poly ───────────
+function M(faces,center,kind="claro",tag=""){return {faces,center,kind,tag}}
+function xform(m,yaw,t,sc=[1,1,1]){const c=Math.cos(yaw),s=Math.sin(yaw);const f=p=>{const q=[p[0]*sc[0],p[1]*sc[1],p[2]*sc[2]];return [q[0]*c-q[1]*s+t[0],q[0]*s+q[1]*c+t[1],q[2]+t[2]]};
+  return {faces:m.faces.map(fa=>{const o=fa.map(f);if(fa.k)o.k=fa.k;return o}),center:f(m.center),kind:m.kind,tag:m.tag}}
+function box(cx,cy,z0,sx,sy,sz,kind,tag){const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z1=z0+sz;
+  return M([[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0]],[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],
+    [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],[[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],
+    [[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1]],[[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]]],[cx,cy,z0+sz/2],kind,tag)}
+function frustum(n,r0,r1,cx,cy,z0,h,rot,kind){const b=[],t=[];for(let i=0;i<n;i++){const a=rot+i*2*Math.PI/n;
+  b.push([cx+r0*Math.cos(a),cy+r0*Math.sin(a),z0]);t.push([cx+r1*Math.cos(a),cy+r1*Math.sin(a),z0+h])}
+  const f=[];if(r0>0)f.push(b.slice().reverse());if(r1>0)f.push(t);
+  for(let i=0;i<n;i++){const j=(i+1)%n;
+    if(r1<=0)f.push([b[i],b[j],[cx,cy,z0+h]]);else if(r0<=0)f.push([t[i],t[j],[cx,cy,z0]]);else f.push([b[i],b[j],t[j],t[i]])}
+  return M(f,[cx,cy,z0+h/2],kind)}
+function stick(a,b,r0,r1,n,kind,rot=0){const u=norm(sub(b,a));let v=cross(u,Math.abs(u[2])<0.9?[0,0,1]:[1,0,0]);v=norm(v);const w=cross(u,v);
+  const ring=(p,r)=>{const o=[];for(let i=0;i<n;i++){const an=rot+i*2*Math.PI/n;o.push(add(p,add(mul(v,r*Math.cos(an)),mul(w,r*Math.sin(an)))))}return o};
+  const A=ring(a,r0),B=ring(b,r1),f=[A.slice().reverse()];if(r1>0.01)f.push(B);
+  for(let i=0;i<n;i++){const j=(i+1)%n;if(r1>0.01)f.push([A[i],A[j],B[j],B[i]]);else f.push([A[i],A[j],b])}
+  return M(f,mul(add(a,b),0.5),kind)}
+function octa(c,r,kind){const v=[[r,0,0],[-r,0,0],[0,r,0],[0,-r,0],[0,0,r],[0,0,-r]].map(p=>add(p,c));
+  return M([[v[0],v[2],v[4]],[v[2],v[1],v[4]],[v[1],v[3],v[4]],[v[3],v[0],v[4]],[v[2],v[0],v[5]],[v[1],v[2],v[5]],[v[3],v[1],v[5]],[v[0],v[3],v[5]]],c,kind)}
+const flat=(pts,col)=>({flat:true,pts,col});
+const countTris=(ms)=>ms.filter(m=>!m.flat).reduce((s,m)=>s+m.faces.reduce((t,f)=>t+f.length-2,0),0);
+
+// Modelos de CRUCE (origen en el centro de la huella, en el suelo; +x = hacia donde va).
+function erizoM(){const o=[];
+  o.push(frustum(8,11,9,0,0,0,5,Math.PI/8,"oscuro"));o.push(frustum(8,9,4,0,0,5,7,Math.PI/8,"oscuro"));
+  const pu=[[-6,0,9],[-3,-5,9],[-3,5,9],[0,-7,7],[0,7,7],[-8,-4,6],[-8,4,6]];
+  for(const p of pu)o.push(stick(p,add(p,[-4.6,p[1]*0.35,4]),2.4,0,3,"oscuro"));
+  o.push(stick([7,0,4],[15,0,3.5],3.5,0,4,"claro",Math.PI/4));
+  o.push(box(6,-3.5,7,2,2,2,"claro"));o.push(box(6,3.5,7,2,2,2,"claro"));
+  return o}
+function wheel(x,y,r,w,kind="oscuro"){return stick([x,y-w/2,r],[x,y+w/2,r],r,r,8,kind,Math.PI/8)}
+function cocheM(){const o=[];o.push(box(0,0,4,60,22,10,"oscuro"));
+  const cab=frustum(4,1,1,0,0,0,1,0,"claro");// sustituido abajo por una cabina de 4 lados con base rectangular
+  const b0=[[-22,-10,14],[10,-10,14],[10,10,14],[-22,10,14]],b1=[[-18,-8,22],[6,-8,22],[6,8,22],[-18,8,22]];
+  const cf=[b0.slice().reverse(),b1];for(let i=0;i<4;i++){const j=(i+1)%4;const fc=[b0[i],b0[j],b1[j],b1[i]];if(i===0||i===2)fc.k="claro";else fc.k="oscuro";cf.push(fc)}
+  const cabM=M(cf,[-6,0,18],"oscuro");cf[1].k="oscuro";o.push(cabM);
+  for(const [wx,wy] of [[-18,-11],[18,-11],[-18,11],[18,11]])o.push(wheel(wx,wy,5,4));
+  o.push(box(30,-6,8,2,5,3,"claro"));o.push(box(30,6,8,2,5,3,"claro"));
+  return o}
+function camionM(){const o=[];const tx=-14;// remolque abierto, cabina delante
+  o.push(box(tx,0,4,64,24,2,"claro"));
+  o.push(box(tx,-11,6,64,2,20,"oscuro"));o.push(box(tx,11,6,64,2,20,"oscuro"));o.push(box(tx-31,0,6,2,20,20,"oscuro"));o.push(box(tx+31,0,6,2,20,20,"oscuro"));
+  o.push(box(33,0,4,26,22,18,"oscuro"));o.push(box(46.5,0,12,1,18,8,"claro"));
+  for(const wx of [-36,-8,30])for(const wy of [-12,12])o.push(wheel(wx,wy,5,4));
+  return o}
+function motoM(){const o=[];o.push(wheel(-9,0,6,3));o.push(wheel(9,0,6,3));
+  o.push(box(0,0,6,16,4,4,"oscuro"));o.push(box(-2,0,10,8,6,3,"oscuro"));
+  o.push(box(-1,0,13,6,6,10,"oscuro"));o.push(octa([-1,0,27],4,"oscuro"));o.push(box(2.5,0,26,1,5,2,"claro"));
+  o.push(box(7,0,16,2,12,2,"oscuro"));return o}
+function troncoM(){const o=[];const s=stick([-62,0,-2],[62,0,-2],11,11,8,"claro",Math.PI/8);
+  s.faces[0].k="oscuro";s.faces[1].k="oscuro";o.push(s);
+  for(const nx of [-30,8,40])o.push(frustum(6,3,2,nx,0,7.5,3,0,"oscuro"));return o}
+function balsaM(){const o=[];for(let i=0;i<4;i++)o.push(box(-36+24*i,0,0,20,22,6,"claro"));
+  o.push(box(0,-7,-1,92,3,3,"oscuro"));o.push(box(0,7,-1,92,3,3,"oscuro"));return o}
+// Losa: estado 0 firme, 1 aviso (fase 0/1 del parpadeo, baja de 6 a 3), 2 hundida (anillo plano en el agua)
+function losaM(est,fase=0,u=0.5){const o=[];const top=est===1?4:6;
+  for(const sx of [-32,0,32]){
+    if(est===2){const ring=[];for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;ring.push([sx+13*Math.cos(a),13*Math.sin(a),0.4])}
+      const inner=ring.map(p=>[sx+(p[0]-sx)*0.8,p[1]*0.8,0.4]);o.push({ring:true,outer:ring,inner});continue}
+    o.push(frustum(6,15,12,sx,0,top-10,10,0,est===1&&fase===1?"oscuro":"claro"))}
+  return o}
+function sombraM(cx,cy,z){const p=[];for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;p.push([cx+8*Math.cos(a),cy+8*Math.sin(a),z+0.4])}return flat(p,LINE)}
+
+// ─────────── Estado de ejemplo: carriles de CARRILES (cruce-datos.ts) en el instante T ───────────
+const CARR=[[2,1,"balsa",160,52,0],[3,-1,"tronco",256,60,96],[4,1,"losa",160,40,32],[5,-1,"balsa",192,48,48],[6,1,"tronco",224,36,0],
+  [8,1,"camion",224,56,96],[9,-1,"moto",128,110,0],[10,1,"coche",160,72,32],[11,-1,"camion",256,36,64],[12,1,"coche",192,48,0]];
+const CEL={coche:2,camion:3,moto:1,tronco:4,balsa:3,losa:3};
+const mod=(a,n)=>((a%n)+n)%n;
+function lanesAt(t,level){const f=Math.min(1+0.15*(level-1),2.2);
+  return CARR.map(([fila,dir,obj,per,v,fase])=>{const n=Math.ceil(640/per),largo=n*per,pos=dir*v*f*t;const izq=[],est=[],u=[];
+    for(let i=0;i<n;i++){izq.push(mod(fase+i*per+pos,largo)-160);if(obj==="losa"){const q=mod(t+i*5.4/n,5.4);est.push(q<3?0:q<3.8?1:2);u.push(q<3?0:q<3.8?(q-3)/0.8:1)}else{est.push(0);u.push(0)}}
+    return {fila,dir,obj,cel:CEL[obj],izq,est,u}})}
+// Busca un instante en que el erizo (fila 10, x 208) está a salvo, con una moto que llega por la fila 9 y una losa en aviso.
+const EX=208,EF=10;
+function goodT(t){const L=lanesAt(t,2);const row=f=>L.find(l=>l.fila===f);
+  const safe=row(10).izq.every(i=>EX+8+24<i+2||EX-8-24>i+row(10).cel*32-2);
+  const r10=row(10).izq.some(i=>i+64<EX-20&&i+64>EX-170);
+  const r9=row(9).izq.some(i=>i>EX+60&&i<EX+190)&&row(9).izq.every(i=>i+32<EX-30||i>EX+40);
+  const ls=row(4).est.some((e,i)=>e===1&&row(4).izq[i]>40&&row(4).izq[i]<340);
+  const r11=true;
+  return safe&&r10&&r9&&ls&&r11}
+let T=6;for(let t=6;t<60;t+=0.05)if(goodT(t)){T=t;break}
+const LANES=lanesAt(T,2);
+const STATE={erizo:{x:EX,fila:EF},refugios:[true,false,false,true,false],score:"1.240",level:2,lives:2,tiempo:17,tiempoMax:28};
+
+// ─────────── El mundo ───────────
+const MON=[240,300];
+const MATAS=[];for(const f of [7,13])for(let k=0;k<30;k++){MATAS.push([16*k+6,C*f+10]);MATAS.push([16*k+14,C*f+22])}
+const WALLS=[[0,24],[72,120],[168,216],[264,312],[360,408],[456,480]],REF_X=[48,144,240,336,432];
+function wallM(){const o=[];for(const [a,b] of WALLS)for(let h=0;h<3;h++)o.push(box((a+b)/2,-48,h*12,b-a,32,12,"claro"));
+  for(const [a,b] of WALLS)o.push(box((a+b)/2,-48,36,b-a+2,34,4,"oscuro"));
+  for(const rx of REF_X){o.push(box(rx,-48,32,48,32,8,"claro"));o.push(box(rx,-34,0,48,4,32,"oscuro"))}
+  return o}
+function monumentM(mx,my){const out=[];out.push(frustum(8,150,150,mx,my,0,12,Math.PI/8,"oscuro"));out.push(frustum(8,128,128,mx,my,12,12,Math.PI/8,"oscuro"));
+  const x0=mx-120,x1=mx+120,y0=my-20,y1=my+20,z0=24,z1=24+300,zt=24+340;
+  out.push(M([[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],[[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],
+    [[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1]],[[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]],
+    [[x0,y0,z1],[x1,y0,z1],[mx,y0,zt]],[[x0,y1,z1],[x1,y1,z1],[mx,y1,zt]],
+    [[x0,y0,z1],[mx,y0,zt],[mx,y1,zt],[x0,y1,z1]],[[x1,y0,z1],[mx,y0,zt],[mx,y1,zt],[x1,y1,z1]]],[mx,my,180],"claro","monolito"));
+  return out}
+function horizonM(){const o=[];for(let i=0;i<16;i++){const a=i*2*Math.PI/16+0.1,cx=W/2+1100*Math.cos(a),cy=-H/2+1100*Math.sin(a);
+  const h=60+((i*53)%121),r=120+((i*37)%60);const b=[0,1,2,3].map(k=>{const aa=a+Math.PI/4+k*Math.PI/2;return [cx+r*Math.cos(aa),cy+r*Math.sin(aa),0]});
+  const f=[b.slice().reverse()];const ap=[cx+((i*17)%30)-15,cy,h];for(let k=0;k<4;k++)f.push([b[k],b[(k+1)%4],ap]);o.push(M(f,[cx,cy,h/3],"oscuro"))}return o}
+// SOLO VARIANTE B: túneles, esclusas, farolas, cañas, árboles y banderines.
+function tunnelsM(){const o=[];for(const sx of [-32,W+32]){o.push(box(sx,-336,0,64,176,56,"claro"));
+    for(let f=8;f<=12;f++){const fx=sx<0?0.6:W-0.6;const yy=-rowY(f);const fc=[[fx,yy-13,0.2],[fx,yy+13,0.2],[fx,yy+13,22],[fx,yy-13,22]];o.push(M([fc],[sx,yy,10],"plano"))}}
+  return o}
+function sluicesM(){const o=[];for(const sx of [-24,W+24]){for(const py of [-64,-224])o.push(box(sx,py,0,14,14,44,"oscuro"));
+    o.push(box(sx,-144,40,14,174,8,"oscuro"));for(let f=2;f<=6;f++)o.push(box(sx,-rowY(f),0,6,28,22,"claro"))}return o}
+function lampsM(){const o=[];for(const f of [7,13])for(const lx of [-26,W+26]){o.push(box(lx,-rowY(f),0,4,4,60,"oscuro"));o.push(box(lx+(lx<0?6:-6),-rowY(f),58,16,8,6,"oscuro"))}return o}
+function reedsM(){const o=[];for(let i=0;i<24;i++){const side=i%2?1:-1,lx=side<0?-60-((i*13)%50):W+60+((i*17)%50),ly=-(66+((i*41)%156));
+  o.push(frustum(4,2,0,lx,ly,0,22+(i*7)%14,0,"claro"))}return o}
+function treesM(){const o=[];for(let i=0;i<16;i++){const a=(i<8?Math.PI*0.6:Math.PI*1.4)+((i%8)-3.5)*0.17,rr=430+((i*71)%240);
+  const cx=W/2+rr*Math.cos(a),cy=-H/2+rr*Math.sin(a);o.push(frustum(4,4,4,cx,cy,0,16,Math.PI/4,"oscuro"));o.push(frustum(6,16,0,cx,cy,16,40,0,"oscuro"))}return o}
+function flagsM(refs){const o=[];refs.forEach((r,i)=>{if(!r)return;const fx=REF_X[i];o.push(box(fx,-48,40,2,2,20,"oscuro"));
+  o.push(M([[[fx+1,-48,60],[fx+13,-48,56],[fx+1,-48,52]]],[fx+5,-47,56],"claro"))});return o}
+
+// Figuras jugables a partir del estado: carriles y erizo.
+function laneMeshes(L,st){const out=[];
+  for(const l of L){const y=-rowY(l.fila);
+    l.izq.forEach((izq,i)=>{if(izq>=W||izq+l.cel*32<=0)return;const cx=izq+l.cel*16,yaw=l.dir>0?0:Math.PI;
+      let ms;if(l.obj==="coche")ms=cocheM();else if(l.obj==="camion")ms=camionM();else if(l.obj==="moto")ms=motoM();
+      else if(l.obj==="tronco")ms=troncoM();else if(l.obj==="balsa")ms=balsaM();else ms=losaM(l.est[i],Math.floor(T*10)%2,l.u[i]);
+      for(const m of ms){if(m.ring){out.push({ring:true,outer:m.outer.map(p=>[p[0]+cx,p[1]+y,p[2]]),inner:m.inner.map(p=>[p[0]+cx,p[1]+y,p[2]])});continue}
+        const q=xform(m,yaw,[cx,y,0]);q.tag="jugable";out.push(q)}})}
+  return out}
+function erizoAt(xl,yl,z,yaw){return erizoM().map(m=>xform(m,yaw,[xl,-yl,z]))}
+
+function drawWorld(x,k,cam,opt={}){
+  const {hideErizo=false,plate=null,B=false,st=STATE,ext=true,L=LANES,erizo=true,extra=[]}=opt;
+  x.save();x.beginPath();x.rect(cam.vx,cam.vy,cam.vw,cam.vh);x.clip();
+  x.fillStyle=SURF;x.fillRect(cam.vx,cam.vy,cam.vw,cam.vh);
+  const lw=cam.vw>300?1.6:1.2;
+  const fillW=(pts,fill,stroke,w)=>{const c=clipNear(pts.map(p=>cam.toCam(p)),cam.near);if(c.length<3)return;k.poly(c.map(p=>cam.proj(p)),fill,stroke,w)};
+  const seg=(a,b,col,w)=>{let A=cam.toCam(a),Bq=cam.toCam(b);if(A[2]<cam.near&&Bq[2]<cam.near)return;
+    if(A[2]<cam.near){const t=(cam.near-A[2])/(Bq[2]-A[2]);A=[A[0]+(Bq[0]-A[0])*t,A[1]+(Bq[1]-A[1])*t,cam.near]}
+    if(Bq[2]<cam.near){const t=(cam.near-Bq[2])/(A[2]-Bq[2]);Bq=[Bq[0]+(A[0]-Bq[0])*t,Bq[1]+(A[1]-Bq[1])*t,cam.near]}
+    const p=cam.proj(A),q=cam.proj(Bq);x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);x.stroke()};
+  if(ext){const G0x=W/2-1200,G0y=-H/2-1200;
+    for(let gx=0;gx<2400;gx+=480)for(let gy=0;gy<2400;gy+=480)fillW([[G0x+gx,G0y+gy,0],[G0x+gx+480,G0y+gy,0],[G0x+gx+480,G0y+gy+480,0],[G0x+gx,G0y+gy+480,0]],BG,null);
+    for(let g=0;g<=2400;g+=48){seg([G0x+g,G0y,0],[G0x+g,G0y+2400,0],LINE,1);seg([G0x,G0y+g,0],[G0x+2400,G0y+g,0],LINE,1)}
+    if(B){const p=[];for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;p.push([MON[0]+200*Math.cos(a),MON[1]+200*Math.sin(a),0.3])}fillW(p,SURF,INK,2)}}
+  fillW([[0,0,0],[W,0,0],[W,-H,0],[0,-H,0]],SCREEN,INK,2);
+  // río: agua #748c7d en z 0,3 con rayitas #2f3b34 que se desplazan como en 2D
+  fillW([[0,-64,0.3],[W,-64,0.3],[W,-224,0.3],[0,-224,0.3]],BG,INK,1.5);
+  for(const l of L.filter(l=>l.fila<=6))for(const yy of [l.fila*C+7,l.fila*C+23])for(let kx=0;kx<5;kx++){const xx=mod(kx*96+(yy%2?48:0)+l.dir*12*T,W);if(xx>W-14)continue;
+    fillW([[xx,-yy,0.4],[xx+14,-yy,0.4],[xx+14,-yy-3,0.4],[xx,-yy-3,0.4]],LINE,null)}
+  // carretera: rayas de carril
+  for(let f=9;f<=12;f++)for(let kx=0;kx<15;kx++){const xx=32*kx+8,yy=C*f-1;fillW([[xx,-yy+1.5,0.3],[xx+16,-yy+1.5,0.3],[xx+16,-yy-1.5,0.3],[xx,-yy-1.5,0.3]],LINE,null)}
+  // acera sur (fila 14)
+  for(let kx=0;kx<15;kx++){const xx=32*kx;fillW([[xx+1,-449,0.3],[xx+31,-449,0.3],[xx+31,-479,0.3],[xx+1,-479,0.3]],SCREEN,LINE,1)}
+  // sombras y anillos planos
+  const flats=[],rings=[];
+  for(const o of extra)if(o.flat)flats.push(o);
+  const lm=laneMeshes(L,st);for(const o of lm)if(o.ring)rings.push(o);
+  for(const r of rings){fillW(r.outer,LINE,null);fillW(r.inner,BG,null)}
+  for(const f of flats)fillW(f.pts,f.col,null);
+  const objs=[...wallM(),...monumentM(MON[0],MON[1])];
+  if(ext)objs.push(...horizonM());
+  for(const [mx,my] of MATAS)objs.push(frustum(3,3,0,mx,-my,0,5,0.3,"claro"));
+  objs.push(box(W/2,-64,0,W,4,4,"claro"),box(W/2,-224,0,W,4,4,"claro"),box(W/2,-256,0,W,4,3,"oscuro"),box(W/2,-416,0,W,4,3,"oscuro"));
+  if(B&&ext)objs.push(...tunnelsM(),...sluicesM(),...lampsM(),...reedsM(),...treesM(),...flagsM(st.refugios));
+  st.refugios.forEach((r,i)=>{if(r)objs.push(...erizoAt(REF_X[i],46,0,-Math.PI/2))});
+  for(const o of lm)if(!o.ring)objs.push(o);
+  if(erizo&&!hideErizo)objs.push(...erizoAt(st.erizo.x,rowY(st.erizo.fila),st.erizo.z||0,st.erizo.yaw??Math.PI/2));
+  for(const o of extra)if(!o.flat)objs.push(o);
+  const items=[];
+  for(const o of objs)for(let f of o.faces){
+    let n=norm(cross(sub(f[1],f[0]),sub(f[2],f[0])));const fc=mul(f.reduce((s,p)=>add(s,p),[0,0,0]),1/f.length);
+    if(dot(n,sub(fc,o.center))<0)n=mul(n,-1);
+    if(o.kind!=="plano"&&dot(n,sub(cam.eye,fc))<=0)continue;
+    const kk=f.k||o.kind;
+    if(o.tag==="jugable"){f=clipX(clipX(f,0,1),W,-1);if(f.length<3)continue}
+    if(f.every(p=>cam.toCam(p)[2]<cam.near))continue;
+    const d=Math.hypot(...sub(fc,cam.eye));
+    items.push({depth:d,draw:()=>fillW(f,tone(n,kk),INK,lw)});
+    if(o.tag==="monolito"&&plate&&Math.abs(n[1]+1)<1e-3)items.push({depth:d-0.01,draw:()=>plate(cam)});
+  }
+  items.sort((a,b)=>b.depth-a.depth).forEach(i=>i.draw());
+  x.restore();
+}
+// Placa del monumento (CanvasTexture del kit) sobre la cara frontal.
+function rankingPlate(x,k,rows,hl){
+  const tex=(c)=>{c.fillStyle=SURF;c.fillRect(0,0,480,640);c.strokeStyle=INK;c.lineWidth=6;c.strokeRect(3,3,474,634);
+    k.t("CRUCE",240,58,28,INK,"center");k.t("3D TERCERA · DIFÍCIL",240,92,12,INK,"center");c.fillStyle=INK;c.fillRect(30,106,420,6);
+    rows.forEach((r,i)=>{const y=150+i*46;if(i===hl){c.fillStyle=INK;c.fillRect(18,y-32,444,44)}
+      const col=i===hl?SURF:INK;k.t(String(r[0]),48,y,20,col,"right");k.t(r[1],70,y,20,col);k.t(r[2],452,y,20,col,"right")})};
+  return (cam)=>{const fy=MON[1]-20.5,X0=MON[0]-108,Z0=338,TW=216,TH=288,NT=8;
+    const pr=(u,v)=>{const q=cam.toCam([X0+u*TW,fy,Z0-v*TH]);return q[2]<cam.near?null:cam.proj(q)};
+    for(let i=0;i<NT;i++)for(let j=0;j<NT;j++){const u0=i/NT,u1=(i+1)/NT,v0=j/NT,v1=(j+1)/NT;
+      const a=pr(u0,v0),b=pr(u1,v0),c=pr(u1,v1),d=pr(u0,v1);if(!a||!b||!c||!d)continue;
+      x.save();x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.lineTo(c[0],c[1]);x.lineTo(d[0],d[1]);x.closePath();x.clip();
+      const ox=u0*480,oy=v0*640,sx=480/NT,sy=640/NT;
+      x.setTransform((b[0]-a[0])/sx,(b[1]-a[1])/sx,(d[0]-a[0])/sy,(d[1]-a[1])/sy,a[0]-ox*(b[0]-a[0])/sx-oy*(d[0]-a[0])/sy,a[1]-ox*(b[1]-a[1])/sx-oy*(d[1]-a[1])/sy);
+      tex(x);x.restore()}}}
+const ROWS=[[1,"JUGADOR-A","8.410"],[2,"JUGADOR-B","6.120"],[3,"JUGADOR-C","5.300"],[4,"USUARIO-TEST","4.230"],[5,"JUGADOR-D","3.990"],[6,"JUGADOR-E","2.610"],[7,"JUGADOR-F","1.880"],[8,"JUGADOR-G","1.340"],[9,"JUGADOR-H","720"],[10,"JUGADOR-I","350"]];
+
+// ─────────── HUD (mismos valores y posiciones que el 2D de cruce.ts) ───────────
+const ERIZO1=["....####....","...#o##o#...","....####....",".#.######.#.",".##+#++#+##.","###+#++#+###","##+##++##+##","###+#++#+###",".##+#++#+##.",".#.######.#.",".....##....."];
+function sprite(x,rows,px,py,s){for(let j=0;j<rows.length;j++)for(let i=0;i<rows[j].length;i++){const ch=rows[j][i];const col=ch==="#"?INK:ch==="+"?LINE:ch==="o"?SCREEN:null;if(!col)continue;x.fillStyle=col;x.fillRect(px+i*s,py+j*s,s+0.4,s+0.4)}}
+function hud(x,k,cam,label,s,st=STATE){const sz=Math.max(7,Math.round(12*s));x.font=F(sz);
+  const pl=(txt,px,py,al,size=sz)=>{x.font=F(size);const w=x.measureText(txt).width;const bx=al==="right"?px-w-4*s:px-4*s;x.fillStyle=SCREEN;x.fillRect(bx,py-size-4*s,w+8*s,size+8*s);k.t(txt,px,py,size,INK,al)};
+  pl(st.score,cam.vx+12*s,cam.vy+22*s,"left");pl("NIVEL "+st.level,cam.vx+cam.vw-12*s,cam.vy+22*s,"right");
+  for(let i=0;i<st.lives;i++){const lx=cam.vx+(164+18*i)*s,ly=cam.vy+10*s;x.fillStyle=SCREEN;x.fillRect(lx-2*s,ly-2*s,16*s,15*s);sprite(x,ERIZO1,lx,ly,s)}
+  const ts=Math.max(5,Math.round(8*s));pl("TIEMPO",cam.vx+12*s,cam.vy+472*s,"left",ts);
+  k.rect(cam.vx+68*s,cam.vy+460*s,280*s,14*s,SCREEN,INK,2);x.fillStyle=INK;x.fillRect(cam.vx+70*s+1,cam.vy+462*s+1,(276*s-2)*st.tiempo/st.tiempoMax,10*s-2);
+  if(label){x.font=F(Math.max(6,Math.round(10*s)));const lw=x.measureText(label).width;const bx=cam.vx+cam.vw/2-lw/2-4*s,by=cam.vy+(480-38)*s;
+    x.fillStyle=SCREEN;x.fillRect(bx,by,lw+8*s,18*s);k.t(label,cam.vx+cam.vw/2,by+14*s,Math.max(6,Math.round(10*s)),INK,"center")}}
+// Radar de carriles: cinco filas alrededor del erizo, a escala 1/4, en (12, 384) lógicos; 128 × 68.
+function radar(x,k,ox,oy,s,st=STATE,L=LANES){const px=ox+12*s,py=oy+384*s,pw=128*s,ph=68*s;k.rect(px,py,pw,ph,SCREEN,INK,2);
+  const bx=px+4*s,by=py+4*s,bw=120*s,bh=12*s;
+  for(let r=0;r<5;r++){const f=st.erizo.fila-2+r,yy=by+r*bh;
+    if(f<1||f>13){x.strokeStyle=LINE;x.lineWidth=1;for(let q=0;q<bw;q+=6*s){x.beginPath();x.moveTo(bx+q,yy+bh);x.lineTo(bx+q+bh,yy);x.stroke()}continue}
+    if(f>=2&&f<=6){x.fillStyle=BG;x.fillRect(bx,yy,bw,bh)}
+    if(f===1){x.fillStyle=INK;for(const [a,b] of WALLS)x.fillRect(bx+a/4*s,yy+1*s,(b-a)/4*s,bh-2*s);st.refugios.forEach((rr,i)=>{if(rr){x.fillStyle=INK;x.fillRect(bx+(REF_X[i]/4-2)*s,yy+3*s,4*s,6*s)}})}
+    if(f===7||f===13){x.fillStyle=LINE;for(let q=0;q<30;q++)x.fillRect(bx+(q*4+1)*s,yy+5*s,1*s,2*s)}
+    const l=L.find(l=>l.fila===f);if(l)l.izq.forEach((izq,i)=>{const a=Math.max(0,izq),b=Math.min(W,izq+l.cel*32);if(b<=a)return;
+      const rx=bx+a/4*s,rw=(b-a)/4*s;
+      if(["coche","camion","moto"].includes(l.obj)){x.fillStyle=INK;x.fillRect(rx+0.5*s,yy+3*s,rw-1*s,6*s)}
+      else if(l.obj==="losa"){for(let q=0;q<3;q++){const sx=izq+q*32+2;if(sx<0||sx+28>W)continue;const qx=bx+sx/4*s;
+          if(l.est[i]===2){x.fillStyle=INK;x.fillRect(qx,yy+3*s,1.5*s,1.5*s);x.fillRect(qx+5.5*s,yy+7.5*s,1.5*s,1.5*s)}
+          else k.rect(qx,yy+3*s,7*s,6*s,null,INK,Math.max(1,1.5*s),l.est[i]===1?[2,2]:null)}}
+      else k.rect(rx+0.5*s,yy+3*s,rw-1*s,6*s,null,INK,Math.max(1,1.5*s))});
+    if(r===2){const ex=bx+st.erizo.x/4*s,ey=yy+bh/2;k.poly([[ex,ey-5*s],[ex+5*s,ey],[ex,ey+5*s],[ex-5*s,ey]],INK,SURF,Math.max(1,1.5*s))}}
+  x.strokeStyle=INK;x.lineWidth=1;x.strokeRect(bx,by+2*bh,bw,bh)}
+// Indicadores del kit en el borde (vehículo que se acerca por la fila del erizo o la de delante, o borde del campo).
+function markers(x,k,cam,s,pts){const cx=cam.vx+cam.vw/2,cy=cam.vy+cam.vh/2,m=18*s;
+  for(const [p,near,hollow] of pts){const c=cam.toCam(p);let sx,sy,inside=false;
+    if(c[2]>cam.near){[sx,sy]=cam.proj(c);inside=sx>cam.vx&&sx<cam.vx+cam.vw&&sy>cam.vy&&sy<cam.vy+cam.vh}
+    if(inside)continue;let dx=c[0],dy=-c[1];if(c[2]>cam.near){dx=sx-cx;dy=sy-cy}
+    const a=Math.atan2(dy,dx),hw=cam.vw/2-m,hh=cam.vh/2-m,t=Math.min(hw/Math.abs(Math.cos(a)||1e-6),hh/Math.abs(Math.sin(a)||1e-6));
+    const px=cx+Math.cos(a)*t,py=cy+Math.sin(a)*t,L=14*s*1.4;
+    k.poly([[px+Math.cos(a)*L,py+Math.sin(a)*L],[px+Math.cos(a+2.4)*L*0.8,py+Math.sin(a+2.4)*L*0.8],[px+Math.cos(a-2.4)*L*0.8,py+Math.sin(a-2.4)*L*0.8]],hollow?SCREEN:INK,INK,near?3:1.5)}}
+function approaching(st=STATE,L=LANES){const out=[];for(const f of [st.erizo.fila,st.erizo.fila-1]){const l=L.find(l=>l.fila===f);if(!l||!["coche","camion","moto"].includes(l.obj))continue;
+  let best=null;l.izq.forEach(izq=>{const front=l.dir>0?izq+l.cel*32:izq;const gap=l.dir>0?st.erizo.x-8-front:front-(st.erizo.x+8);if(gap>0&&gap<=192&&(!best||gap<best.gap))best={gap,front}});
+  if(best)out.push([P(best.front,rowY(f),10),best.gap<64,true])}return out}
+function scan(x,sx,sy,sw,sh){x.fillStyle="rgba(0,0,0,0.08)";for(let yy=sy;yy<sy+sh;yy+=4)x.fillRect(sx,yy,sw,1)}
+
+// ─────────── Cámaras de CRUCE ───────────
+function generalCam(vx,vy,vw,vh,fov=40,pitch=30){const th=pitch*Math.PI/180,c=[W/2,-H/2,0];
+  const fits=(d)=>{const cam=makeCam([c[0],c[1]-d*Math.sin(th),d*Math.cos(th)],c,fov,vx,vy,vw,vh);
+    for(const p of [[0,0,40],[W,0,40],[0,-H,40],[W,-H,40],[0,0,0],[W,0,0],[0,-H,0],[W,-H,0]]){const q=cam.proj(cam.toCam(p));if(q[0]<vx+8||q[0]>vx+vw-8||q[1]<vy+8||q[1]>vy+vh-8)return null}return cam};
+  let lo=200,hi=4000;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fits(m))hi=m;else lo=m}return fits(hi)}
+const E0=()=>P(STATE.erizo.x,rowY(STATE.erizo.fila),0);
+function terceraPose(e=E0()){return {eye:add(e,[0,-96,150]),look:add(e,[0,128,0]),fov:65}}
+function primeraPose(e=E0()){const eye=add(e,[0,0,10]);return {eye,look:add(eye,[0,100,0]),fov:80}}
+const VUELO={eye:[-300,-760,400],look:[240,-220,0],fov:52};
+const RANK={eye:[380,-200,240],look:[130,300,190],fov:45};
+const camOf=(p,vx,vy,vw,vh)=>makeCam(p.eye,p.look,p.fov,vx,vy,vw,vh);
+
+// Vista 2D de referencia (lo que se ve hoy, simplificada: zonas, figuras en negro y HUD).
+function draw2D(x,k,ox,oy,sz){const s=sz/480;k.rect(ox,oy,sz,sz,SCREEN,null);
+  const R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(ox+a*s,oy+b*s,Math.max(1,w*s),Math.max(1,h*s))};
+  R(0,30,480,2,LINE);for(const [a,b] of WALLS)R(a,32,b-a,31,INK);R(0,256,480,2,INK);R(0,414,480,2,INK);R(0,448,480,2,LINE);
+  for(const l of LANES.filter(l=>l.fila<=6))for(const yy of [l.fila*C+7,l.fila*C+23])for(let kx=0;kx<5;kx++){const xx=mod(kx*96+(yy%2?48:0)+l.dir*12*T,W);R(xx,yy,14,2,LINE)}
+  for(let f=9;f<=12;f++)for(let kx=0;kx<15;kx++)R(32*kx+8,C*f-1,16,2,LINE);
+  for(const [mx,my] of MATAS)R(mx,my-2,2,4,LINE);
+  for(const l of LANES){const y0=l.fila*C;l.izq.forEach((izq,i)=>{const a=Math.max(0,izq+2),b=Math.min(W,izq+l.cel*32-2);if(b<=a)return;
+    if(l.obj==="losa"){for(let q=0;q<3;q++){const sx=izq+2+q*32;if(sx<0||sx+28>W)continue;if(l.est[i]===2){R(sx,y0+6,4,4,INK);R(sx+24,y0+6,4,4,INK);R(sx,y0+22,4,4,INK);R(sx+24,y0+22,4,4,INK)}else{R(sx,y0+6,28,20,INK);R(sx+4,y0+10,20,12,(l.est[i]===1&&Math.floor(T*10)%2)?SCREEN:LINE)}}}
+    else if(l.obj==="balsa"){R(a,y0+5,b-a,22,INK);for(let q=0;q<4;q++){const sx=izq+6+22*q;if(sx>=0&&sx+18<=W)R(sx,y0+9,18,14,SCREEN)}}
+    else if(l.obj==="camion"){R(a,y0+6,b-a,20,INK);const ia=Math.max(0,izq+(l.dir>0?4:32)),ib=Math.min(W,izq+(l.dir>0?64:92));if(ib>ia)R(ia,y0+8,ib-ia,16,SCREEN)}
+    else R(a,y0+(l.obj==="moto"?6:5),b-a,l.obj==="moto"?20:22,INK)})}
+  STATE.refugios.forEach((r,i)=>{if(r)sprite(x,ERIZO1,ox+(REF_X[i]-12)*s,oy+37*s,2*s)});
+  sprite(x,ERIZO1,ox+(STATE.erizo.x-12)*s,oy+(STATE.erizo.fila*C+5)*s,2*s);
+  hud(x,k,{vx:ox,vy:oy,vw:sz,vh:sz},null,s)}
+
+// Vista pequeña de un modelo (fichas de la imagen 2).
+function modelView(x,k,meshes,vx,vy,vw,vh,az,el,dist,cz=8,floor=40,fov=30){const cen=[0,0,cz];
+  const eye=[dist*Math.cos(el)*Math.cos(az),dist*Math.cos(el)*Math.sin(az),cz+dist*Math.sin(el)];const cam=makeCam(eye,cen,fov,vx,vy,vw,vh);
+  x.save();x.beginPath();x.rect(vx,vy,vw,vh);x.clip();x.fillStyle=BG;x.fillRect(vx,vy,vw,vh);
+  const fl=floor/2;const fp=[[-fl*1.6,-fl*0.7,0],[fl*1.6,-fl*0.7,0],[fl*1.6,fl*0.7,0],[-fl*1.6,fl*0.7,0]].map(p=>cam.proj(cam.toCam(p)));k.poly(fp,SCREEN,INK,1.5);
+  for(const m of meshes)if(m.ring){k.poly(m.outer.map(p=>cam.proj(cam.toCam(p))),LINE,null);k.poly(m.inner.map(p=>cam.proj(cam.toCam(p))),SCREEN,null)}
+  const items=[];for(const o of meshes){if(o.ring||o.flat)continue;for(const f of o.faces){let n=norm(cross(sub(f[1],f[0]),sub(f[2],f[0])));const fc=mul(f.reduce((s,p)=>add(s,p),[0,0,0]),1/f.length);
+    if(dot(n,sub(fc,o.center))<0)n=mul(n,-1);if(o.kind!=="plano"&&dot(n,sub(cam.eye,fc))<=0)continue;items.push({d:Math.hypot(...sub(fc,cam.eye)),f,n,kind:f.k||o.kind})}}
+  items.sort((a,b)=>b.d-a.d).forEach(i=>k.poly(i.f.map(p=>cam.proj(cam.toCam(p))),tone(i.n,i.kind),INK,1.5));
+  x.restore();k.rect(vx,vy,vw,vh,null,INK,2)}
+
+document.fonts.load(F(12)).then(()=>{
+// ───────────── Imagen 1: la misma jugada desde las cámaras + 2D ─────────────
+if(NIMG===1){const c=document.getElementById("c1"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1150);
+k.t("CRUCE 3D · LA MISMA JUGADA DESDE CADA CÁMARA (MENÚ RADIAL, Q)",40,48,16);
+k.t("Mismo instante: nivel 2, erizo en la fila 10 (coches) mirando al norte, una moto llega por la fila 9 desde la derecha",40,74,8);
+k.t("y una losa del carril 4 está en aviso. Reglas, teclas absolutas, puntos, vidas y tiempo idénticos en 2D y en 3D.",40,92,8);
+const VS=380,X=[40,450,860],Y=[116,642],s=VS/480;
+const frame=(ox,oy)=>k.rect(ox-6,oy-6,VS+12,VS+12,SURF,INK,2);
+const cap=(ox,oy,title,ls)=>{k.t(title,ox,oy+VS+30,10);k.lines(ls,ox,oy+VS+52,7,16)};
+frame(X[0],Y[0]);draw2D(x,k,X[0],Y[0],VS);scan(x,X[0],Y[0],VS,VS);
+cap(X[0],Y[0],"0) 2D (REFERENCIA)",["La vista de hoy: no cambia. La escena 3D lee","el mismo snapshot() y no lo modifica."]);
+frame(X[1],Y[0]);{const cam=generalCam(X[1],Y[0],VS,VS);drawWorld(x,k,cam,{plate:rankingPlate(x,k,ROWS,-1)});hud(x,k,cam,"GENERAL",s);scan(x,X[1],Y[0],VS,VS)}
+cap(X[1],Y[0],"1) GENERAL",["Todo el campo, quieta, desde el sur: los","refugios al fondo, como arriba en 2D.","Inclinación 30°, FOV 40°. Sin radar."]);
+frame(X[2],Y[0]);{const cam=camOf(terceraPose(),X[2],Y[0],VS,VS);drawWorld(x,k,cam,{plate:rankingPlate(x,k,ROWS,-1)});
+  markers(x,k,cam,s,approaching());radar(x,k,X[2],Y[0],s);hud(x,k,cam,"TERCERA",s);scan(x,X[2],Y[0],VS,VS)}
+cap(X[2],Y[0],"2) TERCERA (INICIAL)",["Detrás y encima del erizo, mirando siempre","al norte: 96 atrás, 150 arriba, mira 128","delante, FOV 65°. Radar abajo a la izq."]);
+frame(X[0],Y[1]);{const cam=camOf(primeraPose(),X[0],Y[1],VS,VS);drawWorld(x,k,cam,{hideErizo:true,plate:rankingPlate(x,k,ROWS,-1)});
+  markers(x,k,cam,s,approaching());radar(x,k,X[0],Y[1],s);hud(x,k,cam,"PRIMERA",s);scan(x,X[0],Y[1],VS,VS)}
+cap(X[0],Y[1],"3) PRIMERA",["Ojo a 10 del suelo, mirada horizontal al","norte, FOV 80°. No ve su propia fila: el","radar y los triángulos del borde avisan."]);
+frame(X[1],Y[1]);{const cam=camOf(VUELO,X[1],Y[1],VS,VS);drawWorld(x,k,cam,{plate:rankingPlate(x,k,ROWS,-1)});radar(x,k,X[1],Y[1],s);hud(x,k,cam,"VUELO",s);scan(x,X[1],Y[1],VS,VS)}
+cap(X[1],Y[1],"4) MODO LIBRE (VUELO, SPEC 17)",["La partida se pausa y se vuela con W A S D","y arrastre. Sustituye a la órbita LIBRE,","retirada en el spec 19."]);
+// leyenda
+const lx=X[2],ly=Y[1];k.rect(lx-6,ly-6,VS+12,VS+12,SURF,INK,2);
+k.t("TECLAS Y AYUDAS",lx+10,ly+24,10);
+k.lines(["Teclas absolutas en todas las cámaras:","↑ siempre es hacia los refugios (norte),","porque TERCERA y PRIMERA miran fijas al","norte. Sin traducción de teclas ni rosa.","","RADAR DE CARRILES (TERCERA, PRIMERA, vuelo)","5 filas alrededor del erizo a escala 1/4:","  barra negra = vehículo (mata)","  contorno     = tronco o balsa (apoyo)","  discontinuo  = losa en aviso","  dos puntos   = losa hundida","  rombo        = el erizo (fila central)","","TRIÁNGULOS DEL BORDE (kit), HUECOS: el","vehículo más cercano que se acerca por tu","fila o la de delante, a ≤ 192; grueso a","< 64 (hueco para leerse sobre lo oscuro).","Macizo: el río te lleva a < 64 del borde."],lx+10,ly+50,7,18);
+}
+// ───────────── Imagen 2: modelos low-poly ─────────────
+if(NIMG===2){const c=document.getElementById("c2"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1060);
+k.t("CRUCE 3D · MODELOS LOW-POLY (CARAS PLANAS, ARISTAS NEGRAS DE 2 PX)",40,48,16);
+k.t("Material por caras del kit: \"claro\" (#8aa293 / #748c7d / #2f3b34) y \"oscuro\" (#2f3b34 / #0e1511 / #000000). Regla de lectura:",40,74,8);
+k.t("OSCURO MATA (vehículos), CLARO SOSTIENE (troncos, balsas, losas). El erizo es oscuro y redondo, con púas y hocico claro.",40,92,8);
+const cards=[
+  ["ERIZO (TÚ)",erizoM(),"26×22×15","≈ 110","cuerpo y púas oscuro; hocico y ojos claro",["redondo con 7 púas;","el hocico mira al","último salto"],30,16,60],
+  ["COCHE",cocheM(),"60×22×22","≈ 170","carrocería oscuro, ventanas y faros claro",["macizo, cabina con","ventanas claras"],60,14,46],
+  ["CAMIÓN",camionM(),"92×24×26","≈ 260","remolque abierto y cabina oscuro, fondo claro",["el más largo y alto;","remolque hueco"],90,14,50],
+  ["MOTO",motoM(),"30×12×31","≈ 120","todo oscuro, visera clara",["estrecha y alta:","dos ruedas y piloto"],30,22,40],
+  ["TRONCO",troncoM(),"124×22×10 *","≈ 90","costado claro, testas oscuro",["la plataforma","larga y redonda"],124,8,30],
+  ["BALSA",balsaM(),"92×22×6","≈ 72","tablones claro, largueros oscuro",["cuatro tablones","con huecos"],92,8,30],
+];
+const CW=290,CH=300,GX=[40,350,660,970];
+cards.forEach((cd,i)=>{const cx=GX[i%4],cy=116+Math.floor(i/4)*(CH+20);k.rect(cx,cy,CW,CH,SURF,INK,2);k.t(cd[0],cx+12,cy+24,10);
+  const dist=cd[6]*1.9+24;modelView(x,k,cd[1],cx+10,cy+36,132,120,-2.3,0.5,dist,cd[7]/2,cd[6],32);modelView(x,k,cd[1],cx+148,cy+36,132,120,-0.6,0.28,dist,cd[7]/2,cd[6],32);
+  k.lines([`tamaño ${cd[2]}`,`triángulos ${cd[3]}`,...cd[5]],cx+12,cy+182,7,16);
+  k.lines(cd[4].match(/.{1,36}(\s|$)/g).map(s=>s.trim()),cx+12,cy+182+16*(2+cd[5].length)+4,6,13)});
+// losa: tres estados
+{const cx=GX[2],cy=116+CH+20;k.rect(cx,cy,CW*2+20,CH,SURF,INK,2);k.t("LOSA: FIRME · AVISO · HUNDIDA",cx+12,cy+24,10);
+ const st=[["FIRME 3,0 s",losaM(0)],["AVISO 0,8 s",losaM(1,1,0.6)],["HUNDIDA 1,6 s",losaM(2)]];
+ st.forEach((s2,i)=>{modelView(x,k,s2[1],cx+12+i*196,cy+36,184,130,-2.0,0.55,230,2,96,32);k.t(s2[0],cx+12+i*196,cy+186,7)});
+ k.lines(["3 piedras: tronco de pirámide de 6 lados, r 15 → 12, alto 10","(techo a z 6), 3 × 24 triángulos. Aviso: alterna claro y oscuro","cada 0,1 s (el relleno de 2D) y el techo baja de 6 a 4. Hundida:","bajo el agua, con un anillo #2f3b34 de r 13 en su sitio.","* El tronco asoma 8 sobre el agua: 8 lados, r 11, eje en z -2."],cx+12,cy+212,7,16)}
+// muro y refugio
+{const cy=116+2*(CH+20);const cx=GX[0];k.rect(cx,cy,CW*2+20,CH-30,SURF,INK,2);k.t("MURO DE REFUGIOS (FILA 1)",cx+12,cy+24,10);
+ const wm=[];for(const [a,b] of [[-72,-24],[24,72]])for(let h=0;h<3;h++)wm.push(box((a+b)/2,0,h*12,b-a,32,12,"claro"));for(const [a,b] of [[-72,-24],[24,72]])wm.push(box((a+b)/2,0,36,b-a+2,34,4,"oscuro"));
+ wm.push(box(0,0,32,48,32,8,"claro"));wm.push(box(0,14,0,48,4,32,"oscuro"));
+ const wm2=wm.concat(erizoM().map(m=>xform(m,-Math.PI/2,[0,2,0])));
+ modelView(x,k,wm,cx+12,cy+36,286,150,-1.95,0.32,300,16,150,32);modelView(x,k,wm2,cx+310,cy+36,286,150,-1.95,0.32,300,16,150,32);
+ k.t("REFUGIO LIBRE",cx+12,cy+204,7);k.t("REFUGIO OCUPADO (ERIZO MIRANDO AL SUR)",cx+310,cy+204,7);
+ k.lines(["6 tramos de 3 hiladas de 12 + albardilla oscura de 4 (alto 40,","fondo 32); 5 puertas de 48 × 32 con dintel de 8 y fondo oscuro:","las aberturas de 2D (x = 48 + 96 k). Ocupado = erizo dentro."],cx+12,cy+226,7,16)}
+// SOLO VARIANTE B
+{const cy=116+2*(CH+20),cx=GX[2];k.rect(cx,cy,CW*2+20,CH-30,SURF,INK,2,[8,5]);k.t("SOLO VARIANTE B · ESCENARIO",cx+12,cy+24,10);
+ const tun=[box(0,0,0,64,176,56,"claro")];for(let f=0;f<5;f++){const yy=-64+f*32;tun.push(M([[[32.6,yy-13,0.2],[32.6,yy+13,0.2],[32.6,yy+13,22],[32.6,yy-13,22]]],[30,yy,10],"plano"))}
+ const slu=[box(0,-80,0,14,14,44,"oscuro"),box(0,80,0,14,14,44,"oscuro"),box(0,0,40,14,174,8,"oscuro")];for(let f=0;f<5;f++)slu.push(box(0,-64+f*32,0,6,28,22,"claro"));
+ const lamp=[box(0,0,0,4,4,60,"oscuro"),box(6,0,58,16,8,6,"oscuro")];
+ const flag=[box(0,0,0,2,2,20,"oscuro"),M([[[1,0,20],[13,0,16],[1,0,12]]],[5,1,16],"claro")];
+ modelView(x,k,tun,cx+12,cy+36,140,140,-0.5,0.4,400,24,120,32);modelView(x,k,slu,cx+160,cy+36,140,140,-0.5,0.4,400,20,120,32);
+ modelView(x,k,lamp,cx+308,cy+36,140,140,-0.9,0.25,170,30,20,32);modelView(x,k,flag,cx+456,cy+36,140,140,-1.2,0.25,70,12,12,32);
+ k.t("TÚNEL",cx+12,cy+194,7);k.t("ESCLUSA",cx+160,cy+194,7);k.t("FAROLA",cx+308,cy+194,7);k.t("BANDERÍN",cx+456,cy+194,7);
+ k.lines(["Túneles y esclusas fuera del campo, en los extremos de los","carriles: los vehículos salen de un túnel y las plataformas de","una esclusa (el recorte en x = 0 y 480). Banderín sobre el","dintel de cada refugio ocupado."],cx+12,cy+214,7,16)}
+}
+// ───────────── Imagen 3: ranking en el mundo ─────────────
+if(NIMG===3){const c=document.getElementById("c3"),x=c.getContext("2d"),k=kit(x);
+x.fillStyle=BG;x.fillRect(0,0,1280,1500);
+k.t("CRUCE 3D · EL RANKING ES UN MONUMENTO DETRÁS DE LOS REFUGIOS",40,48,16);
+k.t("Ancla del monumento: (240, -300) lógicos, mirando al sur (al campo), al otro lado del muro de refugios. Fuera del campo:",40,74,8);
+k.t("nunca tapa una figura en GENERAL. Al terminar, la cámara viaja 1,2 s hasta él; tras guardar, la fila nueva sale invertida.",40,92,8);
+const VS=560,vx=40,vy=116;k.rect(vx-6,vy-6,VS+12,VS+12,SURF,INK,2);
+const st0={...STATE,erizo:{x:240,fila:13},lives:0,score:"4.230"};
+{const cam=camOf(RANK,vx,vy,VS,VS);drawWorld(x,k,cam,{st:st0,erizo:false,plate:rankingPlate(x,k,ROWS,3)});hud(x,k,cam,null,VS/480,st0);scan(x,vx,vy,VS,VS)}
+const mx=vx+12,mw=220,mh=176,my=vy+VS-mh-60;
+k.rect(mx,my,mw,mh,SURF,INK,3);k.t("FIN DEL",mx+mw/2,my+26,10,INK,"center");k.t("JUEGO",mx+mw/2,my+44,10,INK,"center");
+k.t("4.230",mx+mw/2,my+74,12,INK,"center");k.t("TU NOMBRE",mx+14,my+98,6,INK2);k.rect(mx+14,my+104,mw-28,22,SCREEN,INK,2);k.t("USUARIO-TEST",mx+20,my+120,7);
+k.rect(mx+14,my+136,mw-28,26,INK,INK,2);k.t("GUARDADO",mx+mw/2,my+153,7,SURF,"center");
+k.t("POSE DE RANKING (lógica): ojo (380, 200, 240), mira a (130, -300, 190), FOV 45°. La placa queda a la derecha",40,vy+VS+30,7);
+k.t("del encuadre, libre del modal (sin velo, abajo a la izquierda). Subtítulo: la modalidad de la partida (spec 19).",40,vy+VS+48,7);
+// planta
+const px0=640,py0=116,pw=600,ph=VS;k.rect(px0-6,py0-6,pw+12,ph+12,SURF,INK,2);k.t("PLANTA",px0+12,py0+22,10);
+const sc=0.5,ox=px0+300-W/2*sc,oy=py0+250;const Q=(lx,ly)=>[ox+lx*sc,oy+ly*sc];
+k.poly([Q(0,0),Q(W,0),Q(W,H),Q(0,H)],SCREEN,INK,2);k.poly([Q(0,64),Q(W,64),Q(W,224),Q(0,224)],BG,INK,1);
+for(const [a,b] of WALLS)k.poly([Q(a,32),Q(b,32),Q(b,64),Q(a,64)],INK,null);
+k.poly([Q(0,256),Q(W,256),Q(W,258),Q(0,258)],INK,null);k.poly([Q(0,414),Q(W,414),Q(W,416),Q(0,416)],INK,null);
+const oct=[];for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;oct.push(Q(240+150*Math.cos(a),-300+150*Math.sin(a)))}k.poly(oct,LINE,INK,2);
+k.poly([Q(120,-320),Q(360,-320),Q(360,-280),Q(120,-280)],SURF,INK,2);
+const lab=(txt,px,py,al="left")=>{x.font=F(7);const w=x.measureText(txt).width;const bx=al==="center"?px-w/2:px;k.rect(bx-3,py-10,w+6,14,SURF,null);k.t(txt,px,py,7,INK,al)};
+lab("MONUMENTO (240, -300)",Q(240,-300)[0],Q(240,-300)[1]-82,"center");
+k.arrow(Q(240,-270)[0],Q(240,-270)[1],Q(240,-200)[0],Q(240,-200)[1]);lab("mira al sur",Q(252,-226)[0],Q(252,-226)[1]);
+lab("FILA 0 JARDÍN",Q(8,18)[0],Q(8,18)[1]);lab("FILA 1 REFUGIOS",Q(250,52)[0]+90,Q(250,52)[1]+4);lab("FILAS 2-6 RÍO",Q(8,150)[0],Q(8,150)[1]);
+lab("FILA 7 MEDIANA",Q(8,244)[0],Q(8,244)[1]);lab("FILAS 8-12 CARRETERA",Q(8,340)[0],Q(8,340)[1]);lab("FILA 13 SALIDA · 14 ACERA",Q(8,440)[0],Q(8,440)[1]);
+const rc=Q(380,200),rl=Q(130,-300);
+x.strokeStyle=INK;x.lineWidth=1;x.setLineDash([3,3]);x.beginPath();x.moveTo(rc[0],rc[1]);x.lineTo(rl[0],rl[1]);x.stroke();x.setLineDash([]);
+const tq=Q(240,rowY(13)+96);
+x.strokeStyle=INK;x.lineWidth=2;x.setLineDash([8,5]);x.beginPath();x.moveTo(tq[0],tq[1]);x.quadraticCurveTo(tq[0]+150,rc[1]+120,rc[0],rc[1]);x.stroke();x.setLineDash([]);
+x.fillStyle=INK;x.beginPath();x.arc(rc[0],rc[1],6,0,7);x.fill();x.beginPath();x.arc(tq[0],tq[1],6,0,7);x.fill();
+lab("RANKING",rc[0]+10,rc[1]-6);lab("TERCERA (FIN)",tq[0]+10,tq[1]+4);lab("viaje 1,2 s",tq[0]+120,tq[1]-60);
+const gq=Q(240,480+300);x.fillStyle=INK;x.beginPath();x.arc(gq[0],Math.min(gq[1],py0+ph-14),5,0,7);x.fill();lab("GENERAL (desde el sur)",gq[0]+10,Math.min(gq[1],py0+ph-14)+4);
+// viaje de cámara
+const ty=780;k.t("VIAJE DE CÁMARA AL TERMINAR (1,2 S, SMOOTHSTEP; INSTANTÁNEO CON MOVIMIENTO REDUCIDO)",40,ty-14,9);
+const fs=300;const A=terceraPose(P(240,rowY(13),0)),Bp=RANK;
+[0,0.5,1].forEach((u,i)=>{const sm=u*u*(3-2*u);const e=add(A.eye,mul(sub(Bp.eye,A.eye),sm)),l=add(A.look,mul(sub(Bp.look,A.look),sm)),fv=A.fov+(Bp.fov-A.fov)*sm;
+  const fx=40+i*320;k.rect(fx-6,ty-6+10,fs+12,fs+12,SURF,INK,2);const cam=makeCam(e,l,fv,fx,ty+10,fs,fs);
+  drawWorld(x,k,cam,{st:st0,erizo:false,plate:rankingPlate(x,k,ROWS,-1)});scan(x,fx,ty+10,fs,fs);k.t(["t = 0 s","t = 0,6 s","t = 1,2 s"][i],fx,ty+fs+36,8)});
+k.lines(["El último erizo se pierde (fin de partida); la cámara sale de su pose y sube por encima del muro de refugios.","\"NO SE PUDO CARGAR\" en la placa si Supabase falla (sin caché ni reintento, kit del spec 16)."],40,ty+fs+62,7,17);
+// SOLO VARIANTE B
+const by=1180,bh=300;k.rect(34,by-6,1212,bh+12,SURF,INK,2,[8,5]);k.t("SOLO VARIANTE B · ESCENARIO RICO Y EVENTOS",48,by+20,10);
+{const cam=makeCam([-180,-700,280],[250,-230,10],44,48,by+34,560,bh-48);const stB={...STATE,refugios:[true,false,true,true,false]};
+ drawWorld(x,k,cam,{B:true,st:stB,plate:rankingPlate(x,k,ROWS,-1)});scan(x,48,by+34,560,bh-48)}
+k.lines(["ESCENARIO: túneles en las bocas de la carretera, esclusas en las del","río, 4 farolas, 24 cañas, 16 árboles, plaza del monumento r 200","y banderín sobre cada refugio ocupado. Todo es decorado (rebaja 3).","","EVENTOS (deducidos del snapshot; ninguno con movimiento reducido):","• salto: aplastado 0,85 al despegar y aterrizar (0,06 s)","• atropello: 4 púas salen 24 y caen (0,5 s) + sacudida 0,25 s / 4","• agua: 6 tetraedros claros saltan 20 y caen (0,4 s)","• refugio lleno: el erizo del nicho da un salto de 10 (0,3 s)","• ronda completa: las albardillas suben 4 en ola (0,6 s)","• losa hundida: 3 burbujas suben del anillo (ciclo 1 s)","• ruedas que giran y troncos que cabecean ±2° (2 s)","• sombra de aviso: franja oscura de 48 delante de cada vehículo","  que se acerca por tu fila o la de delante (≤ 192)"],630,by+50,7,17);
+}
+});
+</script></body></html>
