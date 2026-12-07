@@ -28,7 +28,9 @@ Hooks (`.claude/settings.json`) run Prettier and `eslint --fix` on every file Cl
 
 Implement what the approved spec says. Changes go into the spec first; out-of-scope requests go into a future spec.
 
-`/spec`, `/spec-impl` and `/frontend-design` come from external repos (pinned in `skills-lock.json`): edit the files under `.agents/skills/`, not the `.claude/skills/` symlinks, and review the diff before re-running `npx skills` to update them. `/add-game`, `/game-jam`, `/skin-3d`, `/mobile-port` and `/spec-impl-game` live only in `.claude/skills/`.
+`/spec`, `/spec-impl` and `/frontend-design` come from external repos (pinned in `skills-lock.json`): edit the files under `.agents/skills/`, not the `.claude/skills/` symlinks, and review the diff before re-running `npx skills` to update them. `/add-game`, `/game-jam`, `/skin-3d`, `/mobile-port`, `/spec-impl-game` and `/scan-sonarqube` live only in `.claude/skills/`.
+
+**SonarCloud:** `/scan-sonarqube [clave|archivo]` runs the `@scan-sonarqube` agent (Scan-SonarQube) on project `p8751771-hue_arcade-vault` through the REST API with `curl`; the token is `SONAR_TOKEN` in `.env` (gitignored, listed empty in `.env.example`; Claude's shell does not load `.env`, so the agent reads it per command and never prints it). It validates each finding against the code and project rules before fixing (Sonar can be wrong: PR #40 was a false positive), keeps one GitHub issue per finding (label `sonarqube`, no duplicates, already-fixed ones closed with a link to their PR), and only with the user's approval prepares fixes on `fix-sonar-<clave>` branches, opens PRs and changes the status in Sonar. It never merges.
 
 `/spec-impl-game NN` is `/spec-impl` (it reads and follows `.agents/skills/spec-impl/SKILL.md`) plus, once the spec is `Implementado`, the `/skin-3d <id>` cycle and then the `/mobile-port <id>` cycle, one after the other, never in parallel, scoped to the spec's game (everything if no game id can be deduced).
 
