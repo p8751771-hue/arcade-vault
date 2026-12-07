@@ -7,7 +7,7 @@ import { login, register } from "@/lib/api";
 
 type AuthTab = "login" | "register";
 
-const EMAIL_PATTERN = /.+@.+\..+/;
+const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z]{2,})+$/;
 
 const TAB_BASE =
   "cursor-pointer border-2 px-1.5 py-3.5 font-pixel text-[9px] leading-[1.6]";
