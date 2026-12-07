@@ -15,14 +15,10 @@ import {
 const SPRITE_SCALE = 3;
 
 // Sprite de pixel art en un canvas pequeño (sin suavizado: píxeles cuadrados).
-function HelpSprite({ sprite, name }: {
-  sprite: GameHelpItem["sprite"];
-  name: GameHelpItem["name"];
-}) {
+function HelpSprite({ sprite }: { sprite: GameHelpItem["sprite"] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const size = (sprite[0]?.length ?? 0) * SPRITE_SCALE;
   const height = sprite.length * SPRITE_SCALE;
-  const accesibleLabel=`${name}`;
 
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
@@ -48,7 +44,7 @@ function HelpSprite({ sprite, name }: {
       ref={ref}
       width={size}
       height={height}
-      aria-label={`Icono de ${accesibleLabel}`}
+      aria-hidden="true"
       className="pixelated block bg-crt-well"
     />
   );
@@ -106,7 +102,7 @@ export function GameHelpDialog({
                 }`}
               >
                 <span className="row-span-3 min-[760px]:row-span-1">
-                  <HelpSprite sprite={item.sprite} name={item.name}/>
+                  <HelpSprite sprite={item.sprite} />
                 </span>
                 <span className="font-pixel text-[10px] text-crt-ink">
                   {item.name}
