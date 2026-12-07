@@ -25,7 +25,7 @@ Each game lives alone; the route and the engine know none of them. `index.ts` �
 - Look: black strokes on `#6e8677` like Asteroides. Games draw their own HUD inside the canvas and the React HUD stays too (same values).
 - Optional game options, all off by default so Asteroides is unchanged:
   - `wasdAsArrows?: boolean` (default `true`; with `false` A / D reach the game as `"KeyA"` / `"KeyD"` and W / S are ignored).
-  - `pauseOnScreenChange?: boolean` (default `false`; `play-screen.tsx` listens to `fullscreenchange` and moves `running` → `paused`). On in BLOQUES, LADRILLOS, CULEBRA.
+  - `pauseOnScreenChange?: boolean` (default `false`; `play-screen.tsx` listens to `fullscreenchange` and moves `running` → `paused`). On in BLOQUES, LADRILLOS, CULEBRA, CRUCE.
   - `usesPointer?: boolean` (default `false`): the engine listens to `pointermove` / `pointerdown` **on the canvas** (mouse only, left button only; removed in `destroy()`) and fills `GameContext.pointer` (`x` / `y` in logical field coordinates, `moved` / `pressed` reset every frame, also while paused). Listening on the canvas, not `window`, keeps a click on the fullscreen "VENTANA" button from reaching the game. Pointer games get no magnet. A finger on the canvas does nothing; touch plays through the gamepad (spec 20).
   - `resize(width, height)` (wide playfield, spec 09): see below.
 - `lives` stays `number`: a game without lives is still an open gap (BLOQUES uses `lives(1)` / `lives(0)`).

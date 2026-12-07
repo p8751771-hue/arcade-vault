@@ -156,6 +156,31 @@ function drawCover(x: CanvasRenderingContext2D, id: GameId) {
     R(70, 18, 4, 4, LIGHT);
     R(71, 15, 2, 2, MID);
   }
+
+  // Spec 23: el muro con cinco refugios (uno ocupado), el río con troncos y
+  // balsas, la mediana, la carretera y el erizo en la salida.
+  if (id === "cruce") {
+    R(2, 2, 92, 7, MID);
+    for (let k = 0; k < 5; k++) R(9 + 18 * k, 3, 10, 5, BG);
+    R(48, 4, 4, 3, LIGHT);
+    R(6, 13, 26, 4, MID);
+    R(50, 13, 26, 4, MID);
+    R(16, 20, 18, 4, MID);
+    R(46, 20, 18, 4, MID);
+    R(76, 20, 18, 4, MID);
+    R(2, 27, 30, 4, MID);
+    R(44, 27, 30, 4, MID);
+    R(17, 10, 4, 3, LIGHT);
+    R(2, 33, 92, 2, MID);
+    R(10, 38, 10, 5, LIGHT);
+    R(44, 38, 10, 5, LIGHT);
+    R(72, 38, 10, 5, LIGHT);
+    R(18, 45, 22, 5, LIGHT);
+    R(62, 45, 14, 5, LIGHT);
+    for (let a = 2; a <= 91; a += 6) R(a, 43, 3, 1, MID);
+    R(2, 50, 92, 1, MID);
+    R(45, 52, 6, 3, LIGHT);
+  }
 }
 
 interface GameCoverProps {

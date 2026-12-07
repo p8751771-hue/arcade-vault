@@ -6,6 +6,8 @@ import type { GameId } from "@/lib/games";
 import type { Scene3DLoader } from "./3d/types";
 import { asteroides } from "./asteroides";
 import { bloques } from "./bloques";
+import { cruce } from "./cruce";
+import { cruceHelp } from "./cruce-datos";
 import { culebra } from "./culebra";
 import { culebraHelp } from "./culebra-comidas";
 import type { GameFactory } from "./engine";
@@ -18,11 +20,13 @@ export const ARCADE_GAMES: Partial<Record<GameId, GameFactory>> = {
   bloques,
   ladrillos,
   culebra,
+  cruce,
 };
 
 // Ayuda "?" de la cabina (spec 14). Un id sin entrada no tiene botón ni tecla H.
 export const GAME_HELP: Partial<Record<GameId, GameHelp>> = {
   culebra: culebraHelp,
+  cruce: cruceHelp,
 };
 
 // Gamepad táctil de cada juego (spec 20): las teclas que lee su `update`. Un id
@@ -47,6 +51,11 @@ export const TOUCH_PADS: Partial<Record<GameId, TouchPad>> = {
     actions: [{ code: "Space", label: "LANZAR" }],
   },
   culebra: {
+    dirs: { ArrowUp: "", ArrowLeft: "", ArrowRight: "", ArrowDown: "" },
+    actions: [],
+  },
+  // Un toque, un salto (mantener no repite, spec 23).
+  cruce: {
     dirs: { ArrowUp: "", ArrowLeft: "", ArrowRight: "", ArrowDown: "" },
     actions: [],
   },

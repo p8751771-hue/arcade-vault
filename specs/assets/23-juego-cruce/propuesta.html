@@ -1,0 +1,241 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#748c7d}canvas{display:none}</style></head><body>
+<canvas id="c1" width="1280" height="1040" data-alto="1040"></canvas>
+<canvas id="c2" width="1280" height="1240" data-alto="1240"></canvas>
+<canvas id="c3" width="1280" height="860" data-alto="860"></canvas>
+<script>
+// Propuesta visual de CRUCE. ?img=1 (sprites y escena), ?img=2 (portada, HUD, animaciones, solo B) o ?img=3 (ayuda "?").
+const INK="#000000",LINE="#2f3b34",SCREEN="#6e8677",BG="#748c7d",SURF="#8aa293";
+// '#' = INK, '+' = LINE, 'o' = SCREEN (hueco), '.' = transparente. Se copian fila a fila a lib/arcade/cruce-datos.ts.
+const SPR={
+erizo1:["....####....","...#o##o#...","....####....",".#.######.#.",".##+#++#+##.","###+#++#+###","##+##++##+##","###+#++#+###",".##+#++#+##.",".#.######.#.",".....##....."],
+erizo2:["....####....","...#o##o#...","....####....","#..######..#",".##+#++#+##.","###+#++#+###","##+##++##+##","###+#++#+###",".##+#++#+##.","#..######..#",".....##....."],
+coche:["..........","..######..",".#oo##oo#.","##########","##########","#########o",".##....##.",".##....##.","..........",".........."],
+camion:["..........","#######...","#ooooo#...","#ooooo####","#ooooo#oo#","##########","##########",".##..##.##",".##..##.##",".........."],
+moto:["..........","....##....","...####.#.","...###.##.",".########.","#oo#..#oo#",".##....##.","..........","..........",".........."],
+tronco:["..........","..........","..........","##########","#oo###+###","#oo+###+##","##########","..........","..........",".........."],
+balsa:["..........","..........","##########","#oo#oo#oo#","#oo#oo#oo#","#oo#oo#oo#","##########","..........","..........",".........."],
+losa:["..........","..........","..........","###.###.##","#+#.#+#.##","###.###.##","..........","..........","..........",".........."],
+refugio:["..........","##########","##########","##oooooo##","##oooooo##","##oooooo##","##++++++##","##########","..........",".........."],
+zorro:[".......#.#",".......###","..######o#",".#########","++#######.",".+.#...#..","...#...#..","..........","..........",".........."],
+cepo:["..........","..........","#.#.#.#.#.","##########","#oooooooo#","##########","#.#.#.#.#.","..........","..........",".........."],
+bellota:[".....#....","..++++++..",".++++++++.","..######..",".########.",".#o######.",".########.","..######..","...####...","....##...."]
+};
+const F=(s)=>`${s}px "Press Start 2P", monospace`;
+const R=(c,col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+function txt(c,s,x,y,sz,col=INK,al="left"){c.font=F(sz);c.fillStyle=col;c.textAlign=al;c.fillText(s,x,y)}
+function otxt(c,s,x,y,sz,al="left",lw=4){c.font=F(sz);c.textAlign=al;c.lineJoin="round";c.lineWidth=lw;c.strokeStyle=SCREEN;c.strokeText(s,x,y);c.fillStyle=INK;c.fillText(s,x,y)}
+function spr(c,name,px,py,k,flip=false){const r=SPR[name],w=r[0].length;r.forEach((row,j)=>[...row].forEach((ch,i)=>{const col=ch==="#"?INK:ch==="+"?LINE:ch==="o"?SCREEN:null;if(col){const ii=flip?w-1-i:i;c.fillStyle=col;c.fillRect(px+ii*k,py+j*k,k,k)}}))}
+
+// ---- Carriles (mapa 1 = variante A y B en niveles impares; mapa 2 = solo B en niveles pares) ----
+const MAPA1=[
+{f:12,d:1,o:"coche",p:192,v:48,ph:0},{f:11,d:-1,o:"camion",p:256,v:36,ph:64},{f:10,d:1,o:"coche",p:160,v:72,ph:32},{f:9,d:-1,o:"moto",p:128,v:110,ph:0},{f:8,d:1,o:"camion",p:224,v:56,ph:96},
+{f:6,d:1,o:"tronco",p:224,v:36,ph:0},{f:5,d:-1,o:"balsa",p:192,v:48,ph:48},{f:4,d:1,o:"losa",p:160,v:40,ph:32},{f:3,d:-1,o:"tronco",p:256,v:60,ph:96},{f:2,d:1,o:"balsa",p:160,v:52,ph:0}];
+const MAPA2=[
+{f:12,d:-1,o:"moto",p:160,v:120,ph:0},{f:11,d:1,o:"coche",p:160,v:60,ph:64},{f:10,d:-1,o:"camion",p:224,v:44,ph:0},{f:9,d:1,o:"coche",p:192,v:84,ph:96},{f:8,d:-1,o:"camion",p:256,v:64,ph:32},
+{f:6,d:-1,o:"balsa",p:192,v:44,ph:0},{f:5,d:1,o:"tronco",p:224,v:56,ph:64},{f:4,d:-1,o:"balsa",p:160,v:36,ph:0},{f:3,d:1,o:"losa",p:160,v:48,ph:32},{f:2,d:-1,o:"tronco",p:256,v:40,ph:96}];
+const ANCHO={coche:64,camion:96,moto:32,tronco:128,balsa:96,losa:96};
+const CICLO=5.4;
+function lefts(l,t){const n=Math.ceil(640/l.p),L=n*l.p,a=[];for(let i=0;i<n;i++)a.push((((l.ph+i*l.p+l.d*l.v*t)%L)+L)%L-160);return a}
+// estado de una losa: 0 firme (3,0 s), 1 aviso (0,8 s), 2 hundida (1,6 s)
+function losaEstado(i,n,reloj){const u=((reloj+i*CICLO/n)%CICLO+CICLO)%CICLO;return u<3?0:u<3.8?1:2}
+
+function drawObj(c,kind,left,y0,dir,st=0){
+  const W=ANCHO[kind],fx=(o,w)=>dir>0?left+o:left+W-o-w;
+  if(kind==="coche"){R(c,INK,fx(2,60),y0+8,60,16);R(c,INK,fx(14,32),y0+4,32,6);R(c,SCREEN,fx(18,10),y0+6,10,4);R(c,SCREEN,fx(32,10),y0+6,10,4);R(c,LINE,fx(10,10),y0+22,10,6);R(c,LINE,fx(46,10),y0+22,10,6);R(c,SCREEN,fx(58,4),y0+12,4,4)}
+  if(kind==="camion"){R(c,INK,fx(2,64),y0+6,64,20);R(c,SCREEN,fx(4,60),y0+8,60,16);R(c,LINE,fx(10,44),y0+16,44,2);R(c,INK,fx(68,26),y0+10,26,16);R(c,SCREEN,fx(84,8),y0+12,8,6);R(c,LINE,fx(10,10),y0+23,10,5);R(c,LINE,fx(40,10),y0+23,10,5);R(c,LINE,fx(74,10),y0+23,10,5)}
+  if(kind==="moto"){R(c,INK,fx(2,10),y0+14,10,10);R(c,INK,fx(20,10),y0+14,10,10);R(c,SCREEN,fx(5,4),y0+17,4,4);R(c,SCREEN,fx(23,4),y0+17,4,4);R(c,INK,fx(10,12),y0+16,12,3);R(c,INK,fx(12,8),y0+11,8,5);R(c,INK,fx(14,6),y0+4,6,6);R(c,INK,fx(22,2),y0+10,2,6)}
+  if(kind==="tronco"){R(c,INK,fx(2,124),y0+5,124,22);R(c,LINE,fx(12,28),y0+11,28,2);R(c,LINE,fx(52,36),y0+17,36,2);R(c,LINE,fx(96,20),y0+11,20,2);R(c,LINE,fx(30,24),y0+21,24,2);R(c,SCREEN,fx(4,2),y0+9,2,14);R(c,SCREEN,fx(122,2),y0+9,2,14)}
+  if(kind==="balsa"){R(c,INK,fx(2,92),y0+5,92,22);for(let k=0;k<4;k++)R(c,SCREEN,fx(6+k*22,18),y0+9,18,14)}
+  if(kind==="losa"){for(const o of [2,34,66]){const x=fx(o,28);
+    if(st===2){for(const [a,b] of [[0,0],[24,0],[0,16],[24,16]])R(c,INK,x+a,y0+6+b,4,4)}
+    else{R(c,INK,x,y0+6,28,20);R(c,st===0?LINE:SCREEN,x+4,y0+10,20,12)}}}
+}
+function erizo(c,cx,y0,salto=false,k=2){spr(c,salto?"erizo2":"erizo1",cx-6*k,y0+16-Math.round(5.5*k),k)}
+
+// ---- El campo completo (480×480 lógicos) ----
+function campo(c,o){
+  const m=o.mapa===2?MAPA2:MAPA1,t=o.t||0;
+  c.save();c.beginPath();c.rect(0,0,480,480);c.clip();
+  R(c,SCREEN,0,0,480,480);
+  // fila 0: HUD
+  R(c,LINE,0,30,480,2);
+  txt(c,(o.score??0).toLocaleString("de-DE"),12,22,12);
+  c.textAlign="right";txt(c,"NIVEL "+(o.nivel??1),468,22,12,INK,"right");
+  for(let i=0;i<(o.vidas??3);i++)spr(c,"erizo1",164+18*i,10,1);
+  // fila 1: refugios
+  for(const [x,w] of [[0,24],[72,48],[168,48],[264,48],[360,48],[456,24]]){R(c,INK,x,32,w,32);R(c,SCREEN,x,41,w,2);R(c,SCREEN,x,53,w,2)}
+  for(let k=0;k<5;k++){const cx=48+96*k;R(c,LINE,cx-24,32,48,2);R(c,LINE,cx-24,62,48,2);
+    if(o.refugios&&o.refugios[k])spr(c,"erizo1",cx-12,32+5,2);
+    if(o.cepo&&o.cepo.k===k&&o.cepo.on)spr(c,"cepo",cx-10,38,2);
+    if(o.bellota===k)spr(c,"bellota",cx-10,38,2)}
+  // río 2..6
+  for(let r=2;r<=6;r++){const l=m.find(q=>q.f===r);for(let k=0;k<6;k++){const x=(((k*96+l.d*t*12)%480)+480)%480;R(c,LINE,x,r*32+7,14,2);R(c,LINE,(x+48)%480,r*32+23,14,2)}}
+  // mediana y salida: hierba
+  for(const r of [7,13])for(let k=0;k<30;k++){R(c,LINE,k*16+6,r*32+8,2,4);R(c,LINE,k*16+14,r*32+20,2,4)}
+  // carretera 8..12
+  R(c,INK,0,256,480,2);R(c,INK,0,414,480,2);
+  for(let r=9;r<=12;r++)for(let k=0;k<15;k++)R(c,LINE,k*32+8,r*32-1,16,2);
+  for(const l of m){lefts(l,t).forEach((x,i,a)=>{const st=l.o==="losa"?losaEstado(i,a.length,o.reloj??t):0;
+    let s=st;if(st===1)s=Math.floor((o.reloj??t)*10)%2?0:1;
+    drawObj(c,l.o,x,l.f*32,l.d,s)})}
+  if(o.zorro!=null){spr(c,"zorro",o.zorro.x-10,7*32+6,2,o.zorro.d<0)}
+  // fila 14: tiempo
+  R(c,LINE,0,448,480,2);txt(c,"TIEMPO",12,472,8);R(c,INK,68,460,280,14);R(c,SCREEN,70,462,276,10);R(c,INK,70,462,Math.round(276*(o.tiempo??1)),10);
+  if(o.jug)erizo(c,o.jug.x,o.jug.fila*32,o.jug.salto);
+  if(o.texto)otxt(c,o.texto.s,o.texto.x,o.texto.y,o.texto.sz||16,"center",o.texto.sz===12?4:6);
+  c.restore();
+}
+function enEscala(c,x,y,k,fn){c.save();c.translate(x,y);c.scale(k,k);fn();c.restore()}
+
+function ficha(c,bx,by,w,h,nombre,lineas,dib,real,b=false){
+  R(c,SURF,bx,by,w,h);c.strokeStyle=b?INK:LINE;c.lineWidth=b?4:2;c.setLineDash(b?[8,5]:[]);c.strokeRect(bx+1,by+1,w-2,h-2);c.setLineDash([]);
+  R(c,SCREEN,bx+10,by+10,w-20,104);dib(c,bx+10,by+10,w-20,104);
+  txt(c,nombre,bx+10,by+138,nombre.length>9?10:11);
+  lineas.forEach((s,i)=>txt(c,s,bx+10,by+158+i*17,7,i?LINE:INK));
+  if(real){R(c,SCREEN,bx+10,by+h-46,w-20,36);real(c,bx+10,by+h-46,w-20,36)}
+  if(b){R(c,INK,bx+w-30,by+10,20,20);txt(c,"B",bx+w-20,by+25,11,SURF,"center")}
+}
+const objDib=(kind,dir=1,st=0)=>(c,x,y,w,h)=>{const W=ANCHO[kind],k=Math.min(2,(w-16)/W);enEscala(c,x+(w-W*k)/2,y+(h-32*k)/2,k,()=>drawObj(c,kind,0,0,dir,st))};
+const objReal=(kind,dir=1,st=0)=>(c,x,y,w,h)=>enEscala(c,x+6,y+2,1,()=>drawObj(c,kind,0,0,dir,st));
+const sprDib=(name,k,flip=false)=>(c,x,y,w,h)=>{const r=SPR[name];spr(c,name,x+Math.round((w-r[0].length*k)/2),y+Math.round((h-r.length*k)/2),k,flip)};
+
+document.fonts.load(F(12)).then(()=>{
+const q=new URLSearchParams(location.search),N=+(q.get("img")||1),cv=document.getElementById("c"+N);cv.style.display="block";
+const c=cv.getContext("2d");c.imageSmoothingEnabled=false;
+R(c,BG,0,0,1280,1300);
+
+if(N===1){
+  txt(c,"CRUCE · PROPUESTA",40,48,18);
+  txt(c,"Un erizo cruza cinco carriles de tráfico y cinco de río saltando de casilla en casilla hasta los refugios. Paleta del lienzo: #000000, #2f3b34 y #6e8677.",40,76,7);
+  const W=190,H=256,P=200,X0=40;
+  const f1=[
+   ["ERIZO",["TÚ · salta 1 casilla","en 0,12 s · hitbox 16×16","12×11 a ×2: 24×22"],(c,x,y,w,h)=>{spr(c,"erizo1",x+14,y+14,5);spr(c,"erizo2",x+w-14-60,y+14,5)},(c,x,y,w,h)=>{spr(c,"erizo1",x+6,y+6,2);spr(c,"erizo2",x+40,y+6,2);txt(c,"quieto · salto",x+76,y+24,6)}],
+   ["COCHE",["2 casillas","48 y 72 px/s","−1 vida al tocarlo"],objDib("coche"),objReal("coche")],
+   ["CAMIÓN",["3 casillas","36 y 56 px/s","remolque hueco + cabina"],objDib("camion"),objReal("camion")],
+   ["MOTO",["1 casilla","110 px/s: la más fina","y la más rápida"],objDib("moto"),objReal("moto")],
+   ["TRONCO",["4 casillas","36 y 60 px/s","te lleva (apoyo)"],objDib("tronco"),objReal("tronco")],
+   ["BALSA",["3 casillas","48 y 52 px/s","te lleva (apoyo)"],objDib("balsa"),objReal("balsa")]];
+  f1.forEach(([n,l,d,r],i)=>ficha(c,X0+i*P,100,W,H,n,l,d,r));
+  const f2=[
+   ["LOSA",["3 casillas · 40 px/s","se hunde cada 5,4 s","3,0 · 0,8 · 1,6 s"],(c,x,y,w,h)=>{[0,1,2].forEach(s=>enEscala(c,x+8+s*55,y+30,0.55,()=>drawObj(c,"losa",0,0,1,s)));txt(c,"firme",x+8,y+100,6);txt(c,"aviso",x+63,y+100,6);txt(c,"hundida",x+112,y+100,6)},objReal("losa")],
+   ["REFUGIO",["5 aberturas de 48 px","libre / ocupado","+50 + 10 por segundo"],(c,x,y,w,h)=>{R(c,INK,x+4,y+10,36,80);R(c,INK,x+w-40,y+10,36,80);R(c,LINE,x+40,y+10,w-80,2);R(c,LINE,x+40,y+88,w-80,2);R(c,INK,x+w/2-4,y+10,0,0)},null],
+   ["ZORRO",["patrulla la mediana","60 px/s × nivel · 16×16","−1 vida al tocarlo"],sprDib("zorro",8),(c,x,y,w,h)=>spr(c,"zorro",x+6,y+8,2),true],
+   ["CEPO",["trampa en un refugio","libre: avisa 0,8 s y","cierra 3,2 s · −1 vida"],sprDib("cepo",8),(c,x,y,w,h)=>spr(c,"cepo",x+6,y+8,2),true],
+   ["BELLOTA",["bonus en un refugio","libre: dura 6 s","+200 si entras"],sprDib("bellota",8),(c,x,y,w,h)=>spr(c,"bellota",x+6,y+8,2),true],
+   ["TIEMPO",["30 s − 2 s por nivel","mínimo 18 s","+10 por s restante"],(c,x,y,w,h)=>{[1,0.55,0.15].forEach((f,i)=>{R(c,INK,x+10,y+14+i*30,w-40,14);R(c,SCREEN,x+12,y+16+i*30,w-44,10);R(c,INK,x+12,y+16+i*30,Math.round((w-44)*f),10)});txt(c,"30 s · 16 s · 5 s",x+10,y+104,6)},null]];
+  f2.forEach(([n,l,d,r,b],i)=>{ficha(c,X0+i*P,366,W,H,n,l,d,r,!!b);});
+  // el refugio, con su dibujo propio
+  {const bx=X0+1*P+10,by=366+10,w=W-20;R(c,SCREEN,bx,by,w,104);
+   for(let k=0;k<2;k++){const cx=bx+30+k*60;R(c,INK,cx-45+(k?0:0),by+10,0,0)}
+   // dos aberturas de 48 (a ×1,1)
+   const k=1.0;[0,1].forEach(i=>{const ox=bx+14+i*72;R(c,INK,ox-14,by+8,14,52);R(c,SCREEN,ox-14,by+22,14,2);R(c,SCREEN,ox-14,by+40,14,2);R(c,INK,ox+48,by+8,i?14:14,52);R(c,SCREEN,ox+48,by+22,14,2);R(c,SCREEN,ox+48,by+40,14,2);R(c,LINE,ox,by+8,48,2);R(c,LINE,ox,by+58,48,2)});
+   spr(c,"erizo1",bx+14+72+12,by+16,2);
+   txt(c,"libre",bx+14+10,by+84,6);txt(c,"ocupado",bx+14+72+0,by+84,6);}
+  // escena
+  txt(c,"EL CAMPO (480×480 · 15×15 casillas de 32 px · escala 0,75)",40,650,8);
+  enEscala(c,40,664,0.75,()=>campo(c,{mapa:1,t:3,score:1480,nivel:2,vidas:3,tiempo:0.62,refugios:[true,false,true,false,false],jug:{x:300,fila:6,salto:false},reloj:3}));
+  // leyenda de filas
+  const lx=440;txt(c,"FILAS (de arriba abajo)",lx,684,9);
+  const ln=[["0","HUD: puntuación · vidas · NIVEL"],["1","REFUGIOS: 5 aberturas de 48 px"],["2-6","RÍO: balsa, tronco, losa, balsa, tronco"],["7","MEDIANA: segura (en B, el zorro)"],["8-12","CARRETERA: camión, moto, coche, camión, coche"],["13","SALIDA: casilla central, col. 7"],["14","TIEMPO: barra de 280 px"]];
+  ln.forEach(([a,b],i)=>{txt(c,a,lx,716+i*26,8);txt(c,b,lx+70,716+i*26,8,LINE)});
+  txt(c,"PUNTOS",lx,918,9);
+  ["+10 por cada fila nueva alcanzada en el intento (11 filas)","+50 por refugio + 10 por segundo entero que queda","+200 al llenar los 5 refugios · +200 por bellota (B)","3 vidas · +15 % de velocidad por nivel (tope ×2,2)"].forEach((s,i)=>txt(c,s,lx,946+i*20,7,i?LINE:INK));
+}
+
+if(N===2){
+  txt(c,"CRUCE · PORTADA, HUD Y ANIMACIONES",40,44,16);
+  // portada
+  const cover=document.createElement("canvas");cover.width=96;cover.height=56;const q2=cover.getContext("2d");
+  const BGc="#2f3b34",MIDc="#748c7d",LIGc="#8aa293";const Rc=(x,y,w,h,col)=>{q2.fillStyle=col;q2.fillRect(x,y,w,h)};
+  Rc(0,0,96,56,BGc);for(let i=0;i<22;i++)Rc((i*37+11)%96,(i*23+5)%36,1,1,MIDc);
+  Rc(2,2,92,7,MIDc);for(let k=0;k<5;k++)Rc(9+18*k,3,10,5,BGc);Rc(48,4,4,3,LIGc);
+  for(const [x,y,w] of [[6,13,26],[50,13,26],[16,20,18],[46,20,18],[76,20,18],[2,27,30],[44,27,30]])Rc(x,y,w,4,MIDc);
+  Rc(17,10,4,3,LIGc);Rc(2,33,92,2,MIDc);
+  for(const x of [10,44,72])Rc(x,38,10,5,LIGc);Rc(18,45,22,5,LIGc);Rc(62,45,14,5,LIGc);
+  for(let x=2;x<92;x+=6)Rc(x,43,3,1,MIDc);Rc(2,50,92,1,MIDc);Rc(45,52,6,3,LIGc);
+  txt(c,"PORTADA 96×56 (×4 y a tamaño real)",40,86,8);
+  c.imageSmoothingEnabled=false;c.drawImage(cover,40,98,384,224);c.drawImage(cover,444,98,96,56);
+  txt(c,"4 tonos: #2f3b34 · #748c7d · #8aa293",444,180,7,LINE);
+  txt(c,"muro con 5 refugios (uno ocupado),",444,204,7);txt(c,"río con troncos y balsas, mediana,",444,222,7);txt(c,"carretera con coches y camiones",444,240,7);txt(c,"y el erizo en la salida.",444,258,7);
+  // HUD
+  txt(c,"HUD DEL CANVAS (480 px, tamaño real)",700,86,8);
+  const hud=(y,vidas,tfrac,score,nivel,lbl)=>{R(c,SCREEN,700,y,480,32);R(c,LINE,700,y+30,480,2);enEscala(c,700,y,1,()=>{txt(c,score,12,22,12);txt(c,"NIVEL "+nivel,468,22,12,INK,"right");for(let i=0;i<vidas;i++)spr(c,"erizo1",164+18*i,10,1)});
+    R(c,SCREEN,700,y+40,480,32);R(c,LINE,700,y+40,480,2);txt(c,"TIEMPO",712,y+64,8);R(c,INK,768,y+52,280,14);R(c,SCREEN,770,y+54,276,10);R(c,INK,770,y+54,Math.round(276*tfrac),10);txt(c,lbl,700,y-6,7,LINE)};
+  hud(112,3,0.62,"1.480",2,"VARIANTE A: 3 vidas");hud(198,5,0.12,"26.540",9,"VARIANTE B: hasta 5 vidas (5.000 y cada 10.000)");
+  txt(c,"La barra parpadea (0,25 s) con 5 s o menos.",700,300,7,LINE);
+  txt(c,"Sin contorno: la banda 0 está vacía.",700,318,7,LINE);
+  // animaciones
+  const ay=350;txt(c,"ANIMACIONES (avanzan solo en update: se congelan en pausa)",40,ay,10);
+  R(c,SURF,40,ay+14,1200,310);
+  const lab=(s,x,y)=>txt(c,s,x,y,7);
+  // 1 salto
+  lab("1) SALTO: 0,12 s",56,ay+38);
+  [0,0.33,0.67,1].forEach((u,j)=>{const x=60+j*66,lift=8*Math.sin(Math.PI*u);R(c,SCREEN,x,ay+50,56,56);
+    enEscala(c,x,ay+50,1.75,()=>{if(u>0&&u<1)R(c,LINE,9,27,14,2);erizo(c,16,-lift,u>0&&u<1)});
+    lab(["0","0,04","0,08","0,12"][j]+" s",x+2,ay+124)});
+  lab("el sprite sube 8 × sen(π · t / 0,12) px",56,ay+146);
+  lab("y deja una sombra #2f3b34 de 14×2",56,ay+164);
+  // 2 losa
+  lab("2) LOSA: 5,4 s",340,ay+38);
+  [[0,"3,0 s"],[1,"0,8 s"],[0,"aviso"],[2,"1,6 s"]].forEach(([s,l],j)=>{const x=340+j*100;R(c,SCREEN,x,ay+50,92,40);enEscala(c,x+2,ay+54,0.9,()=>drawObj(c,"losa",0,-4,1,j===2?1:s));lab(l,x+4,ay+110)});
+  lab("firme · aviso (parpadea 0,1 s) · hundida",340,ay+146);lab("con ella encima: te ahogas",340,ay+164);
+  // 3 aplastado
+  lab("3) ATROPELLO: 0,9 s",780,ay+38);
+  for(let j=0;j<6;j++){const x=780+j*64;R(c,SCREEN,x,ay+50,56,56);if(j%2===0)enEscala(c,x,ay+50,1.75,()=>{R(c,INK,2,20,28,8);for(let s2=0;s2<4;s2++)R(c,LINE,5+7*s2,14,2,6)});lab(["0","0,15","0,30","0,45","0,60","0,75"][j]+" s",x+2,ay+124)}
+  lab("aplastado, parpadea cada 0,15 s",780,ay+146);
+  lab("tiempo y golpe: el erizo parpadea",780,ay+164);lab("0,9 s (cada 0,125 s)",780,ay+182);
+  // 4 agua
+  lab("4) AGUA: 0,9 s",56,ay+198);
+  [[[10],"0–0,3"],[[10,18],"0,3–0,6"],[[10,18,26],"0,6–0,9"]].forEach(([rs,l],j)=>{const x=60+j*80;R(c,SCREEN,x,ay+210,56,56);
+    enEscala(c,x,ay+210,1.75,()=>{c.strokeStyle=INK;c.lineWidth=2;rs.forEach(z=>c.strokeRect(16-z/2+1,16-z/2+1,z-2,z-2));if(rs.length===3)R(c,LINE,14,14,4,4)});lab(l+" s",x-2,ay+284)});
+  lab("anillos cuadrados de 10, 18 y 26 px",56,ay+304);
+  // 5 refugio y textos
+  lab("5) REFUGIO LLENO: 0,6 s",340,ay+198);
+  R(c,SCREEN,340,ay+210,90,60);R(c,INK,340,ay+210,14,60);R(c,INK,416,ay+210,14,60);spr(c,"erizo1",366,ay+232,2);
+  otxt(c,"+150",385,ay+226,8,"center");
+  lab("el texto sube 20 px/s · 0,8 s",450,ay+226);lab("y vuelve a la salida con",450,ay+244);lab("tiempo completo",450,ay+262);
+  // 6 carteles
+  lab("6) CARTEL: 1,6 s",780,ay+198);R(c,SCREEN,780,ay+210,200,60);otxt(c,"NIVEL 2",880,ay+250,16,"center",6);
+  lab("RONDA: 1,2 s",1000,ay+198);R(c,SCREEN,1000,ay+210,220,60);otxt(c,"+200",1110,ay+250,16,"center",6);
+  lab("al llenar los 5 refugios",780,ay+296);
+
+  // solo B
+  const by=700;txt(c,"SOLO VARIANTE B",40,by,12);
+  R(c,SURF,40,by+14,1200,480);c.strokeStyle=INK;c.lineWidth=4;c.setLineDash([8,5]);c.strokeRect(41,by+15,1198,478);c.setLineDash([]);
+  txt(c,"ZORRO en la mediana (desde el nivel 2)",60,by+44,8);
+  enEscala(c,60,by+56,0.75,()=>{R(c,SCREEN,0,0,480,32);R(c,LINE,0,0,480,2);for(let k=0;k<30;k++){R(c,LINE,k*16+6,8,2,4);R(c,LINE,k*16+14,20,2,4)}spr(c,"zorro",130,6,2);spr(c,"zorro",300,6,2,true);txt(c,"→",180,22,10);txt(c,"←",260,22,10)});
+  txt(c,"va y viene de pared a pared a 60 px/s × nivel",60,by+112,7,LINE);
+  txt(c,"CEPO en un refugio libre",60,by+150,8);
+  [["aviso 0,8 s: parpadea",true],["cerrado 3,2 s: mata",true]].forEach(([s],j)=>{const x=60+j*190;R(c,SCREEN,x,by+162,170,50);R(c,INK,x,by+162,24,50);R(c,INK,x+146,by+162,24,50);R(c,LINE,x+24,by+162,122,2);R(c,LINE,x+24,by+210,122,2);if(j||true)spr(c,"cepo",x+75,by+176,2);txt(c,s,x,by+232,6)});
+  txt(c,"BELLOTA en un refugio libre",60,by+270,8);
+  R(c,SCREEN,60,by+282,170,50);R(c,INK,60,by+282,24,50);R(c,INK,206,by+282,24,50);R(c,LINE,84,by+282,122,2);R(c,LINE,84,by+330,122,2);spr(c,"bellota",135,by+296,2);
+  txt(c,"dura 6 s (parpadea los 1,5 últimos)",60,by+352,6);txt(c,"+200 al entrar",60,by+370,6);
+  txt(c,"VIDA EXTRA",60,by+412,8);R(c,SCREEN,60,by+424,220,48);otxt(c,"VIDA EXTRA",170,by+456,12,"center",4);txt(c,"5.000 y cada 10.000 · máx. 5 · 1,2 s",290,by+454,6,LINE);
+  // mapa 2
+  txt(c,"MAPA 2 (niveles pares): otro orden de carriles",540,by+44,8);
+  enEscala(c,540,by+58,0.62,()=>campo(c,{mapa:2,t:5,score:3920,nivel:2,vidas:3,tiempo:0.8,refugios:[false,true,false,false,false],jug:{x:176,fila:13},reloj:5,zorro:{x:300,d:-1},cepo:{k:3,on:true},bellota:0}));
+  txt(c,"zorro, cepo y bellota en la escena",540,by+372,7,LINE);
+}
+
+if(N===3){
+  txt(c,"CRUCE · AYUDA «?» (GAME_HELP)",40,44,16);
+  txt(c,"Se abre con el botón «?» o la tecla H. Las filas salen de los datos del juego: iconos de 10×10 a ×3. Las marcadas «B» son de la variante B.",40,70,7);
+  const dx=140,dy=100,dw=1000,dh=720;
+  R(c,SURF,dx,dy,dw,dh);c.strokeStyle=INK;c.lineWidth=3;c.strokeRect(dx+1.5,dy+1.5,dw-3,dh-3);
+  txt(c,"CRUCE: QUÉ HAY EN EL CAMINO",dx+28,dy+40,14);txt(c,"Partida en pausa",dx+dw-28,dy+40,8,LINE,"right");
+  R(c,INK,dx+28,dy+54,dw-56,2);
+  const rows=[["coche","COCHE","−1 VIDA","2 casillas · 48 y 72 px/s · te atropella",1,0],["camion","CAMIÓN","−1 VIDA","3 casillas · 36 y 56 px/s · remolque hueco",1,0],["moto","MOTO","−1 VIDA","1 casilla · 110 px/s · la más rápida",1,0],["tronco","TRONCO","APOYO","4 casillas · te lleva; fuera del campo, te ahogas",0,0],["balsa","BALSA","APOYO","3 casillas · te lleva; fuera del campo, te ahogas",0,0],["losa","LOSA","APOYO","3 casillas · se hunde cada 5,4 s (aviso 0,8 s)",0,0],["refugio","REFUGIO","+50 + TIEMPO","uno lleno no vale otra vez · 5 llenos: +200",0,0],["zorro","ZORRO","−1 VIDA","pasea por la mediana desde el nivel 2",1,1],["cepo","CEPO","−1 VIDA","trampa en un refugio libre; avisa 0,8 s",1,1],["bellota","BELLOTA","+200","bonus en un refugio libre · dura 6 s",0,1]];
+  rows.forEach(([id,n,p,e,neg,b],i)=>{const ry=dy+72+i*44;R(c,SCREEN,dx+28,ry,30,30);spr(c,id,dx+28,ry,3);
+    if(neg){R(c,INK,dx+20,ry,3,30)}
+    txt(c,n,dx+76,ry+21,10);txt(c,p,dx+250,ry+21,10);txt(c,e,dx+470,ry+19,7);
+    if(b){R(c,INK,dx+dw-52,ry+3,22,22);txt(c,"B",dx+dw-41,ry+19,11,SURF,"center")}});
+  const gy=dy+72+10*44+8;R(c,INK,dx+28,gy,dw-56,1);
+  ["Cada fila nueva suma 10; cada refugio, 50 más 10 por segundo que sobra. El tiempo por intento baja con el nivel.","Saltas de casilla en casilla con las flechas o WASD: una pulsación, un salto. El nivel sube al llenar los cinco refugios.","Cada nivel aumenta un 15 % la velocidad del tráfico y del río, hasta el nivel 9. En B, vida extra a 5.000 y cada 10.000."].forEach((s,i)=>txt(c,s,dx+28,gy+24+i*20,7));
+  R(c,INK,dx+dw-268,dy+dh-66,240,44,0);R(c,INK,dx+dw-268,dy+dh-66,240,44);txt(c,"SEGUIR JUGANDO",dx+dw-148,dy+dh-38,10,SURF,"center");
+  txt(c,"Esc, H o el botón cierran; el juego vuelve al estado que tenía.",dx+28,dy+dh-38,7,LINE);
+}
+document.title="listo";
+});
+</script></body></html>

@@ -2,7 +2,7 @@
 
 Lista mantenida por el agente `game-planner`. Marca o mueve líneas a mano si quieres: el agente lo respeta en su próxima ejecución.
 
-Última actualización: 2026-12-01
+Última actualización: 2026-12-06
 
 ## Recomendado ahora
 
@@ -11,7 +11,6 @@ Lista mantenida por el agente `game-planner`. Marca o mueve líneas a mano si qu
 ## Pendientes de decidir
 
 - [ ] **INVASORES** (`invasores`, DISPAROS, coste S–M) · formación que baja y dispara; cañón que se mueve y dispara desde abajo (portado de `invaders(G)`) · sugerido 2026-12-01
-- [ ] **CRUCE** (`cruce`, ARCADE, coste M) · cruzar carriles de tráfico y un río saltando de casilla en casilla hasta los refugios (descripción libre, sin referencia) · sugerido 2026-12-01
 - [ ] **ALUNIZAJE** (`alunizaje`, ARCADE, coste M) · posar un módulo con gravedad, inercia y combustible limitado en plataformas con multiplicador (estilo Lunar Lander, descripción libre) · sugerido 2026-12-01
 - [ ] **RAQUETAS** (`raquetas`, ARCADE, coste S) · pala contra la CPU en modo supervivencia con 3 vidas (estilo Pong, descripción libre; se parece a LADRILLOS) · sugerido 2026-12-01
 - [ ] **ANDAMIOS** (`andamios`, ARCADE, coste L) · subir vigas y escaleras esquivando barriles que ruedan (estilo Donkey Kong, descripción libre; pide propuesta PNG de sprites) · sugerido 2026-12-01
@@ -41,5 +40,6 @@ Lista mantenida por el agente `game-planner`. Marca o mueve líneas a mano si qu
 - [x] **BLOQUES** (`bloques`) · spec 12
 - [x] **LADRILLOS** (`ladrillos`) · spec 13
 - [x] **CULEBRA** (`culebra`) · spec 14
+- [x] **CRUCE** (`cruce`) · spec 23
 
 ## Descartados
