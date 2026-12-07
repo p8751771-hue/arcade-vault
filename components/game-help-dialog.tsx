@@ -44,7 +44,6 @@ function HelpSprite({ sprite }: { sprite: GameHelpItem["sprite"] }) {
       ref={ref}
       width={size}
       height={height}
-      aria-hidden="true"
       className="pixelated block bg-crt-well"
     />
   );
@@ -101,7 +100,13 @@ export function GameHelpDialog({
                   item.negative ? "border-crt-ink" : "border-transparent"
                 }`}
               >
-                <span className="row-span-3 min-[760px]:row-span-1">
+                {/* Sprite decorativo: el nombre está en el texto de al lado.
+                    aria-hidden va en el span y no en el canvas, porque Sonar
+                    (S6825) trata todo <canvas> como enfocable. */}
+                <span
+                  aria-hidden="true"
+                  className="row-span-3 min-[760px]:row-span-1"
+                >
                   <HelpSprite sprite={item.sprite} />
                 </span>
                 <span className="font-pixel text-[10px] text-crt-ink">

@@ -47,8 +47,11 @@ Guía de experiencia de Arcade Vault (proyecto SonarCloud `p8751771-hue_arcade-v
   - `HelpSprite`;
   - el halo del imán;
   - el canvas 3D (el spec 16 exige `aria-hidden`).
-- **Qué hacer:** marcarlo como `falsepositive`. **No "arreglarlo"**: cambiar `aria-hidden` por `aria-label` en #40 duplicó el nombre leído (#125).
-- **Ejemplos:** #74, #77, #61.
+- **Qué hacer:**
+  - **No "arreglarlo" quitando el ocultamiento:** cambiar `aria-hidden` por `aria-label` en #40 duplicó el nombre leído (#125).
+  - **En código nuevo:** pon `aria-hidden="true"` en un contenedor no enfocable (el `<span>` que envuelve el canvas), no en el propio `<canvas>`. Sonar trata todo `<canvas>` como enfocable: con `aria-hidden` en el canvas, el hallazgo vuelve como código nuevo y el Quality Gate del PR falla (mantenibilidad B, lo que pasó en #128).
+  - **En código ya existente que no se toca:** marcar `falsepositive`.
+- **Ejemplos:** #74, #77, #61, PR #128.
 
 ### `typescript:S6845`: `tabIndex` en un elemento no interactivo
 
