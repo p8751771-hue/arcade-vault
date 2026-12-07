@@ -7,7 +7,8 @@ import { login, register } from "@/lib/api";
 
 type AuthTab = "login" | "register";
 
-const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z]{2,})+$/;
+// Lineal (sin solapamientos) y sin restringir los caracteres de cada etiqueta del dominio.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 
 const TAB_BASE =
   "cursor-pointer border-2 px-1.5 py-3.5 font-pixel text-[9px] leading-[1.6]";
@@ -41,7 +42,9 @@ export function AuthForm() {
     e.preventDefault();
     if (pending) return;
     if (!username.trim() || password.length < 4) {
-      setError("Introduce tu usuario y una contraseña de al menos 4 caracteres.");
+      setError(
+        "Introduce tu usuario y una contraseña de al menos 4 caracteres.",
+      );
       return;
     }
     if (isRegister && !EMAIL_PATTERN.test(email)) {
@@ -65,9 +68,7 @@ export function AuthForm() {
       <div className="animate-flicker text-center font-pixel text-xl leading-normal text-crt-ink">
         ARCADE
         <br />
-        <span className="text-crt-ink">
-          VAULT
-        </span>
+        <span className="text-crt-ink">VAULT</span>
       </div>
 
       <div role="tablist" aria-label="Acceso" className="grid grid-cols-2">
@@ -146,10 +147,18 @@ export function AuthForm() {
         <span className="h-px flex-1 bg-crt-line" />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => finish("JUGADOR_GOOGLE")} className={SOCIAL_BUTTON}>
+        <button
+          type="button"
+          onClick={() => finish("JUGADOR_GOOGLE")}
+          className={SOCIAL_BUTTON}
+        >
           Google
         </button>
-        <button type="button" onClick={() => finish("JUGADOR_GITHUB")} className={SOCIAL_BUTTON}>
+        <button
+          type="button"
+          onClick={() => finish("JUGADOR_GITHUB")}
+          className={SOCIAL_BUTTON}
+        >
           GitHub
         </button>
       </div>
