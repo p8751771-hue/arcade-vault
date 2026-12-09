@@ -171,3 +171,13 @@ Guía de experiencia de Arcade Vault (proyecto SonarCloud `p8751771-hue_arcade-v
 - ya están en `.prettierignore`.
 
 Generan 74 de los 81 hallazgos (los 71 que seguían abiertos tras la primera pasada y 3 falsos positivos), incluidos todos los HIGH de seguridad. Deben excluirse del análisis de SonarCloud para que el panel muestre solo lo que importa.
+
+Se excluyeron en el PR #129. Desde el spec 24 la exclusión vive en `sonar-project.properties` (`sonar.exclusions=references/**,specs/**`); `.sonarcloud.properties` ya no existe.
+
+## Análisis en CI y quality gate bloqueante (spec 24)
+
+- El análisis automático de SonarCloud está desactivado. Analiza `.github/workflows/sonarcloud.yml` (Action oficial `SonarSource/sonarqube-scan-action`, fijada por SHA) en cada PR a `main` y en cada push a `main`. El token es el secreto `SONAR_TOKEN` del repositorio de GitHub.
+- La quality gate es la "Sonar way" por defecto, sobre el código nuevo. Con `sonar.qualitygate.wait=true`, el job `SonarCloud` falla si no pasa.
+- `SonarCloud` es un check obligatorio de la protección de `main`, que también se aplica a los administradores. Un PR con la gate en rojo no se puede mergear.
+- **Si la gate falla por un falso positivo:** se valida con estos criterios, se marca en Sonar con `/scan-sonarqube` (`falsepositive` o `accept`, con su motivo), se vuelve a lanzar el job y la protección no se salta.
+- **Si la gate falla por un hallazgo real:** se arregla en la misma rama del PR.
