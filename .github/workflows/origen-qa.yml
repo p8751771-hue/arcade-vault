@@ -1,0 +1,28 @@
+# A `main` solo se llega desde `qa` (spec 27). GitHub no tiene una regla nativa
+# de rama de origen: este job falla si un PR a `main` no sale de `qa`, y su
+# nombre ("Origen qa") es un check obligatorio de `main`.
+name: Origen qa
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  origen:
+    name: Origen qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Comprobar la rama de origen
+        env:
+          # Por variable de entorno, nunca interpolado en el script.
+          ORIGEN: ${{ github.head_ref }}
+        run: |
+          if [ "$ORIGEN" = "qa" ]; then
+            echo "Origen qa: el PR sale de qa."
+            exit 0
+          fi
+          echo "::error::A main solo se llega desde qa. Este PR sale de '$ORIGEN': ábrelo contra qa (gh pr create --base qa) y, cuando esté en qa, abre el PR qa → main."
+          exit 1
