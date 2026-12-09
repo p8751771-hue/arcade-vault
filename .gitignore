@@ -48,3 +48,6 @@ next-env.d.ts
 
 # Memoria local de los subagentes (memory: local)
 .claude/agent-memory-local/
+
+# Resultados de Playwright (spec 25)
+/e2e/resultados/

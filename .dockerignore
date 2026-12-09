@@ -1,0 +1,10 @@
+# Spec 25: lo que nunca entra en el contexto de build de la imagen local.
+node_modules
+.next
+.env*
+references/
+specs/
+.agents/
+.claude/
+e2e/resultados/
+.git
