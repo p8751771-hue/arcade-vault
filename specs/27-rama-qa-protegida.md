@@ -1,6 +1,6 @@
 # SPEC 27 — Rama `qa` protegida: e2e en los PR y a `main` solo desde `qa`
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 24, SPEC 25
 > **Fecha:** 2026-12-09
 > **Objetivo:** Que todo cambio pase por una rama `qa` protegida, donde cada PR ejecuta el humo e2e del spec 25 y SonarCloud, y que `main` solo acepte PR desde `qa`, sin ejecutar el e2e en los push a `main`.
@@ -121,20 +121,20 @@ La rama `spec-27-rama-qa-protegida` sale de `main` **después** de mergear el PR
 
 ## Criterios de aceptación
 
-- [ ] Existe la rama `qa` y nace del `main` que contiene los specs 25 y 27.
-- [ ] `e2e.yml` solo tiene el disparador `pull_request` (bases `qa` y `main`), sin `push`.
-- [ ] Con el valor por defecto de `VIDEO` (`on`), cada escenario del humo tiene su vídeo `.webm`, tanto si pasa como si falla, y se ve en el informe HTML, en local y en el artefacto de CI. Con `VIDEO=off` no se graba.
-- [ ] `origen-qa.yml` se dispara solo en PR a `main`, y su job se llama `Origen qa`.
-- [ ] `sonarcloud.yml` analiza los PR a `qa` y a `main`, y los push a `main`.
-- [ ] En un PR a `qa`, los checks `SonarCloud` y `e2e` son obligatorios, y el artefacto `e2e-resultados` contiene el informe HTML.
-- [ ] Un PR a `main` desde una rama que no es `qa` queda bloqueado por `Origen qa`, también para administradores.
-- [ ] Un PR `qa → main` con los tres checks en verde se puede mergear solo con merge commit (squash y rebase no aparecen).
-- [ ] Un push directo a `qa` o a `main` es rechazado.
-- [ ] En un push a `main` solo corre `SonarCloud`; `e2e` no aparece.
-- [ ] Los logs del job `e2e` no muestran la URL ni la clave de Supabase (enmascaradas).
-- [ ] `main` sigue siendo la rama por defecto del repo.
-- [ ] `CLAUDE.md`, `spec-impl-game/SKILL.md`, `scan-sonarqube.md`, `docs/sonarqube-criterios.md` y `docs/entorno-docker.md` (también `VIDEO`) describen el flujo `spec-NN-*` → `qa` → `main`.
-- [ ] El PR `docs: spec 27 implementado` llega a `main` pasando por `qa`.
+- [x] Existe la rama `qa` y nace del `main` que contiene los specs 25 y 27. _(2026-12-09: creada en `b3be640`, el merge del PR #135.)_
+- [x] `e2e.yml` solo tiene el disparador `pull_request` (bases `qa` y `main`), sin `push`.
+- [x] Con el valor por defecto de `VIDEO` (`on`), cada escenario del humo tiene su vídeo `.webm`, tanto si pasa como si falla, y se ve en el informe HTML, en local y en el artefacto de CI. Con `VIDEO=off` no se graba. _(22 vídeos en local y en el artefacto del PR #135; el escenario que solo cuenta juegos no abre página. Un fallo forzado también deja vídeo; `off` deja 0.)_
+- [x] `origen-qa.yml` se dispara solo en PR a `main`, y su job se llama `Origen qa`.
+- [x] `sonarcloud.yml` analiza los PR a `qa` y a `main`, y los push a `main`.
+- [ ] En un PR a `qa`, los checks `SonarCloud` y `e2e` son obligatorios, y el artefacto `e2e-resultados` contiene el informe HTML. _(Protección de `qa` aplicada; se comprueba en el PR de este commit.)_
+- [x] Un PR a `main` desde una rama que no es `qa` queda bloqueado por `Origen qa`, también para administradores. _(`Origen qa` falló en el PR #135, y la protección de `main` lo exige con `enforce_admins`.)_
+- [ ] Un PR `qa → main` con los tres checks en verde se puede mergear solo con merge commit (squash y rebase no aparecen). _(Se comprueba en el PR `qa → main` de este commit.)_
+- [x] Un push directo a `qa` o a `main` es rechazado. _(GH013 en las dos ramas.)_
+- [x] En un push a `main` solo corre `SonarCloud`; `e2e` no aparece. _(Push de `b3be640`.)_
+- [x] Los logs del job `e2e` no muestran la URL ni la clave de Supabase (enmascaradas).
+- [x] `main` sigue siendo la rama por defecto del repo.
+- [x] `CLAUDE.md`, `spec-impl-game/SKILL.md`, `scan-sonarqube.md`, `docs/sonarqube-criterios.md` y `docs/entorno-docker.md` (también `VIDEO`) describen el flujo `spec-NN-*` → `qa` → `main`.
+- [ ] El PR `docs: spec 27 implementado` llega a `main` pasando por `qa`. _(Es el propio recorrido de este commit.)_
 
 ---
 
