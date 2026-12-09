@@ -1,0 +1,58 @@
+# Humo e2e en CI (spec 27). Construye el entorno Docker del spec 25 y ejecuta
+# `e2e/humo.spec.ts` con Playwright. Solo en los PR a `qa` y a `main`: nunca en
+# push. El nombre del job ("e2e") es un check obligatorio de `qa` y de `main`.
+name: e2e
+
+on:
+  pull_request:
+    branches: [qa, main]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Compose las interpola como argumentos de build de `web` (spec 25). Son
+      # públicas por diseño; como secrets, GitHub las enmascara en los logs.
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Construir web y e2e
+        run: docker compose --profile e2e build web e2e
+
+      - name: Levantar web
+        run: |
+          docker compose up -d web
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://localhost:3000/; then exit 0; fi
+            sleep 2
+          done
+          echo "web no responde en http://localhost:3000" >&2
+          docker compose logs web
+          exit 1
+
+      - name: Humo
+        run: |
+          mkdir -p e2e/resultados
+          # El contenedor corre como pwuser (uid 1001): la carpeta es suya.
+          sudo chown 1001:1001 e2e/resultados
+          docker compose --profile e2e run --rm e2e
+
+      - name: Subir resultados
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-resultados
+          path: e2e/resultados/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Parar el entorno
+        if: always()
+        run: docker compose --profile e2e down
