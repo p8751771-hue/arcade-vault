@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Arcade Vault is a platform for playing games online and competing for the highest score. Every feature was built from a spec in `specs/NN-slug.md` (01–14 and 16–24 implemented, 15 is a draft; read the spec of the area you touch for its decisions). Games and scores live in Supabase; five games are playable (`asteroides`, `bloques`, `ladrillos`, `culebra`, and `cruce` from spec 23, a game-jam proposal: square 480 × 480 field without `resize`, data and help in `lib/arcade/cruce-datos.ts`), on phones and tablets too through a touch gamepad (spec 20, `TOUCH_PADS`); auth is still simulated. Talk to the user in Spanish.
+Arcade Vault is a platform for playing games online and competing for the highest score. Every feature was built from a spec in `specs/NN-slug.md` (01–14 and 16–25 implemented, 15 is a draft; read the spec of the area you touch for its decisions). Games and scores live in Supabase; five games are playable (`asteroides`, `bloques`, `ladrillos`, `culebra`, and `cruce` from spec 23, a game-jam proposal: square 480 × 480 field without `resize`, data and help in `lib/arcade/cruce-datos.ts`), on phones and tablets too through a touch gamepad (spec 20, `TOUCH_PADS`); auth is still simulated. Talk to the user in Spanish.
 
 Detail that only matters for some files lives in `.claude/rules/` and loads when you work with them: `juegos.md` (engine, cabin, fullscreen, magnet, game testing), `supabase.md`, `contacto.md`, `fuentes-citadas.md` (Historia and magnet texts).
 
@@ -12,7 +12,9 @@ The visual source of truth is `references/Arcade Vault.dc.html` (plus `games.js`
 
 ## Commands
 
-`npx tsc --noEmit` type-checks (no script). There is no test runner (Playwright e2e for the contact email service is a future spec).
+`npx tsc --noEmit` type-checks (no script). Playwright (`e2e/`, `playwright.config.ts`) runs a read-only smoke test (`e2e/humo.spec.ts`: pages, the five games, 404s) against `BASE_URL` (default `http://localhost:3000`); there are no unit tests, and the e2e for the contact email service is a future spec.
+
+**Docker test environment** (spec 25, `docs/entorno-docker.md`): `Dockerfile` (multistage `deps` → `build` → `runner` standalone, plus `e2e`) and `docker-compose.yml`. `docker compose up -d --build web` serves the production build at `http://localhost:3000` against the current Supabase; `docker compose --profile e2e run --rm e2e` runs the smoke test and `docker compose --profile e2e up -d informe` serves its report at `http://localhost:3001`. `web` and `next dev` share port 3000 and are mutually exclusive: check the port is free first and never stop the user's `next dev`. Only the two `NEXT_PUBLIC_SUPABASE_*` reach the image as build args; never `env_file: .env` (it holds `DB_PASS`, `SONAR_TOKEN`, `RESEND_API_KEY`). Ports are published with an explicit `127.0.0.1` (Docker Desktop ignores the daemon's `ip`), and every `FROM` is pinned by tag and digest; the Playwright image tag must match `@playwright/test`. There is no local Supabase (removed in spec 25: its CLI publishes on all interfaces).
 
 Node is pinned to **26.13.1** in `.nvmrc` and `engines`, installed with nvm. Claude's shell does not load `~/.bashrc`, so without nvm it falls back to the apt Node 22: prefix commands with `source ~/.nvm/nvm.sh && nvm use >/dev/null &&`.
 

@@ -1,0 +1,53 @@
+# Spec 25: entorno local de pruebas. Usa el Supabase actual: solo las dos
+# NEXT_PUBLIC_SUPABASE_* de `.env`, interpoladas como argumentos de build.
+# Nunca `env_file: .env` (metería DB_PASS, SONAR_TOKEN y RESEND_API_KEY).
+# Un servicio por pieza, sin réplicas ni escalado.
+services:
+  web:
+    build:
+      context: .
+      target: runner
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?falta en .env}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?falta en .env}
+    environment:
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+    # http://localhost:3000, el mismo puerto que `next dev`: son excluyentes.
+    # La IP explícita hace que Docker Desktop publique solo en localhost.
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # Ejecuta el humo de Playwright contra `web` y termina:
+  #   docker compose --profile e2e run --rm e2e
+  e2e:
+    build:
+      context: .
+      target: e2e
+    profiles: ["e2e"]
+    depends_on: [web]
+    environment:
+      BASE_URL: "http://web:3000"
+    volumes:
+      - ./e2e/resultados:/app/e2e/resultados
+
+  # Sirve el informe HTML del último humo en http://localhost:3001:
+  #   docker compose --profile e2e up -d informe
+  informe:
+    build:
+      context: .
+      target: e2e
+    profiles: ["e2e"]
+    command:
+      - npx
+      - playwright
+      - show-report
+      - e2e/resultados/informe
+      - --host
+      - 0.0.0.0
+      - --port
+      - "3001"
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - ./e2e/resultados:/app/e2e/resultados:ro

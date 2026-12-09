@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Archivos de referencia de diseño (no son código de la app).
     "references/**",
+    // Informes y trazas que genera Playwright (spec 25).
+    "e2e/resultados/**",
   ]),
 ]);
 
