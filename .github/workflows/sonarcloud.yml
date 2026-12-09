@@ -1,13 +1,15 @@
 # Análisis de SonarCloud en CI (spec 24). La configuración vive en
 # sonar-project.properties; el job falla si la quality gate no pasa, y su nombre
-# ("SonarCloud") es el check obligatorio de la protección de main.
+# ("SonarCloud") es el check obligatorio de la protección de main y, desde el
+# spec 27, también de qa. El push a main no es una prueba: es la línea base con
+# la que Sonar calcula el "código nuevo" de cada PR.
 name: SonarCloud
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [qa, main]
 
 permissions:
   contents: read
