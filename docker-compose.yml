@@ -28,6 +28,8 @@ services:
     depends_on: [web]
     environment:
       BASE_URL: "http://web:3000"
+      # Spec 27: vídeo de cada escenario (on | retain-on-failure | off).
+      VIDEO: ${VIDEO:-on}
     volumes:
       - ./e2e/resultados:/app/e2e/resultados
 
