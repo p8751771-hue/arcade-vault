@@ -33,9 +33,10 @@ El trabajo se parte en tres specs:
   - `e2e`: la imagen oficial `mcr.microsoft.com/playwright:v<x.y.z>-noble` por digest, con la misma versión que `@playwright/test`, más las dependencias de `deps`, `playwright.config.ts` y `e2e/`.
 - `next.config.ts`: `output: "standalone"`.
 - `.dockerignore`: excluye `node_modules`, `.next`, `.env*`, `references/`, `specs/`, `.agents/`, `.claude/`, `e2e/resultados/` y `.git`.
-- **`docker-compose.yml` en la raíz** con dos servicios, una réplica cada uno y sin `replicas` ni `scale`:
-  - `web`: target `runner`, `PORT=3100`, `HOSTNAME=0.0.0.0` dentro del contenedor y `ports: ["127.0.0.1:3100:3100"]`. Con la IP escrita en el propio puerto, Docker Desktop publica solo en localhost (comprobado el 2026-12-09). Va en el 3100 para no chocar nunca con un `next dev` en el 3000.
-  - `e2e`: target `e2e`, `profiles: ["e2e"]`, `BASE_URL=http://web:3100` (red interna de Compose), `depends_on: web` y `e2e/resultados/` montado como volumen.
+- **`docker-compose.yml` en la raíz** con tres servicios, una réplica cada uno y sin `replicas` ni `scale`:
+  - `web`: target `runner`, `PORT=3000`, `HOSTNAME=0.0.0.0` dentro del contenedor y `ports: ["127.0.0.1:3000:3000"]`: el sitio en `http://localhost:3000`. Con la IP escrita en el propio puerto, Docker Desktop publica solo en localhost (comprobado el 2026-12-09). Ocupa el mismo puerto que `next dev`: los dos son excluyentes (ver Decisiones).
+  - `e2e`: target `e2e`, `profiles: ["e2e"]`, `BASE_URL=http://web:3000` (red interna de Compose), `depends_on: web` y `e2e/resultados/` montado como volumen. Ejecuta las pruebas y termina.
+  - `informe`: target `e2e`, `profiles: ["e2e"]`, sirve el informe HTML del último humo con `npx playwright show-report e2e/resultados/informe --host 0.0.0.0 --port 3001`, `ports: ["127.0.0.1:3001:3001"]` y `e2e/resultados/` montado en solo lectura: el informe en `http://localhost:3001`.
   - Solo las dos variables `NEXT_PUBLIC_SUPABASE_*` llegan a la imagen, como `build.args` interpolados (`${NEXT_PUBLIC_SUPABASE_URL}`) desde el `.env` de la raíz, que Compose lee solo para interpolar. **Nunca `env_file: .env`**: metería en los contenedores `DB_PASS`, `SONAR_TOKEN` y `RESEND_API_KEY`.
 - `.gitignore` añade `/e2e/resultados/`.
 - **Proyecto Playwright:**
@@ -76,14 +77,20 @@ services:
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
-    environment: { PORT: "3100", HOSTNAME: "0.0.0.0" }
-    ports: ["127.0.0.1:3100:3100"]
+    environment: { PORT: "3000", HOSTNAME: "0.0.0.0" }
+    ports: ["127.0.0.1:3000:3000"]
   e2e:
     build: { context: ., target: e2e }
     profiles: ["e2e"]
     depends_on: [web]
-    environment: { BASE_URL: "http://web:3100" }
+    environment: { BASE_URL: "http://web:3000" }
     volumes: ["./e2e/resultados:/app/e2e/resultados"]
+  informe:
+    build: { context: ., target: e2e }
+    profiles: ["e2e"]
+    command: ["npx", "playwright", "show-report", "e2e/resultados/informe", "--host", "0.0.0.0", "--port", "3001"]
+    ports: ["127.0.0.1:3001:3001"]
+    volumes: ["./e2e/resultados:/app/e2e/resultados:ro"]
 ```
 
 ---
@@ -91,9 +98,9 @@ services:
 ## Plan de implementación
 
 1. **Standalone.** `output: "standalone"` en `next.config.ts`, leyendo antes `node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md`. Prueba: `next build` (sin `next dev` en marcha) genera `.next/standalone/server.js`, y `npx tsc --noEmit` pasa.
-2. **Dockerfile `deps` → `build` → `runner`, `.dockerignore`, `docker-compose.yml` (servicio `web`) y `.gitignore`.** Prueba: `docker compose up -d --build web` sirve `http://127.0.0.1:3100` con los juegos del Supabase actual, `ss -ltn` muestra el 3100 solo en `127.0.0.1`, y `docker compose exec web id -u` no es 0.
-3. **Playwright.** `@playwright/test`, `playwright.config.ts` y `e2e/humo.spec.ts`. Prueba local: `BASE_URL=http://127.0.0.1:3100 npx playwright test` pasa.
-4. **Etapa `e2e` y servicio `e2e`.** Prueba: `docker compose --profile e2e run --rm e2e` pasa y deja el informe en `e2e/resultados/`.
+2. **Dockerfile `deps` → `build` → `runner`, `.dockerignore`, `docker-compose.yml` (servicio `web`) y `.gitignore`.** Prueba: `docker compose up -d --build web` sirve `http://localhost:3000` con los juegos del Supabase actual, `ss -ltn` muestra el 3000 solo en `127.0.0.1`, y `docker compose exec web id -u` no es 0.
+3. **Playwright.** `@playwright/test`, `playwright.config.ts` y `e2e/humo.spec.ts`. Prueba local: `BASE_URL=http://localhost:3000 npx playwright test` pasa.
+4. **Etapa `e2e`, servicio `e2e` y servicio `informe`.** Prueba: `docker compose --profile e2e run --rm e2e` pasa y deja el informe en `e2e/resultados/`, y `docker compose --profile e2e up -d informe` lo sirve en `http://localhost:3001`.
 5. **Documentación.** `docs/entorno-docker.md` y `CLAUDE.md`.
 
 ---
@@ -106,11 +113,13 @@ services:
 - [ ] El `Dockerfile` tiene las etapas `deps`, `build`, `runner` y `e2e`, y cada `FROM` lleva tag y `@sha256:`.
 - [ ] La etapa `runner` corre como usuario no root y no contiene `node_modules` completo, solo lo que copia `.next/standalone`.
 - [ ] La versión de la imagen de Playwright coincide con la de `@playwright/test` en `package.json`.
-- [ ] `docker compose up -d web` sirve el sitio en `http://127.0.0.1:3100`, `ss -ltn` muestra el 3100 solo en `127.0.0.1`, y un `next dev` en el 3000 puede seguir corriendo a la vez.
-- [ ] `/juegos/cruce` en `127.0.0.1:3100` muestra su ranking sin "NO SE PUDO CARGAR".
+- [ ] `docker compose up -d web` sirve el sitio en `http://localhost:3000`, y `ss -ltn` muestra el 3000 solo en `127.0.0.1`.
+- [ ] `docker compose --profile e2e up -d informe` sirve el informe del último humo en `http://localhost:3001`, y `ss -ltn` muestra el 3001 solo en `127.0.0.1`.
+- [ ] `docs/entorno-docker.md` dice que `web` y `next dev` son excluyentes y cómo comprobar que el 3000 está libre antes de levantar `web`.
+- [ ] `/juegos/cruce` en `http://localhost:3000` muestra su ranking sin "NO SE PUDO CARGAR".
 - [ ] `docker compose --profile e2e run --rm e2e` pasa todo `e2e/humo.spec.ts` y deja un informe HTML en `e2e/resultados/`.
 - [ ] Tras el humo, `scores` no tiene filas nuevas.
-- [ ] `docker-compose.yml` tiene exactamente dos servicios, sin `replicas` ni `scale`.
+- [ ] `docker-compose.yml` tiene exactamente tres servicios (`web`, `e2e`, `informe`), sin `replicas` ni `scale`.
 - [ ] `e2e/resultados/` está ignorado por git.
 - [ ] `npx tsc --noEmit` pasa, `next dev` sigue funcionando como antes y el PR pasa la quality gate de SonarCloud.
 - [ ] `docs/entorno-docker.md` permite levantar y parar el entorno desde cero.
@@ -127,10 +136,11 @@ services:
   - Se borraron sus contenedores, volúmenes e imágenes y se retiró la regla de ufw.
 - **Sí:** el humo solo lee. Las pruebas van contra datos reales y no escriben en `scores` (regla de `CLAUDE.md`; si un spec futuro necesita escribir, usará `USUARIO-TEST`).
 - **Sí:** pasar a la imagen solo las dos `NEXT_PUBLIC_SUPABASE_*`, como `build.args` interpolados. **No:** `env_file: .env`, que metería `DB_PASS`, `SONAR_TOKEN` y `RESEND_API_KEY` en el contenedor.
-- **Sí:** `ports: ["127.0.0.1:3100:3100"]` con la IP explícita, que Docker Desktop sí respeta. **No:** `network_mode: host`, que en Docker Desktop exige activar "Enable host networking" y ya no hace falta sin un Supabase local.
-- **Sí:** `e2e` llega a `web` por la red interna de Compose (`http://web:3100`). El navegador habla con Supabase directamente por su URL pública, igual que en producción.
+- **Sí:** `ports: ["127.0.0.1:3000:3000"]` y `["127.0.0.1:3001:3001"]` con la IP explícita, que Docker Desktop sí respeta. **No:** `network_mode: host`, que en Docker Desktop exige activar "Enable host networking" y ya no hace falta sin un Supabase local.
+- **Sí:** `e2e` llega a `web` por la red interna de Compose (`http://web:3000`). El navegador habla con Supabase directamente por su URL pública, igual que en producción.
 - **Sí:** multistage `deps` → `build` → `runner` standalone, sin root, más una etapa `e2e` en el mismo `Dockerfile`, para que Playwright reutilice las dependencias.
-- **Sí:** `web` en el puerto 3100. **No:** el 3000. Así nunca choca con el `next dev` de la persona, y la regla de no ejecutar `next build` con `next dev` en marcha no aplica dentro del contenedor.
+- **Sí:** `web` en el 3000 (`http://localhost:3000`) y el informe de Playwright en el 3001 (`http://localhost:3001`), a petición de la persona (2026-12-09). `web` y `next dev` son **excluyentes**: antes de levantar `web` se comprueba que el 3000 está libre y, si lo ocupa un `next dev`, se avisa sin pararlo. Dentro del contenedor no aplica la regla de no ejecutar `next build` con `next dev` en marcha, porque construye en su propia copia. **No:** el 3100 de la primera versión. **No:** un puerto configurable (`WEB_PORT`).
+- **Sí:** el servicio `informe` sirve con `playwright show-report` el informe HTML que deja `e2e`. **No:** el UI mode de Playwright (`--ui`), pensado para escribir pruebas y no para revisar resultados.
 - **Sí:** Playwright como runner del navegador. En el 26 mide también los FPS. **No:** k6 browser, porque habría dos navegadores que mantener.
 - **No:** Playwright ni Docker en CI por ahora.
 

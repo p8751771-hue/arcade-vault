@@ -11,8 +11,9 @@ services:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?falta en .env}
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?falta en .env}
     environment:
-      PORT: "3100"
+      PORT: "3000"
       HOSTNAME: "0.0.0.0"
+    # http://localhost:3000, el mismo puerto que `next dev`: son excluyentes.
     # La IP explícita hace que Docker Desktop publique solo en localhost.
     ports:
-      - "127.0.0.1:3100:3100"
+      - "127.0.0.1:3000:3000"

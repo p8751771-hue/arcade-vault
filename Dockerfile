@@ -33,12 +33,12 @@ FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a0292
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3100 \
+    PORT=3000 \
     HOSTNAME=0.0.0.0
 # `server.js` no sirve `public/` ni `.next/static` salvo que estén a su lado.
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 USER node
-EXPOSE 3100
+EXPOSE 3000
 CMD ["node", "server.js"]
