@@ -36,6 +36,10 @@ GitHub no tiene una regla nativa de "solo se puede mergear desde la rama X". Por
   - Sube `e2e/resultados/` como artefacto `e2e-resultados` (14 días), también cuando falla.
   - Termina con `docker compose --profile e2e down`.
   - `permissions: contents: read`, y las Actions fijadas por SHA, como en `sonarcloud.yml`.
+- **Vídeo de los escenarios** (ampliación pedida por la persona durante la implementación):
+  - `playwright.config.ts` lee `VIDEO` (`on`, `retain-on-failure` u `off`; por defecto `on`) y graba en `.webm` cada escenario, pase o falle.
+  - `docker-compose.yml` pasa `VIDEO: ${VIDEO:-on}` al servicio `e2e`. Así `VIDEO=off docker compose --profile e2e run --rm e2e` lo apaga en local.
+  - Cada vídeo se ve dentro de su escenario en el informe HTML (`http://localhost:3001` en local; el artefacto `e2e-resultados` en CI).
 - **Workflow nuevo `.github/workflows/origen-qa.yml`**, job `Origen qa`:
   - Se dispara en `pull_request` con rama base `main`.
   - Falla si `github.head_ref` no es `qa`, con un mensaje que explica el flujo.
@@ -62,7 +66,7 @@ GitHub no tiene una regla nativa de "solo se puede mergear desde la rama X". Por
   - `.claude/skills/spec-impl-game/SKILL.md` ("Qué hacer ahora").
   - `.claude/agents/scan-sonarqube.md`: las ramas `fix-sonar-*` salen de `qa` y su PR va con `--base qa`.
   - `docs/sonarqube-criterios.md`: Sonar en los PR a `qa` y obligatorio en las dos ramas.
-  - `docs/entorno-docker.md`: el humo también corre en CI, y cómo descargar el artefacto.
+  - `docs/entorno-docker.md`: el humo también corre en CI, cómo descargar el artefacto y el parámetro `VIDEO`.
 
 **Fuera de alcance (para specs futuros):**
 
@@ -106,11 +110,12 @@ La rama `spec-27-rama-qa-protegida` sale de `main` **después** de mergear el PR
 
 1. **Secrets.** `gh secret set` de las dos `NEXT_PUBLIC_SUPABASE_*` leyendo `.env`, sin imprimirlas. Prueba: `gh secret list` las muestra.
 2. **Workflow `e2e`.** `.github/workflows/e2e.yml`. Prueba: al abrir el PR de este spec a `main`, el job `e2e` pasa y deja el artefacto `e2e-resultados`.
-3. **Workflow `Origen qa`.** `.github/workflows/origen-qa.yml`. Prueba: en el PR de este spec, que sale de `spec-27-…` y no de `qa`, el job falla con su mensaje. Es lo esperado: todavía no es obligatorio.
-4. **Sonar en `qa`.** `sonarcloud.yml` con `pull_request` a `qa`. Prueba: `SonarCloud` sigue pasando en el PR.
-5. **Documentación.** `CLAUDE.md`, `spec-impl-game/SKILL.md`, `scan-sonarqube.md`, `docs/sonarqube-criterios.md` y `docs/entorno-docker.md`.
-6. **Tras mergear este PR en `main`** (lo hace la persona): crear `qa` desde `main` (`gh api … git/refs`), aplicar su protección y su ruleset, y cambiar la protección y el ruleset de `main`. Prueba: `gh api …/branches/qa/protection` y `…/branches/main/protection` devuelven lo de "Alcance".
-7. **Primer paso por el flujo.** El commit `docs: spec 27 implementado` va en una rama a `qa` y luego `qa → main`. Prueba: los checks corren en los dos PR y se pueden mergear.
+3. **Vídeo de los escenarios.** Parámetro `VIDEO` en `playwright.config.ts` y en el servicio `e2e` de `docker-compose.yml`. Prueba: con el valor por defecto, cada escenario del humo, pase o falle, deja su `.webm` y el informe HTML lo muestra; con `VIDEO=off` no hay vídeos.
+4. **Workflow `Origen qa`.** `.github/workflows/origen-qa.yml`. Prueba: en el PR de este spec, que sale de `spec-27-…` y no de `qa`, el job falla con su mensaje. Es lo esperado: todavía no es obligatorio.
+5. **Sonar en `qa`.** `sonarcloud.yml` con `pull_request` a `qa`. Prueba: `SonarCloud` sigue pasando en el PR.
+6. **Documentación.** `CLAUDE.md`, `spec-impl-game/SKILL.md`, `scan-sonarqube.md`, `docs/sonarqube-criterios.md` y `docs/entorno-docker.md`.
+7. **Tras mergear este PR en `main`** (lo hace la persona): crear `qa` desde `main` (`gh api … git/refs`), aplicar su protección y su ruleset, y cambiar la protección y el ruleset de `main`. Prueba: `gh api …/branches/qa/protection` y `…/branches/main/protection` devuelven lo de "Alcance".
+8. **Primer paso por el flujo.** El commit `docs: spec 27 implementado` va en una rama a `qa` y luego `qa → main`. Prueba: los checks corren en los dos PR y se pueden mergear.
 
 ---
 
@@ -118,6 +123,7 @@ La rama `spec-27-rama-qa-protegida` sale de `main` **después** de mergear el PR
 
 - [ ] Existe la rama `qa` y nace del `main` que contiene los specs 25 y 27.
 - [ ] `e2e.yml` solo tiene el disparador `pull_request` (bases `qa` y `main`), sin `push`.
+- [ ] Con el valor por defecto de `VIDEO` (`on`), cada escenario del humo tiene su vídeo `.webm`, tanto si pasa como si falla, y se ve en el informe HTML, en local y en el artefacto de CI. Con `VIDEO=off` no se graba.
 - [ ] `origen-qa.yml` se dispara solo en PR a `main`, y su job se llama `Origen qa`.
 - [ ] `sonarcloud.yml` analiza los PR a `qa` y a `main`, y los push a `main`.
 - [ ] En un PR a `qa`, los checks `SonarCloud` y `e2e` son obligatorios, y el artefacto `e2e-resultados` contiene el informe HTML.
@@ -127,7 +133,7 @@ La rama `spec-27-rama-qa-protegida` sale de `main` **después** de mergear el PR
 - [ ] En un push a `main` solo corre `SonarCloud`; `e2e` no aparece.
 - [ ] Los logs del job `e2e` no muestran la URL ni la clave de Supabase (enmascaradas).
 - [ ] `main` sigue siendo la rama por defecto del repo.
-- [ ] `CLAUDE.md`, `spec-impl-game/SKILL.md`, `scan-sonarqube.md`, `docs/sonarqube-criterios.md` y `docs/entorno-docker.md` describen el flujo `spec-NN-*` → `qa` → `main`.
+- [ ] `CLAUDE.md`, `spec-impl-game/SKILL.md`, `scan-sonarqube.md`, `docs/sonarqube-criterios.md` y `docs/entorno-docker.md` (también `VIDEO`) describen el flujo `spec-NN-*` → `qa` → `main`.
 - [ ] El PR `docs: spec 27 implementado` llega a `main` pasando por `qa`.
 
 ---
@@ -142,6 +148,7 @@ La rama `spec-27-rama-qa-protegida` sale de `main` **después** de mergear el PR
 - **Sí:** las claves en Actions secrets, para que se enmascaren en los logs aunque sean públicas por diseño. **No:** Actions variables.
 - **Sí:** solo merge commit en `qa` y en `main`, con los rulesets. **No:** squash o rebase, que harían divergir `qa` y `main`.
 - **Sí:** en CI solo el humo, con artefacto de 14 días. **No:** la medición del spec 26, cuyos FPS en runners compartidos no se pueden comparar.
+- **Sí:** grabar en vídeo todos los escenarios, también los que pasan, con el parámetro `VIDEO` (por defecto `on`). Lo pidió la persona durante la implementación y se añadió a este spec en vez de abrir otro, porque va ligado al artefacto del paso 2. **No:** solo `retain-on-failure`, que no deja ver los que pasan. **No:** apagado por defecto.
 - **Sí:** el arranque con 25 y 27 directo a `main`, y después crear `qa`. **No:** crear `qa` antes, porque el e2e fallaría en todos los PR mientras `main` no tenga el entorno Docker.
 
 ---
@@ -151,8 +158,8 @@ La rama `spec-27-rama-qa-protegida` sale de `main` **después** de mergear el PR
 | Riesgo | Mitigación |
 | ------ | ---------- |
 | El e2e de CI depende del Supabase real: si se cae, todos los PR fallan | Es lo esperado: el humo dice "NO SE PUDO CARGAR". Se vuelve a lanzar el job cuando vuelva. No hay datos de respaldo (regla del proyecto). |
-| El job `Origen qa` sale en rojo en el propio PR de este spec | Esperado y documentado en el paso 3: aún no es obligatorio. |
-| Un check obligatorio con un nombre mal escrito bloquea todo | El paso 6 se comprueba con `gh api …/protection`, y los nombres salen de los jobs que ya corrieron en el PR del paso 2. |
+| El job `Origen qa` sale en rojo en el propio PR de este spec | Esperado y documentado en el paso 4: aún no es obligatorio. |
+| Un check obligatorio con un nombre mal escrito bloquea todo | El paso 7 se comprueba con `gh api …/protection`, y los nombres salen de los jobs que ya corrieron en el PR del paso 2. |
 | El build del e2e tarda y alarga cada PR | Solo el humo (unos 2–3 minutos). La medición sigue en local. |
 | Los specs 25 y 27 entran en `main` sin pasar por `qa` | Es el arranque decidido. Son los dos últimos que lo hacen. |
 
