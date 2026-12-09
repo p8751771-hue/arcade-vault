@@ -176,9 +176,9 @@ Se excluyeron en el PR #129. Desde el spec 24 la exclusión vive en `sonar-proje
 
 ## Análisis en CI y quality gate bloqueante (spec 24)
 
-- El análisis automático de SonarCloud está desactivado. Analiza `.github/workflows/sonarcloud.yml` (Action oficial `SonarSource/sonarqube-scan-action`, fijada por SHA) en cada PR a `main` y en cada push a `main`. El token es el secreto `SONAR_TOKEN` del repositorio de GitHub.
+- El análisis automático de SonarCloud está desactivado. Analiza `.github/workflows/sonarcloud.yml` (Action oficial `SonarSource/sonarqube-scan-action`, fijada por SHA) en cada PR a `qa` o a `main` y en cada push a `main` (spec 27; el push a `main` no es una prueba, sino la línea base con la que Sonar calcula el "código nuevo"). El token es el secreto `SONAR_TOKEN` del repositorio de GitHub.
 - La quality gate es la "Sonar way" por defecto, sobre el código nuevo. Con `sonar.qualitygate.wait=true`, el job `SonarCloud` falla si no pasa.
 - **Cobertura:** la "Sonar way" exige un 80 % de cobertura en el código nuevo, pero ignora esa condición cuando hay menos de 20 líneas nuevas. Como no hay tests, `sonar.coverage.exclusions=**/*` deja todo el código fuera del cálculo; sin esa línea, `main` y cualquier PR grande fallarían con 0 %. Se quita cuando haya tests.
-- `SonarCloud` es un check obligatorio de la protección de `main`, que también se aplica a los administradores. Un PR con la gate en rojo no se puede mergear.
+- `SonarCloud` es un check obligatorio de la protección de `qa` y de `main` (spec 27), que también se aplica a los administradores. Un PR con la gate en rojo no se puede mergear. Los PR de specs y de fixes van a `qa`; a `main` solo llega el PR `qa → main`.
 - **Si la gate falla por un falso positivo:** se valida con estos criterios, se marca en Sonar con `/scan-sonarqube` (`falsepositive` o `accept`, con su motivo), se vuelve a lanzar el job y la protección no se salta.
 - **Si la gate falla por un hallazgo real:** se arregla en la misma rama del PR.

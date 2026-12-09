@@ -47,7 +47,21 @@ Construye la imagen de Playwright (la primera vez descarga unos 2 GB), ejecuta `
 - cada `/jugar` dibuja su campo;
 - las rutas de juego desconocidas dan 404.
 
-Los resultados quedan en `e2e/resultados/` (ignorado por git): el informe HTML en `informe/`, `resultados.json` y las trazas de los fallos en `artefactos/`.
+Los resultados quedan en `e2e/resultados/` (ignorado por git): el informe HTML en `informe/`, `resultados.json`, y en `artefactos/` los vídeos y las trazas de los fallos.
+
+**Vídeo de cada escenario** (spec 27). `VIDEO` elige qué se graba en `.webm`:
+
+| `VIDEO`             | Qué graba                            |
+| ------------------- | ------------------------------------ |
+| `on` (por defecto)  | Todos los escenarios, pasen o fallen |
+| `retain-on-failure` | Solo los que fallan                  |
+| `off`               | Nada (más rápido)                    |
+
+```bash
+VIDEO=off docker compose --profile e2e run --rm e2e
+```
+
+Cada vídeo se ve dentro de su escenario en el informe HTML. Un valor que no esté en la tabla hace fallar Playwright con un mensaje antes de empezar.
 
 Para verlos en el navegador:
 
@@ -64,7 +78,20 @@ npx playwright install chromium   # solo la primera vez
 npx playwright test               # contra http://localhost:3000
 ```
 
-`BASE_URL` cambia el destino, por ejemplo `BASE_URL=http://localhost:3000 npx playwright test`.
+`BASE_URL` cambia el destino, por ejemplo `BASE_URL=http://localhost:3000 npx playwright test`. `VIDEO` funciona igual fuera del contenedor.
+
+## El humo en CI (spec 27)
+
+`.github/workflows/e2e.yml` ejecuta este mismo humo en GitHub Actions, en cada PR a `qa` y en el PR `qa → main`; nunca en un push a `main`. Construye `web` con las dos `NEXT_PUBLIC_SUPABASE_*`, que salen de los Actions secrets del repositorio (enmascaradas en los logs), y su job `e2e` es un check obligatorio de `qa` y de `main`.
+
+Los resultados se suben siempre, también cuando falla, como artefacto `e2e-resultados` (14 días), con el informe HTML y un vídeo por escenario. Para verlo en local:
+
+```bash
+gh run download <id-del-run> -n e2e-resultados -D /tmp/e2e-ci
+npx playwright show-report /tmp/e2e-ci/informe
+```
+
+El `<id-del-run>` sale de `gh run list --workflow e2e`, o se descarga el zip desde la página del run en GitHub.
 
 ## Parar y limpiar
 

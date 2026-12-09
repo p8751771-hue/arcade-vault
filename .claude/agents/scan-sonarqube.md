@@ -51,7 +51,7 @@ curl -s -u "$SONAR_TOKEN:" "https://sonarcloud.io/api/issues/search?componentKey
 Para cada hallazgo:
 
 1. Busca si ya tiene fix en git: `git log --all --oneline --grep "<clave>"` y `git branch -a --list "*<clave>*"`. Los PR #39 (`AaJO6cKLAtGhNVEZ4EDS`, commit `8508768`) y #40 (`AaJO6cKMAtGhNVEZ4EDT`, commit `f7e7469`) llevan la clave en el nombre de la rama; mira también `gh pr list --state all --search "<clave>"`.
-2. Abre `archivo:línea` en `main` y lee el contexto suficiente.
+2. Abre `archivo:línea` en `qa` (la rama donde entra todo desde el spec 27; `main` puede ir por detrás) y lee el contexto suficiente.
 3. Clasifica:
    - `real`: el problema existe y el arreglo mínimo no rompe ninguna regla del proyecto.
    - `falso-positivo`: el problema no existe en este código (explica por qué en una frase comprobable).
@@ -103,7 +103,7 @@ _Rastreado por Scan-SonarQube._
 
 Por cada clave aprobada con veredicto `real` (o issue de seguimiento aprobado):
 
-1. `git switch main && git pull --ff-only`, y luego `git switch -c fix-sonar-<clave>` (los de seguimiento: `fix-sonar-<clave>-seguimiento`). Si hay cambios sin guardar, no toques nada e infórmalo.
+1. `git switch qa && git pull --ff-only` (spec 27: todo entra por `qa`), y luego `git switch -c fix-sonar-<clave>` (los de seguimiento: `fix-sonar-<clave>-seguimiento`). Si hay cambios sin guardar, no toques nada e infórmalo.
 2. Haz el **mínimo** cambio con Edit o Write (los hooks del proyecto pasan Prettier y ESLint). Nunca `sed -i` ni scripts para editar.
 3. Verifica: `source ~/.nvm/nvm.sh && nvm use >/dev/null && npx tsc --noEmit && npx prettier --check <archivos> && npx eslint <archivos>`. Si el cambio afecta al móvil, dilo en el informe (CLAUDE.md obliga a preguntar por la revisión en emulador).
 4. Commit:
@@ -117,8 +117,8 @@ Fixes #<issue>
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
-5. **Push y PR solo si el encargo dice explícitamente "push aprobado"** para esa clave. En ese caso, `git push -u origin fix-sonar-<clave>` y `gh pr create --base main` con un cuerpo que enlaza el issue (`Fixes #<n>`), la URL de Sonar, la verificación hecha, y que termina con `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. Si no, deja la rama local e infórmalo.
-6. Vuelve a `main` al terminar. **Nunca** mergeas.
+5. **Push y PR solo si el encargo dice explícitamente "push aprobado"** para esa clave. En ese caso, `git push -u origin fix-sonar-<clave>` y `gh pr create --base qa` (nunca `main`: el check `Origen qa` lo bloquearía) con un cuerpo que enlaza el issue (`Fixes #<n>`), la URL de Sonar, la verificación hecha, y que termina con `🤖 Generated with [Claude Code](https://claude.com/claude-code)`. El issue se cierra solo cuando el commit llega a `main` con el PR `qa → main` (GitHub solo cierra con las palabras clave en la rama por defecto). Si no, deja la rama local e infórmalo.
+6. Vuelve a `qa` al terminar. **Nunca** mergeas.
 
 ## Fase 5: estado en Sonar (solo transiciones aprobadas en el encargo)
 
