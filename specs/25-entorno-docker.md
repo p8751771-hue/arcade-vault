@@ -121,7 +121,7 @@ services:
 - [x] Tras el humo, `scores` no tiene filas nuevas.
 - [x] `docker-compose.yml` tiene exactamente tres servicios (`web`, `e2e`, `informe`), sin `replicas` ni `scale`.
 - [x] `e2e/resultados/` está ignorado por git.
-- [ ] `npx tsc --noEmit` pasa, `next dev` sigue funcionando como antes y el PR pasa la quality gate de SonarCloud. _(2026-12-09: `tsc` y `next dev` comprobados; la quality gate queda pendiente hasta abrir el PR.)_
+- [x] `npx tsc --noEmit` pasa, `next dev` sigue funcionando como antes y el PR pasa la quality gate de SonarCloud. _(2026-12-09: `tsc` y `next dev` comprobados; quality gate en verde en el PR #134.)_
 - [x] `docs/entorno-docker.md` permite levantar y parar el entorno desde cero.
 
 ---
