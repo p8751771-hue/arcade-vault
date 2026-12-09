@@ -31,7 +31,7 @@ Hoy SonarCloud usa el análisis automático y solo se revisa a posteriori con `/
 - `.agents/skills/spec-impl/SKILL.md`. Viene de un repo externo fijado en `skills-lock.json` y no se toca.
 - Que `/scan-sonarqube` acepte un número de PR como filtro.
 - Una quality gate propia. Se usa la "Sonar way" por defecto.
-- Cobertura de tests. No hay test runner y la gate por defecto no la exige mientras no se envíe ningún informe.
+- Cobertura de tests. No hay test runner. La "Sonar way" sí exige un 80 % de cobertura en el código nuevo, así que todo el código queda fuera del cálculo de cobertura (`sonar.coverage.exclusions=**/*`) hasta que exista un spec de tests (corrección del 2026-12-09, ver Decisiones).
 - Otros checks obligatorios (lint, `tsc`, build) en CI.
 - PR desde forks. No reciben el secreto y no se contemplan en un repo de una sola persona.
 
@@ -45,8 +45,11 @@ Este spec no introduce estructuras de datos de la app. Solo añade configuració
 sonar.projectKey=p8751771-hue_arcade-vault
 sonar.organization=<organización de SonarCloud del proyecto, se lee de la API al implementar>
 sonar.exclusions=references/**,specs/**
+sonar.coverage.exclusions=**/*
 sonar.qualitygate.wait=true
 ```
+
+- `sonar.coverage.exclusions=**/*` deja fuera de la cobertura todo el código (corrección del 2026-12-09). Sin tests, la condición de la gate "cobertura del código nuevo ≥ 80 %" no tiene líneas que medir y no se aplica. El resto de condiciones sigue igual: fiabilidad, seguridad, mantenibilidad, duplicación y hotspots revisados.
 
 - `sonar.exclusions` se copia tal cual de `.sonarcloud.properties`, con su comentario explicativo.
 - `sonar.qualitygate.wait=true` hace que el job espere a la quality gate y falle si no pasa. Así el check bloquea el merge.
@@ -78,7 +81,8 @@ Workflow `.github/workflows/sonarcloud.yml` (forma, no código final):
 - [x] `gh secret list` muestra `SONAR_TOKEN`. El valor del token no aparece en ningún archivo del repo, ni en la conversación, ni en los logs del workflow.
 - [x] La API de SonarCloud indica que el proyecto ya no usa el análisis automático. La API no tiene ningún endpoint de lectura para ese estado (`api/autoscan/activation` es solo POST y `api/autoscan/eligibility` no lo devuelve). La desactivación respondió `HTTP 200`, y Sonar aceptó después el análisis desde CI, que rechaza mientras el análisis automático está activo.
 - [x] En el PR de este spec, el job `SonarCloud` se ejecuta y termina en verde, y SonarCloud muestra un análisis de ese PR.
-- [ ] Tras el merge, un push a `main` lanza el job y Sonar registra un análisis nuevo de la rama `main`. **Pendiente del merge de #130:** solo se puede comprobar después de mergear.
+- [ ] Tras el merge, un push a `main` lanza el job y Sonar registra un análisis nuevo de la rama `main`. **Primer intento (merge de #130, `f8b9bd8`):** el job se lanzó y Sonar registró el análisis, pero la gate falló por `new_coverage` 0,0 % (umbral 80 %). **Pendiente** del merge de la corrección de cobertura.
+- [ ] El job `SonarCloud` del push a `main` termina en verde, y la gate de `main` no tiene la condición `new_coverage` en `ERROR`.
 - [x] `gh api repos/p8751771-hue/arcade-vault/branches/main/protection` incluye `SonarCloud` en los checks obligatorios y mantiene `strict: true` y `enforce_admins: true`.
 - [x] Prueba del bloqueo: un PR de prueba con un hallazgo nuevo deliberado hace fallar el job y GitHub no permite mergearlo. El PR se cierra sin mergear y su rama se borra.
 - [x] `CLAUDE.md`, `.claude/skills/spec-impl-game/SKILL.md` y `docs/sonarqube-criterios.md` describen el check obligatorio y cómo actuar ante un falso positivo.
@@ -90,7 +94,7 @@ Verificado el 2026-12-09:
 - **Protección de `main`:** `checks: [{context: "SonarCloud", app_id: 15368}]` (GitHub Actions), `strict: true`, `enforce_admins: true`.
 - **PR de prueba #131:** `lib/sonar-prueba-bloqueo.ts`, con una condición repetida y un ternario con las dos ramas iguales. El run 48249693019 dio `QUALITY GATE STATUS: FAILED` y GitHub dejó el PR en `mergeStateStatus: BLOCKED`. Se cerró sin mergear y la rama `prueba-sonar-bloqueo` se borró en local y en remoto.
 - **#130 con el check ya obligatorio:** `mergeStateStatus: CLEAN`.
-- **Gate "Sonar way" del proyecto:** sin condición de cobertura (fiabilidad, seguridad, mantenibilidad, duplicación y hotspots revisados), así que la falta de tests no bloquea ningún PR.
+- **Gate "Sonar way" del proyecto (corregido):** la primera verificación decía que no tenía condición de cobertura, y era un error. Sí la tiene, 80 % en el código nuevo, pero Sonar la ignora cuando hay menos de 20 líneas nuevas, y por eso no aparecía en #127, #128 ni #130. En `main` falló con 0,0 %. Se corrige con `sonar.coverage.exclusions=**/*`.
 - **Orden de los pasos:** el paso 6 (documentación) se hizo antes del 4, con el visto bueno de la persona, para que el primer análisis en CI cubriera el PR completo.
 
 ## Decisiones tomadas y descartadas
@@ -101,6 +105,9 @@ Verificado el 2026-12-09:
 - **Sí:** quality gate bloqueante, también para los administradores (`enforce_admins` sigue en `true`). Un falso positivo se marca en Sonar, no se esquiva. (Elegido por la persona.)
 - **Sí:** analizar los PR a `main` y los push a `main`. El push mantiene la línea base del código nuevo. (Elegido por la persona.)
 - **Sí:** la "Sonar way" por defecto. No hay que configurar nada a mano en Sonar. (Elegido por la persona.)
+- **Sí:** `sonar.coverage.exclusions=**/*` mientras no haya tests. Sin esa línea, todo PR con más de 20 líneas nuevas quedaría bloqueado por cobertura 0 %, y la protección no se puede saltar. Se quita en el spec que añada tests. (Elegido por la persona el 2026-12-09, tras el fallo de la gate en `main`.)
+- **No:** una quality gate propia sin la condición de cobertura. Configuración a mano fuera del repo, y quizá no disponible en el plan gratuito. (Descartado por la persona.)
+- **No:** quitar el check obligatorio hasta tener tests. Deja sin efecto el objetivo del spec. (Descartado por la persona.)
 - **Sí:** el paso del PR va en `CLAUDE.md` y en `/spec-impl-game`. `/spec-impl` es externo y no se toca. (Elegido por la persona.)
 - **Sí:** los cambios fuera del repo (secreto, análisis automático, protección de rama) los hace Claude con `gh` y la API de Sonar, pidiendo confirmación antes de cada uno. (Elegido por la persona.)
 - **Sí:** la protección se cambia después del primer análisis en verde. Exigir un check que todavía no existe bloquearía el propio PR de este spec. (Decisión mía.)
@@ -115,6 +122,7 @@ Verificado el 2026-12-09:
 | El nombre del check no coincide con el que se exige y todos los PR quedan bloqueados para siempre. | El paso 5 usa el nombre que GitHub muestra en el PR del paso 4, no uno escrito a mano. |
 | `fetch-depth` corto da un código nuevo incorrecto. | `fetch-depth: 0` en el checkout. |
 | El token se filtra en los logs. | Solo se pasa como secreto de GitHub, que los logs ocultan. Nunca se hace `echo` del token. |
+| La gate exige cobertura y el proyecto no tiene tests: bloquearía todo PR con más de 20 líneas nuevas. | `sonar.coverage.exclusions=**/*` hasta el spec de tests. |
 
 ## Preguntas abiertas
 
