@@ -24,7 +24,7 @@ Hooks (`.claude/settings.json`) run Prettier and `eslint --fix` on every file Cl
 
 1. `/spec <feature>` writes `specs/NN-slug.md` with status `Draft` / `Borrador`. It never writes code.
 2. A human changes the status to `Approved` / `Aprobado`. **The agent never does this.**
-3. `/spec-impl NN-slug` refuses anything not Approved, works on branch `spec-NN-slug` and commits each step as `spec-NN-step-MM` (`AutoCommitSteps: true` in `specs/.spec-config.yml`). Nothing is pushed. Each spec ends with a `docs: spec NN implementado` commit (status → `Implementado`) and is merged through a pull request.
+3. `/spec-impl NN-slug` refuses anything not Approved, works on branch `spec-NN-slug` and commits each step as `spec-NN-step-MM` (`AutoCommitSteps: true` in `specs/.spec-config.yml`). Nothing is pushed. Each spec ends with a `docs: spec NN implementado` commit (status → `Implementado`) and is merged through a pull request. The PR merges only with the required `SonarCloud` check green (spec 24: `.github/workflows/sonarcloud.yml` analyzes every PR to `main` and every push to `main`, config in `sonar-project.properties`, the job fails when the quality gate fails, and `main`'s protection applies to admins too). If the gate fails on a false positive, mark it in Sonar with `/scan-sonarqube` and re-run the job; never bypass the protection.
 
 Implement what the approved spec says. Changes go into the spec first; out-of-scope requests go into a future spec.
 

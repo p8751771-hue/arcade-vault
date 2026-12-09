@@ -94,7 +94,7 @@ En español, breve:
 1. **Spec:** archivo, rama `spec-NN-slug` y commits (hash y mensaje).
 2. **Skin 3D:** estado del juego en `specs/skin-3d/auditoria.md`, carpetas creadas o completadas y ramas o commits que hiciera el agente.
 3. **Mobile:** hallazgos, carpetas de `specs/mobile/`, vídeos de evidencia (ruta absoluta) y ramas o commits del agente.
-4. **Qué hacer ahora:** revisar la rama `spec-NN-slug` y abrir su PR; abrir `specs/skin-3d/<id>/propuesta.md` y `specs/mobile/<slug>/propuesta.md` y aprobar a mano lo que quiera; después basta con `/skin-3d <id>` o `/mobile-port <id>`.
+4. **Qué hacer ahora:** revisar la rama `spec-NN-slug` y abrir su PR, que solo se mergea con el check obligatorio `SonarCloud` en verde (spec 24; si falla por un falso positivo, se marca en Sonar con `/scan-sonarqube` y se vuelve a lanzar el job, sin saltarse la protección); abrir `specs/skin-3d/<id>/propuesta.md` y `specs/mobile/<slug>/propuesta.md` y aprobar a mano lo que quiera; después basta con `/skin-3d <id>` o `/mobile-port <id>`.
 
 ## Límites
 
