@@ -1,6 +1,6 @@
 # SPEC 24 — SonarCloud en CI: análisis de cada PR con quality gate bloqueante
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** PR #41 (agente Scan-SonarQube y `/scan-sonarqube`), PR #129 (exclusiones de `references/` y `specs/`)
 > **Fecha:** 2026-12-09
 > **Objetivo:** Que una GitHub Action analice con SonarCloud cada PR a `main` y cada push a `main`, y que un PR no se pueda mergear si no pasa la quality gate.
@@ -74,15 +74,24 @@ Workflow `.github/workflows/sonarcloud.yml` (forma, no código final):
 
 ## Criterios de aceptación
 
-- [ ] `.sonarcloud.properties` no existe. `sonar-project.properties` tiene `sonar.exclusions=references/**,specs/**` y `sonar.qualitygate.wait=true`.
-- [ ] `gh secret list` muestra `SONAR_TOKEN`. El valor del token no aparece en ningún archivo del repo, ni en la conversación, ni en los logs del workflow.
-- [ ] La API de SonarCloud indica que el proyecto ya no usa el análisis automático.
-- [ ] En el PR de este spec, el job `SonarCloud` se ejecuta y termina en verde, y SonarCloud muestra un análisis de ese PR.
-- [ ] Tras el merge, un push a `main` lanza el job y Sonar registra un análisis nuevo de la rama `main`.
-- [ ] `gh api repos/p8751771-hue/arcade-vault/branches/main/protection` incluye `SonarCloud` en los checks obligatorios y mantiene `strict: true` y `enforce_admins: true`.
-- [ ] Prueba del bloqueo: un PR de prueba con un hallazgo nuevo deliberado hace fallar el job y GitHub no permite mergearlo. El PR se cierra sin mergear y su rama se borra.
-- [ ] `CLAUDE.md`, `.claude/skills/spec-impl-game/SKILL.md` y `docs/sonarqube-criterios.md` describen el check obligatorio y cómo actuar ante un falso positivo.
-- [ ] `.agents/skills/spec-impl/SKILL.md` no ha cambiado.
+- [x] `.sonarcloud.properties` no existe. `sonar-project.properties` tiene `sonar.exclusions=references/**,specs/**` y `sonar.qualitygate.wait=true`.
+- [x] `gh secret list` muestra `SONAR_TOKEN`. El valor del token no aparece en ningún archivo del repo, ni en la conversación, ni en los logs del workflow.
+- [x] La API de SonarCloud indica que el proyecto ya no usa el análisis automático. La API no tiene ningún endpoint de lectura para ese estado (`api/autoscan/activation` es solo POST y `api/autoscan/eligibility` no lo devuelve). La desactivación respondió `HTTP 200`, y Sonar aceptó después el análisis desde CI, que rechaza mientras el análisis automático está activo.
+- [x] En el PR de este spec, el job `SonarCloud` se ejecuta y termina en verde, y SonarCloud muestra un análisis de ese PR.
+- [ ] Tras el merge, un push a `main` lanza el job y Sonar registra un análisis nuevo de la rama `main`. **Pendiente del merge de #130:** solo se puede comprobar después de mergear.
+- [x] `gh api repos/p8751771-hue/arcade-vault/branches/main/protection` incluye `SonarCloud` en los checks obligatorios y mantiene `strict: true` y `enforce_admins: true`.
+- [x] Prueba del bloqueo: un PR de prueba con un hallazgo nuevo deliberado hace fallar el job y GitHub no permite mergearlo. El PR se cierra sin mergear y su rama se borra.
+- [x] `CLAUDE.md`, `.claude/skills/spec-impl-game/SKILL.md` y `docs/sonarqube-criterios.md` describen el check obligatorio y cómo actuar ante un falso positivo.
+- [x] `.agents/skills/spec-impl/SKILL.md` no ha cambiado.
+
+Verificado el 2026-12-09:
+
+- **PR #130:** el run 48249350611 dio `Pull request 130` y `QUALITY GATE STATUS: PASSED`. `api/qualitygates/project_status?pullRequest=130` devuelve `OK`. El token aparece 0 veces en el log.
+- **Protección de `main`:** `checks: [{context: "SonarCloud", app_id: 15368}]` (GitHub Actions), `strict: true`, `enforce_admins: true`.
+- **PR de prueba #131:** `lib/sonar-prueba-bloqueo.ts`, con una condición repetida y un ternario con las dos ramas iguales. El run 48249693019 dio `QUALITY GATE STATUS: FAILED` y GitHub dejó el PR en `mergeStateStatus: BLOCKED`. Se cerró sin mergear y la rama `prueba-sonar-bloqueo` se borró en local y en remoto.
+- **#130 con el check ya obligatorio:** `mergeStateStatus: CLEAN`.
+- **Gate "Sonar way" del proyecto:** sin condición de cobertura (fiabilidad, seguridad, mantenibilidad, duplicación y hotspots revisados), así que la falta de tests no bloquea ningún PR.
+- **Orden de los pasos:** el paso 6 (documentación) se hizo antes del 4, con el visto bueno de la persona, para que el primer análisis en CI cubriera el PR completo.
 
 ## Decisiones tomadas y descartadas
 
