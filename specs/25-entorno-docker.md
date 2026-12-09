@@ -1,6 +1,6 @@
 # SPEC 25 — Entorno local en Docker: Next multistage y Playwright
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 06, SPEC 11, SPEC 19, SPEC 24
 > **Fecha:** 2026-12-09
 > **Objetivo:** Levantar en local, con un comando por pieza, un Arcade Vault de pruebas: Next en una imagen multistage standalone contra el Supabase actual (las claves de `.env`) y un proyecto Playwright en contenedor que comprueba que el sitio responde.
@@ -107,22 +107,22 @@ services:
 
 ## Criterios de aceptación
 
-- [ ] El repo no tiene `supabase/config.*` ni el paquete `supabase` en `package.json`, y ningún contenedor de Supabase se levanta.
-- [ ] Ningún archivo versionado contiene la URL ni la clave del proyecto Supabase. Solo están en `.env`.
-- [ ] `docker-compose.yml` no usa `env_file`, y `docker compose exec web env` no muestra `DB_PASS`, `SONAR_TOKEN` ni `RESEND_API_KEY`.
-- [ ] El `Dockerfile` tiene las etapas `deps`, `build`, `runner` y `e2e`, y cada `FROM` lleva tag y `@sha256:`.
-- [ ] La etapa `runner` corre como usuario no root y no contiene `node_modules` completo, solo lo que copia `.next/standalone`.
-- [ ] La versión de la imagen de Playwright coincide con la de `@playwright/test` en `package.json`.
-- [ ] `docker compose up -d web` sirve el sitio en `http://localhost:3000`, y `ss -ltn` muestra el 3000 solo en `127.0.0.1`.
-- [ ] `docker compose --profile e2e up -d informe` sirve el informe del último humo en `http://localhost:3001`, y `ss -ltn` muestra el 3001 solo en `127.0.0.1`.
-- [ ] `docs/entorno-docker.md` dice que `web` y `next dev` son excluyentes y cómo comprobar que el 3000 está libre antes de levantar `web`.
-- [ ] `/juegos/cruce` en `http://localhost:3000` muestra su ranking sin "NO SE PUDO CARGAR".
-- [ ] `docker compose --profile e2e run --rm e2e` pasa todo `e2e/humo.spec.ts` y deja un informe HTML en `e2e/resultados/`.
-- [ ] Tras el humo, `scores` no tiene filas nuevas.
-- [ ] `docker-compose.yml` tiene exactamente tres servicios (`web`, `e2e`, `informe`), sin `replicas` ni `scale`.
-- [ ] `e2e/resultados/` está ignorado por git.
-- [ ] `npx tsc --noEmit` pasa, `next dev` sigue funcionando como antes y el PR pasa la quality gate de SonarCloud.
-- [ ] `docs/entorno-docker.md` permite levantar y parar el entorno desde cero.
+- [x] El repo no tiene `supabase/config.*` ni el paquete `supabase` en `package.json`, y ningún contenedor de Supabase se levanta.
+- [x] Ningún archivo versionado contiene la URL ni la clave del proyecto Supabase. Solo están en `.env`.
+- [x] `docker-compose.yml` no usa `env_file`, y `docker compose exec web env` no muestra `DB_PASS`, `SONAR_TOKEN` ni `RESEND_API_KEY`.
+- [x] El `Dockerfile` tiene las etapas `deps`, `build`, `runner` y `e2e`, y cada `FROM` lleva tag y `@sha256:`.
+- [x] La etapa `runner` corre como usuario no root y no contiene `node_modules` completo, solo lo que copia `.next/standalone`.
+- [x] La versión de la imagen de Playwright coincide con la de `@playwright/test` en `package.json`.
+- [x] `docker compose up -d web` sirve el sitio en `http://localhost:3000`, y `ss -ltn` muestra el 3000 solo en `127.0.0.1`.
+- [x] `docker compose --profile e2e up -d informe` sirve el informe del último humo en `http://localhost:3001`, y `ss -ltn` muestra el 3001 solo en `127.0.0.1`.
+- [x] `docs/entorno-docker.md` dice que `web` y `next dev` son excluyentes y cómo comprobar que el 3000 está libre antes de levantar `web`.
+- [x] `/juegos/cruce` en `http://localhost:3000` muestra su ranking sin "NO SE PUDO CARGAR".
+- [x] `docker compose --profile e2e run --rm e2e` pasa todo `e2e/humo.spec.ts` y deja un informe HTML en `e2e/resultados/`.
+- [x] Tras el humo, `scores` no tiene filas nuevas.
+- [x] `docker-compose.yml` tiene exactamente tres servicios (`web`, `e2e`, `informe`), sin `replicas` ni `scale`.
+- [x] `e2e/resultados/` está ignorado por git.
+- [ ] `npx tsc --noEmit` pasa, `next dev` sigue funcionando como antes y el PR pasa la quality gate de SonarCloud. _(2026-12-09: `tsc` y `next dev` comprobados; la quality gate queda pendiente hasta abrir el PR.)_
+- [x] `docs/entorno-docker.md` permite levantar y parar el entorno desde cero.
 
 ---
 
