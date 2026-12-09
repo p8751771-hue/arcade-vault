@@ -42,3 +42,19 @@ COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]
+
+# ── e2e: Playwright contra el servicio `web` ─────────────────────────────────
+# La versión de la imagen es la de `@playwright/test` en package.json: trae
+# sus navegadores en /ms-playwright. Corre como `pwuser`, no root.
+FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5 AS e2e
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NPM_CONFIG_UPDATE_NOTIFIER=false
+COPY --from=deps --chown=pwuser:pwuser /app/node_modules ./node_modules
+COPY --chown=pwuser:pwuser package.json tsconfig.json playwright.config.ts ./
+# El humo lee la lista de juegos de `lib/arcade` (ARCADE_GAMES).
+COPY --chown=pwuser:pwuser lib ./lib
+COPY --chown=pwuser:pwuser e2e ./e2e
+RUN mkdir -p e2e/resultados && chown pwuser:pwuser e2e/resultados
+USER pwuser
+CMD ["npx", "playwright", "test"]
