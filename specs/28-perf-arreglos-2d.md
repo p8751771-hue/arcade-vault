@@ -1,6 +1,6 @@
 # SPEC 28 — Rendimiento 2D: medición que reproduce los tirones y arreglos idénticos al píxel
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04, SPEC 14, SPEC 23, SPEC 26
 > **Fecha:** 2026-12-10
 > **Objetivo:** Que la medición del spec 26 se parezca a la pantalla real de la persona y que Cruce y Culebra dibujen cada cuadro con muchas menos llamadas de canvas, dando exactamente el mismo bitmap que hoy, sin que la cabina vuelva a renderizarse mientras se juega.
