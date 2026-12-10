@@ -59,8 +59,8 @@
           "refId": "A",
           "rawQuery": true,
           "resultFormat": "time_series",
-          "query": "SELECT mean(\"fps\") FROM \"frame\" WHERE $timeFilter GROUP BY time($__interval), \"juego\", \"vista\" fill(none)",
-          "alias": "$tag_juego / $tag_vista"
+          "query": "SELECT mean(\"fps\") FROM \"frame\" WHERE $timeFilter GROUP BY time($__interval), \"juego\", \"vista\", \"variante\" fill(none)",
+          "alias": "$tag_juego / $tag_vista / $tag_variante"
         }
       ]
     },
@@ -96,8 +96,8 @@
           "refId": "A",
           "rawQuery": true,
           "resultFormat": "time_series",
-          "query": "SELECT max(\"frame_p95_ms\") FROM \"frame\" WHERE $timeFilter GROUP BY time($__interval), \"juego\", \"vista\" fill(none)",
-          "alias": "$tag_juego / $tag_vista"
+          "query": "SELECT max(\"frame_p95_ms\") FROM \"frame\" WHERE $timeFilter GROUP BY time($__interval), \"juego\", \"vista\", \"variante\" fill(none)",
+          "alias": "$tag_juego / $tag_vista / $tag_variante"
         }
       ]
     },
@@ -133,8 +133,8 @@
           "refId": "A",
           "rawQuery": true,
           "resultFormat": "time_series",
-          "query": "SELECT sum(\"cuadros_largos\") FROM \"frame\" WHERE $timeFilter GROUP BY time($__interval), \"juego\", \"vista\" fill(none)",
-          "alias": "$tag_juego / $tag_vista"
+          "query": "SELECT sum(\"cuadros_largos\") FROM \"frame\" WHERE $timeFilter GROUP BY time($__interval), \"juego\", \"vista\", \"variante\" fill(none)",
+          "alias": "$tag_juego / $tag_vista / $tag_variante"
         }
       ]
     },
@@ -178,6 +178,80 @@
       ]
     },
     {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Fotogramas largos de animación (LoAF, ms por segundo)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx-arcade"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "resultFormat": "time_series",
+          "query": "SELECT sum(\"ms\") FROM \"loaf\" WHERE $timeFilter GROUP BY time($__interval), \"juego\", \"vista\", \"variante\" fill(none)",
+          "alias": "$tag_juego / $tag_vista / $tag_variante"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Renders de la cabina por segundo",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx-arcade"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "rawQuery": true,
+          "resultFormat": "time_series",
+          "query": "SELECT mean(\"renders_s\") FROM \"frame\" WHERE $timeFilter GROUP BY time($__interval), \"juego\", \"vista\", \"variante\" fill(none)",
+          "alias": "$tag_juego / $tag_vista / $tag_variante"
+        }
+      ]
+    },
+    {
       "id": 5,
       "type": "timeseries",
       "title": "p95 HTTP por página",
@@ -187,7 +261,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 27,
         "w": 12,
         "h": 8
       },
@@ -224,7 +298,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 19,
+        "y": 27,
         "w": 12,
         "h": 8
       },

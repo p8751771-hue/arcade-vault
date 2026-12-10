@@ -5,13 +5,19 @@
 // y CLS. Escribe cada segundo en InfluxDB (`INFLUX_URL`, base `arcade`) y el
 // resumen en e2e/resultados/rendimiento.json.
 //
+// Spec 28: a 1920 × 1080 con DPR 2 (e2e/pantalla.ts), con `?fps=1` para leer
+// los renders de la cabina, con los fotogramas largos de animación (LoAF) y
+// con dos variantes de Cruce: `larga` (3 min, el calentamiento) y `sin-crt`
+// (capas CRT ocultas solo en esa página, para separar su coste del juego).
+//
 // Solo lee: nunca abre el formulario de guardar puntuación. Sin vídeo ni traza
 // (playwright.config.ts): una partida real no se graba.
 //
 //   docker compose --profile e2e run --rm e2e playwright test --project=rendimiento
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { chromium, devices, expect, test, type Page } from "@playwright/test";
+import { chromium, expect, test, type Page } from "@playwright/test";
+import { PANTALLA_REAL } from "./pantalla";
 import { ARCADE_GAMES, TOUCH_PADS } from "@/lib/arcade";
 import type { GameId } from "@/lib/games";
 
@@ -20,6 +26,8 @@ const INFLUX_URL = process.env.INFLUX_URL ?? "http://influxdb:8086";
 const SALIDA = "e2e/resultados/rendimiento.json";
 
 const DURACION_MS = 30_000;
+/** Spec 28: partida larga de Cruce, para ver el calentamiento. */
+const DURACION_LARGA_MS = 180_000;
 const CPU_X = 4;
 /** Un cuadro de más de 50 ms es un tirón que se nota. */
 const CUADRO_LARGO_MS = 50;
@@ -28,15 +36,28 @@ const PAUSA_MIN_MS = 250;
 const PAUSA_MAX_MS = 450;
 
 type Vista = "2d" | "3d";
+type Variante = "normal" | "larga" | "sin-crt";
+
+/** Spec 28: oculta las capas CRT del spec 04 solo en la página que se mide. */
+const SIN_CRT =
+  "html::before, html::after, body::before, body::after { display: none !important; }";
 
 interface MuestraFps {
   juego: GameId;
   vista: Vista;
+  variante: Variante;
   fpsMedio: number;
   frameP95Ms: number;
   cuadrosLargos: number;
   lcpMs: number;
   cls: number;
+  /** Fotogramas largos de animación; `null` si el navegador no los da. */
+  loaf: { cuenta: number; msTotal: number } | null;
+  /**
+   * Commits de React de la cabina (spec 28), sin contar los segundos de un fin
+   * de partida y su reinicio. `null` si la imagen no tiene el contador.
+   */
+  renders: { porSegundo: number; total: number } | null;
 }
 
 /**
@@ -58,7 +79,12 @@ function guardarMuestra(muestra: MuestraFps): void {
     }
   }
   muestras = muestras.filter(
-    (m) => !(m.juego === muestra.juego && m.vista === muestra.vista),
+    (m) =>
+      !(
+        m.juego === muestra.juego &&
+        m.vista === muestra.vista &&
+        m.variante === muestra.variante
+      ),
   );
   muestras.push(muestra);
   mkdirSync(dirname(SALIDA), { recursive: true });
@@ -69,6 +95,9 @@ function guardarMuestra(muestra: MuestraFps): void {
         fecha: new Date().toISOString(),
         cpu: CPU_X,
         duracionMs: DURACION_MS,
+        duracionLargaMs: DURACION_LARGA_MS,
+        pantalla: PANTALLA_REAL.viewport,
+        dpr: PANTALLA_REAL.deviceScaleFactor,
         muestras,
       },
       null,
@@ -134,16 +163,41 @@ async function aInflux(lineas: string[]): Promise<void> {
   }
 }
 
+interface EstadoPagina {
+  lcp: number;
+  cls: number;
+  deltas: number[];
+  loaf: boolean;
+  loafCuenta: number;
+  loafMs: number;
+}
+
 /**
- * Antes de que cargue la página: LCP y CLS con PerformanceObserver, y un
+ * Antes de que cargue la página: LCP, CLS y LoAF con PerformanceObserver, y un
  * muestreador de cuadros que guarda el tiempo entre cuadros de `rAF`.
  */
 async function prepararPagina(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as {
-      __av: { lcp: number; cls: number; deltas: number[] };
+    const w = window as unknown as { __av: EstadoPagina };
+    const loaf = PerformanceObserver.supportedEntryTypes.includes(
+      "long-animation-frame",
+    );
+    w.__av = {
+      lcp: 0,
+      cls: 0,
+      deltas: [],
+      loaf,
+      loafCuenta: 0,
+      loafMs: 0,
     };
-    w.__av = { lcp: 0, cls: 0, deltas: [] };
+    if (loaf) {
+      new PerformanceObserver((lista) => {
+        for (const e of lista.getEntries()) {
+          w.__av.loafCuenta += 1;
+          w.__av.loafMs += e.duration;
+        }
+      }).observe({ type: "long-animation-frame", buffered: true });
+    }
     new PerformanceObserver((lista) => {
       for (const e of lista.getEntries()) w.__av.lcp = e.startTime;
     }).observe({ type: "largest-contentful-paint", buffered: true });
@@ -165,11 +219,29 @@ async function prepararPagina(page: Page): Promise<void> {
   });
 }
 
-/** Tiempos entre cuadros acumulados desde la última lectura. */
-function leerDeltas(page: Page): Promise<number[]> {
+interface Lectura {
+  deltas: number[];
+  loaf: { cuenta: number; ms: number } | null;
+  /** Total de commits de la cabina, o `null` sin contador. */
+  renders: number | null;
+}
+
+/** Tiempos entre cuadros y LoAF desde la última lectura, y renders totales. */
+function leer(page: Page): Promise<Lectura> {
   return page.evaluate(() => {
-    const av = (window as unknown as { __av: { deltas: number[] } }).__av;
-    return av.deltas.splice(0, av.deltas.length);
+    const w = window as unknown as {
+      __av: EstadoPagina;
+      __avRenders?: number;
+    };
+    const av = w.__av;
+    const loaf = av.loaf ? { cuenta: av.loafCuenta, ms: av.loafMs } : null;
+    av.loafCuenta = 0;
+    av.loafMs = 0;
+    return {
+      deltas: av.deltas.splice(0, av.deltas.length),
+      loaf,
+      renders: w.__avRenders ?? null,
+    };
   });
 }
 
@@ -180,18 +252,32 @@ function teclasDe(id: GameId): string[] {
   return [...Object.keys(pad.dirs), ...pad.actions.map((a) => a.code)];
 }
 
-/** Si la partida acabó, vuelve a empezar sin guardar nada. */
-async function seguirJugando(page: Page): Promise<void> {
+/**
+ * Si la partida acabó, vuelve a empezar sin guardar nada. Devuelve si hubo
+ * reinicio: el modal y la carga nueva sí renderizan, y no cuentan.
+ */
+async function seguirJugando(page: Page): Promise<boolean> {
   const otra = page.getByRole("button", { name: "JUGAR DE NUEVO" });
-  if (await otra.isVisible()) await otra.click();
+  if (!(await otra.isVisible())) return false;
+  await otra.click();
+  return true;
 }
 
-async function medir(page: Page, id: GameId, vista: Vista): Promise<void> {
+/** Segundos que se descartan de los renders tras un fin de partida. */
+const MARGEN_REINICIO_MS = 2500;
+
+async function medir(
+  page: Page,
+  id: GameId,
+  vista: Vista,
+  variante: Variante = "normal",
+): Promise<void> {
   await prepararPagina(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_X });
 
-  await page.goto(`/juegos/${id}/jugar`);
+  await page.goto(`/juegos/${id}/jugar?fps=1`);
+  if (variante === "sin-crt") await page.addStyleTag({ content: SIN_CRT });
   const canvas = page.locator('canvas[aria-label^="Pantalla de"]');
   await expect(canvas).toBeVisible();
   // El juego arranca solo tras la pantalla de carga y pinta su campo: el
@@ -227,12 +313,20 @@ async function medir(page: Page, id: GameId, vista: Vista): Promise<void> {
   const teclas = teclasDe(id);
   const rnd = azar(id.length * 7919 + (vista === "3d" ? 1 : 0));
   const todos: number[] = [];
-  const etiquetas = { juego: id, vista };
-  await leerDeltas(page); // descarta los cuadros de la carga
+  const etiquetas = { juego: id, vista, variante };
+  const duracion = variante === "larga" ? DURACION_LARGA_MS : DURACION_MS;
+  // Descarta los cuadros de la carga y toma el punto de partida de los renders.
+  let rendersPrevios = (await leer(page)).renders;
+  let rendersContados = 0;
+  let msContados = 0;
+  let loafCuenta = 0;
+  let loafMs = 0;
+  let conLoaf = false;
+  let ignorarHasta = 0;
 
   const inicio = Date.now();
   let ultimoSegundo = inicio;
-  while (Date.now() - inicio < DURACION_MS) {
+  while (Date.now() - inicio < duracion) {
     const tecla = teclas[Math.floor(rnd() * teclas.length)];
     await page.keyboard.down(tecla);
     await page.waitForTimeout(80 + rnd() * 80);
@@ -242,12 +336,24 @@ async function medir(page: Page, id: GameId, vista: Vista): Promise<void> {
     );
 
     if (Date.now() - ultimoSegundo >= 1000) {
-      ultimoSegundo = Date.now();
-      const deltas = await leerDeltas(page);
+      const ahora = Date.now();
+      const tramo = ahora - ultimoSegundo;
+      ultimoSegundo = ahora;
+      const { deltas, loaf, renders } = await leer(page);
       todos.push(...deltas);
+      const lineas: string[] = [];
+      let rendersTramo: number | null = null;
+      if (renders !== null && rendersPrevios !== null) {
+        rendersTramo = renders - rendersPrevios;
+        if (ahora >= ignorarHasta) {
+          rendersContados += rendersTramo;
+          msContados += tramo;
+        }
+      }
+      rendersPrevios = renders;
       const suma = deltas.reduce((a, b) => a + b, 0);
       if (deltas.length > 0 && suma > 0) {
-        await aInflux([
+        lineas.push(
           linea(
             "frame",
             etiquetas,
@@ -255,15 +361,40 @@ async function medir(page: Page, id: GameId, vista: Vista): Promise<void> {
               fps: redondear((deltas.length * 1000) / suma),
               frame_p95_ms: redondear(percentil95(deltas)),
               cuadros_largos: deltas.filter((d) => d > CUADRO_LARGO_MS).length,
+              ...(rendersTramo === null
+                ? {}
+                : { renders_s: redondear((rendersTramo * 1000) / tramo, 2) }),
             },
-            ultimoSegundo,
+            ahora,
           ),
-        ]);
+        );
       }
-      await seguirJugando(page);
+      if (loaf) {
+        conLoaf = true;
+        loafCuenta += loaf.cuenta;
+        loafMs += loaf.ms;
+        lineas.push(
+          linea(
+            "loaf",
+            etiquetas,
+            { cuenta: loaf.cuenta, ms: redondear(loaf.ms) },
+            ahora,
+          ),
+        );
+      }
+      await aInflux(lineas);
+      if (await seguirJugando(page)) {
+        ignorarHasta = Date.now() + MARGEN_REINICIO_MS;
+      }
     }
   }
-  todos.push(...(await leerDeltas(page)));
+  const final = await leer(page);
+  todos.push(...final.deltas);
+  if (final.loaf) {
+    conLoaf = true;
+    loafCuenta += final.loaf.cuenta;
+    loafMs += final.loaf.ms;
+  }
 
   const vitals = await page.evaluate(() => {
     const av = (window as unknown as { __av: { lcp: number; cls: number } })
@@ -276,11 +407,20 @@ async function medir(page: Page, id: GameId, vista: Vista): Promise<void> {
   const muestra: MuestraFps = {
     juego: id,
     vista,
+    variante,
     fpsMedio: redondear(suma > 0 ? (todos.length * 1000) / suma : 0),
     frameP95Ms: redondear(percentil95(todos)),
     cuadrosLargos: todos.filter((d) => d > CUADRO_LARGO_MS).length,
     lcpMs: Math.round(vitals.lcp),
     cls: redondear(vitals.cls, 3),
+    loaf: conLoaf ? { cuenta: loafCuenta, msTotal: Math.round(loafMs) } : null,
+    renders:
+      rendersPrevios === null || msContados === 0
+        ? null
+        : {
+            porSegundo: redondear((rendersContados * 1000) / msContados, 2),
+            total: rendersContados,
+          },
   };
   guardarMuestra(muestra);
   await aInflux([
@@ -297,6 +437,8 @@ async function medir(page: Page, id: GameId, vista: Vista): Promise<void> {
         fps_medio: muestra.fpsMedio,
         frame_p95_ms: muestra.frameP95Ms,
         cuadros_largos: muestra.cuadrosLargos,
+        ...(muestra.loaf ? { loaf_cuenta: muestra.loaf.cuenta } : {}),
+        ...(muestra.renders ? { renders_s: muestra.renders.porSegundo } : {}),
       },
       Date.now(),
     ),
@@ -312,6 +454,20 @@ for (const id of JUEGOS) {
   });
 }
 
+// Spec 28: las dos variantes de Cruce, el juego donde la persona ve tirones.
+test(`cruce 2d larga: FPS con CPU ×${CPU_X} durante 3 min`, async ({
+  page,
+}) => {
+  test.setTimeout(DURACION_LARGA_MS + 60_000);
+  await medir(page, "cruce", "2d", "larga");
+});
+
+test(`cruce 2d sin-crt: FPS con CPU ×${CPU_X} sin capas CRT`, async ({
+  page,
+}) => {
+  await medir(page, "cruce", "2d", "sin-crt");
+});
+
 // Sin GPU en el contenedor, WebGL necesita SwiftShader (render por software):
 // el 3D se registra sin umbral y se compara solo consigo mismo. Lanza su propio
 // Chromium para que esos argumentos no cambien la medición de los 2D.
@@ -321,10 +477,7 @@ test(`culebra 3d: FPS con CPU ×${CPU_X}`, async ({ browserName, baseURL }) => {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   try {
-    const contexto = await navegador.newContext({
-      ...devices["Desktop Chrome"],
-      baseURL,
-    });
+    const contexto = await navegador.newContext({ ...PANTALLA_REAL, baseURL });
     await medir(await contexto.newPage(), "culebra", "3d");
   } finally {
     await navegador.close();

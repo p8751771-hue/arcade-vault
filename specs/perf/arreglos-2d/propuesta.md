@@ -62,3 +62,40 @@ Todo debe dar **el mismo bitmap** que hoy, cuadro a cuadro. No se toca `MAX_DT` 
 - **Primero, reproducir.** Sin un entorno que muestre el problema, el arreglo no se puede validar. Siguiente paso recomendado: **`/perf medir` con emulador** (`docs/pruebas-mobile-android.md`), Opción A `-gpu host` si hay NVIDIA, u Opción B `-gpu swiftshader_indirect -cores 4`, con `adb reverse tcp:3000 tcp:3000`, `http://localhost:3000/juegos/cruce/jugar?fps=1` y la lectura del overlay tras 30 s. Umbral: ≥ 50 FPS. Medir también los otros cuatro juegos para tener la referencia.
 - **En el contenedor, hacerlo más parecido a la persona** (cambios del proyecto `rendimiento`, para el spec 28): ventana de 1920 × 1080 con `deviceScaleFactor: 2`; partida de 3 min en Cruce (el calentamiento); y una segunda pasada con un `addStyleTag` que oculte las capas CRT **solo para medir**, para separar el coste del juego del de la página sin tocar el spec 04. Además, leer `PerformanceObserver` con `long-animation-frame` y el trazado de CDP (`Tracing.start`, categorías `disabled-by-default-devtools.timeline`), que separan script, raster y compositor.
 - **Después del arreglo:** en el emulador, Cruce ≥ 50 FPS en el overlay; en el contenedor, sin regresiones (≥ 58 FPS y p95 ≤ 20 ms en los cinco juegos); y el número de llamadas de canvas por cuadro (por ejemplo, con un contador en un test) muy por debajo del de hoy. La comparación sale en la sección 10 del informe siguiente.
+
+## Línea base del spec 28 (paso 1, 2026-12-10)
+
+Medido con el código de los juegos **sin tocar**, en el contenedor `e2e` contra la imagen `web` construida con `NEXT_PUBLIC_FPS_OVERLAY=1`.
+
+### Llamadas de canvas por cuadro (proyecto `pixel`)
+
+Partida guionizada de 1800 cuadros, con reloj y azar fijos. Las huellas doradas de `e2e/pixel/huellas.json` se grabaron dos veces y coincidieron byte a byte.
+
+| Juego      | Media | Máximo |
+| ---------- | ----: | -----: |
+| asteroides |   123 |    154 |
+| bloques    |   295 |    367 |
+| ladrillos  |   130 |    140 |
+| culebra    |   587 |    638 |
+| cruce      |  1427 |   1477 |
+
+### FPS a 1920 × 1080 con DPR 2 (proyecto `rendimiento`, CPU ×4)
+
+| Juego      | Vista | Variante | FPS medio | p95 (ms) | Cuadros > 50 ms | LoAF (cuenta / ms) | Renders/s |
+| ---------- | ----- | -------- | --------: | -------: | --------------: | -----------------: | --------: |
+| asteroides | 2d    | normal   |      35,2 |     33,4 |               4 |            7 / 431 |      2,20 |
+| bloques    | 2d    | normal   |      34,8 |     33,4 |               4 |          20 / 1139 |      2,32 |
+| ladrillos  | 2d    | normal   |      34,7 |     33,4 |               8 |           17 / 960 |      2,64 |
+| culebra    | 2d    | normal   |      35,9 |     33,4 |               5 |           16 / 914 |      2,63 |
+| cruce      | 2d    | normal   |      34,8 |     33,4 |               8 |          19 / 1058 |      2,32 |
+| cruce      | 2d    | larga    |      34,6 |     33,4 |              36 |          94 / 5246 |      2,35 |
+| cruce      | 2d    | sin-crt  |  **51,8** |     33,4 |               2 |            2 / 106 |      2,40 |
+| culebra    | 3d    | normal   |       8,2 |    300,0 |             208 |        203 / 28563 |      1,79 |
+
+**El contenedor ya reproduce los tirones.** A 1080p con DPR 2, los cinco juegos caen de unos 60 a unos 35 FPS, con un p95 de 33,4 ms (dos cuadros de vsync). Al ocultar las capas CRT, Cruce sube a 51,8 FPS y los LoAF bajan de 19 a 2.
+
+Así que la mayor parte del coste está en recomponer las capas CRT de pantalla completa (spec 04, a 3840 × 2160 píxeles físicos), no en el dibujo del canvas. Los cinco juegos caen igual aunque sus llamadas de canvas van de 123 a 1427 por cuadro.
+
+Los renders de la cabina rondan los 2,3 por segundo. Casi todos vienen del contador `?fps=1`, que se refresca cada 500 ms (paso 7 del spec 28).
+
+Línea base del emulador: pendiente de `/perf medir` con emulador (paso 2).
