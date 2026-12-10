@@ -225,6 +225,7 @@ Ninguno se ve desde la portada del repo. Dos condiciones marcan la solución:
 - **Sí (lo eligió la persona): los cinco bloques** (issues, Sonar, pruebas y CI, specs, rendimiento).
 - **Sí: una precedencia de etiquetas para que cada issue cuente una sola vez.** Un hallazgo de Sonar puede llevar también `bug`; cuenta como Sonar, porque tiene su propio flujo (`/scan-sonarqube`).
 - **Sí: SonarCloud sin token.** El proyecto es público y sus APIs de medidas y de insignias responden sin autenticación. Así `SONAR_TOKEN` no entra en este workflow.
+- **Sí: identidad por trama, trazo y marcador, no solo por tono.** El validador de paletas (skill `dataviz`) da, para los tonos del spec 04 (`#000000`, `#2f3b34`, `#6e8677`), FALLA de croma y de banda de luminosidad: son grises verdosos sin color, a propósito. Pasa la separación con y sin daltonismo (ΔE 25,8). Por eso cada serie lleva además trama (liso, rayado, punteado), trazo (liso, discontinuo, punteado), forma de marcador y leyenda. La tabla de datos es `datos.json`. Las imágenes del README no tienen interacción, así que no hay tooltips: las cifras van escritas en cada gráfico y en el `<desc>`.
 - **Sí: fondo opaco en los SVG.** El README se ve con el tema claro y el oscuro de GitHub; con fondo propio, la paleta del spec 04 y el contraste del texto negro no dependen del tema.
 
 ---
