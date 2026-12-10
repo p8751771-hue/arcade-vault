@@ -1,0 +1,65 @@
+# Panel de estado del README (spec 29). Recoge issues, SonarCloud, pruebas y
+# CI, specs y rendimiento, dibuja los SVG y los publica en la rama `estado`
+# (sin proteger, siempre con un solo commit). Nunca ejecuta el e2e: la
+# cobertura sale del artefacto del último e2e de un PR (spec 27).
+# GitHub solo ejecuta `schedule` y `workflow_dispatch` desde la rama por
+# defecto (`main`), puede retrasar el cron en horas de carga y lo desactiva en
+# un repo público tras 60 días sin actividad (docs/panel-estado.md).
+name: estado
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main, qa]
+  workflow_run:
+    workflows: [e2e, SonarCloud]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write # solo para hacer push a la rama `estado`
+  issues: read
+  actions: read
+  checks: read
+  pull-requests: read
+
+concurrency:
+  group: estado
+  cancel-in-progress: false
+
+jobs:
+  estado:
+    name: estado
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RAMA: estado
+      REMOTO: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+    steps:
+      # Specs e informes de /perf siempre de `main`, la versión publicada.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Solo para `playwright test --list` (contar escenarios); no se instala
+      # ningún navegador ni se ejecuta ninguna prueba.
+      - name: Dependencias
+        run: npm ci --ignore-scripts
+
+      - name: Publicación anterior
+        run: scripts/estado/rama.sh bajar anterior "$REMOTO" "$RAMA"
+
+      - name: Generar el panel
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/estado/main.mjs --anterior anterior --salida salida
+
+      - name: Publicar en la rama estado
+        run: scripts/estado/rama.sh subir salida "$REMOTO" "$RAMA"

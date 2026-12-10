@@ -184,7 +184,7 @@ Ninguno se ve desde la portada del repo. Dos condiciones marcan la solución:
    - La sección «Estado del proyecto», `docs/panel-estado.md` y `CLAUDE.md`.
    - **Prueba:** la portada del repo en GitHub muestra las insignias y los cinco gráficos.
 
-> El cron solo se activa cuando `estado.yml` llega a `main` (GitHub lee `schedule` solo de la rama por defecto). Por eso los pasos 6 y 7 se verifican del todo después del merge `qa → main`. Antes, el workflow se prueba con `workflow_dispatch` desde la rama del spec (`gh workflow run estado.yml --ref spec-29-panel-estado-readme`), publicando en una rama `estado-prueba` que se borra al terminar.
+> El cron solo se activa cuando `estado.yml` llega a `main` (GitHub lee `schedule` solo de la rama por defecto), y `workflow_dispatch` tampoco se puede lanzar desde una rama si el workflow no está ya en `main`. **Cambio tras empezar (aprobado por la persona):** antes del merge, los pasos del workflow se ensayan en local con `scripts/estado/rama.sh` contra un repo git desnudo de prueba (dos ejecuciones seguidas: un único commit). Tras el merge `qa → main`, se lanza el workflow de verdad (`gh workflow run estado.yml`) y los criterios de la rama `estado` y del README se marcan en un commit final.
 
 ---
 
