@@ -159,7 +159,7 @@ Convenciones de la prueba de píxel:
 - [x] En `/perf medir` con emulador del paso 8, Cruce da ≥ 50 FPS en el overlay `?fps=1`.
 - [x] El informe HTML muestra las variantes de Cruce, los LoAF, el resultado de `pixel`, las llamadas por cuadro y los renders por segundo, y su sección de comparación las enfrenta a la línea base del paso 2.
 - [x] El CI sigue ejecutando solo el humo (`e2e.yml` sin cambios de proyecto).
-- [ ] `npx tsc --noEmit` pasa, el humo pasa y el PR pasa la quality gate de SonarCloud.
+- [x] `npx tsc --noEmit` pasa, el humo pasa y el PR pasa la quality gate de SonarCloud.
 
 ## Decisiones
 
