@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
+import { FpsOverlay } from "@/components/fps-overlay";
 import { MagnetDialog } from "@/components/magnet/magnet-dialog";
 import { MagnetLayer } from "@/components/magnet/magnet-layer";
 import { useSession } from "@/components/session-provider";
@@ -111,6 +112,13 @@ const readPrueba = () =>
   process.env.NODE_ENV !== "production" &&
   new URLSearchParams(window.location.search).get("skin3d") === "prueba";
 const serverPrueba = () => false;
+
+// Spec 26: contador de FPS con `?fps=1`, fuera de producción o en un build con
+// `NEXT_PUBLIC_FPS_OVERLAY=1` (solo la imagen local `web` cuando se mide).
+const readFps = () =>
+  (process.env.NODE_ENV !== "production" ||
+    process.env.NEXT_PUBLIC_FPS_OVERLAY === "1") &&
+  new URLSearchParams(window.location.search).get("fps") === "1";
 const serverRadialKey = () => DEFAULT_RADIAL_KEY;
 
 // Teclas de la cabina: se ignoran al escribir el nombre en el modal (spec 11).
@@ -347,6 +355,7 @@ export function PlayScreen({ game }: { game: Game }) {
   // Spec 16: vista 3D. Solo con una escena en el registro (o la de prueba) y
   // con un juego real; la escena se carga con `import()` al activar la vista.
   const prueba = useSyncExternalStore(noSubscribe, readPrueba, serverPrueba);
+  const fpsOverlay = useSyncExternalStore(noSubscribe, readFps, serverPrueba);
   const {
     has3d,
     available: available3d,
@@ -842,6 +851,7 @@ export function PlayScreen({ game }: { game: Game }) {
           : "min-h-screen gap-4 px-3.5 pt-3.5 pb-7"
       } ${consoleLayout}`}
     >
+      {fpsOverlay && <FpsOverlay />}
       {/* HUD de React: no se muestra en pantalla completa */}
       {!fullscreen && (
         <div

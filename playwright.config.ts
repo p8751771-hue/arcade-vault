@@ -30,8 +30,24 @@ export default defineConfig({
   ],
   use: {
     baseURL: process.env.BASE_URL ?? "http://localhost:3000",
-    trace: "retain-on-failure",
-    video,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Spec 26: dos proyectos. `humo` es el de por defecto de la imagen `e2e`
+  // (`--project=humo`) y del CI; `rendimiento` se lanza aparte y dura minutos.
+  projects: [
+    {
+      name: "humo",
+      testMatch: "humo.spec.ts",
+      use: { ...devices["Desktop Chrome"], trace: "retain-on-failure", video },
+    },
+    {
+      // Una partida real: sin vídeo ni traza aunque `VIDEO=on`, porque grabar
+      // gasta CPU y falsearía los FPS. Un juego cada vez, nunca en paralelo.
+      name: "rendimiento",
+      testMatch: "rendimiento.spec.ts",
+      fullyParallel: false,
+      workers: 1,
+      timeout: 120_000,
+      use: { ...devices["Desktop Chrome"], trace: "off", video: "off" },
+    },
+  ],
 });

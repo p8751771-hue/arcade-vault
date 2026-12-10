@@ -41,7 +41,7 @@ Abre `http://localhost:3000`. Tras cambiar el código, o el `.env` (las `NEXT_PU
 docker compose --profile e2e run --rm e2e
 ```
 
-Construye la imagen de Playwright (la primera vez descarga unos 2 GB), ejecuta `e2e/humo.spec.ts` contra `web` y termina. Comprueba que:
+Construye la imagen de Playwright (la primera vez descarga unos 2 GB), ejecuta el proyecto `humo` (`e2e/humo.spec.ts`) contra `web` y termina. Comprueba que:
 
 - las páginas y los cinco juegos responden 200, sin errores en consola y sin "NO SE PUDO CARGAR";
 - cada `/jugar` dibuja su campo;
@@ -74,11 +74,15 @@ Abre `http://localhost:3001`. El informe se lee al abrir la página: tras otra e
 También se pueden ejecutar desde la máquina, sin contenedor (con Node de `.nvmrc`):
 
 ```bash
-npx playwright install chromium   # solo la primera vez
-npx playwright test               # contra http://localhost:3000
+npx playwright install chromium          # solo la primera vez
+npx playwright test --project=humo       # contra http://localhost:3000
 ```
 
-`BASE_URL` cambia el destino, por ejemplo `BASE_URL=http://localhost:3000 npx playwright test`. `VIDEO` funciona igual fuera del contenedor.
+`BASE_URL` cambia el destino, por ejemplo `BASE_URL=http://localhost:3000 npx playwright test --project=humo`. `VIDEO` funciona igual fuera del contenedor. Sin `--project`, Playwright ejecuta también la medición de rendimiento, que dura minutos.
+
+**Proyectos de Playwright** (spec 26): `humo` (`e2e/humo.spec.ts`, con el vídeo de `VIDEO`) es el que ejecuta por defecto la imagen `e2e` y el CI. `rendimiento` (`e2e/rendimiento.spec.ts`, siempre sin vídeo) mide los FPS y se lanza aparte; ver `docs/pruebas-performance.md`.
+
+**Contador de FPS** (spec 26): `NEXT_PUBLIC_FPS_OVERLAY=1 docker compose up -d --build web` construye `web` con el contador `?fps=1` activado. Sin la variable, el build arg queda vacío y el contador no existe.
 
 ## El humo en CI (spec 27)
 
@@ -96,7 +100,7 @@ El `<id-del-run>` sale de `gh run list --workflow e2e`, o se descarga el zip des
 ## Parar y limpiar
 
 ```bash
-docker compose --profile e2e down            # para web, informe y la red
+docker compose --profile e2e down            # para web, informe y la red arcade-vault-red
 docker compose --profile e2e down --rmi local # además borra las imágenes construidas
 rm -rf e2e/resultados                        # borra los resultados
 ```
@@ -113,8 +117,9 @@ rm -rf e2e/resultados                        # borra los resultados
   - `build`: `next build`.
   - `runner`: solo `.next/standalone`, `.next/static` y `public/`, como usuario `node`.
   - `e2e`: la imagen oficial de Playwright, como usuario `pwuser`.
-- Cada `FROM` va fijado por tag y digest. Node es el de `.nvmrc` (`26.13.1`). La imagen de Playwright trae su propio Node (`26.14.0`), que solo ejecuta las pruebas.
+- Cada `FROM` va fijado por tag y digest. Node es el de `.nvmrc` (`26.15.0`, LTS desde el spec 26). La imagen de Playwright trae su propio Node (`26.14.0`), que solo ejecuta las pruebas.
 - La versión de la imagen de Playwright tiene que ser la de `@playwright/test` en `package.json`. Si subes una, sube la otra.
+- La red por defecto se llama `arcade-vault-red` (spec 26): el stack de medición de `perf/docker-compose.yml` se une a ella como red externa. Si `perf/` está levantado, para primero ese compose y después este.
 
 ## Por qué no hay Supabase local
 
