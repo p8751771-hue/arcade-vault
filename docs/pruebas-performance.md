@@ -39,8 +39,9 @@ docker compose up -d web
 # 2. InfluxDB y Grafana
 docker compose -f perf/docker-compose.yml up -d influxdb grafana
 
-# 3. Humo (segundos), FPS (unos 4 min) y HTTP (1 min), uno detrás de otro
+# 3. Humo (segundos), píxel (1 min), FPS (unos 8 min) y HTTP (1 min), uno detrás de otro
 docker compose --profile e2e run --rm e2e
+docker compose --profile e2e run --rm e2e playwright test --project=pixel
 docker compose --profile e2e run --rm e2e playwright test --project=rendimiento
 docker compose -f perf/docker-compose.yml run --rm k6 run /perf/k6/arcade.js
 
@@ -55,7 +56,23 @@ Nunca lances la medición del navegador y k6 a la vez: compiten por la CPU y los
 
 **FPS (Playwright, `e2e/rendimiento.spec.ts`, proyecto `rendimiento`).** Para cada juego de `ARCADE_GAMES` abre `/juegos/<id>/jugar` con un navegador nuevo, pone la CPU a ×4 (CDP `Emulation.setCPUThrottlingRate`) y juega 30 s pulsando las teclas de su gamepad al ritmo de una persona, con una secuencia fija. Un muestreador `requestAnimationFrame` propio mide el tiempo entre cuadros (no toca el motor). Culebra se repite en 3D (tecla V) con SwiftShader, porque el contenedor no tiene GPU. Recoge también LCP y CLS. Este proyecto no graba vídeo ni traza aunque `VIDEO=on`: grabar gasta CPU y falsearía los FPS.
 
-Salida: una muestra por segundo en InfluxDB (base `arcade`, medidas `frame`, `vitals` y `resumen`, etiquetas `juego` y `vista`) y el resumen en `e2e/resultados/rendimiento.json`.
+Desde el spec 28 mide a 1920 × 1080 con `deviceScaleFactor: 2` (`e2e/pantalla.ts`), como un monitor 1080p con escalado al 200 %: a 1280 × 720 con DPR 1 las capas CRT cuestan mucho menos y el problema no se veía. Abre el juego con `?fps=1` y añade:
+
+- **Variantes de Cruce:** `larga` (3 min de partida, para el calentamiento) y `sin-crt` (las capas CRT de `app/globals.css` se ocultan con `addStyleTag` solo en esa página; el spec 04 no cambia). La diferencia con la `normal` es lo que cuestan las capas.
+- **LoAF:** `PerformanceObserver` con `long-animation-frame` (cuenta y ms). `null` si el navegador no lo da.
+- **Renders de la cabina:** un `<Profiler>` de React en `components/play-screen.tsx` cuenta sus commits con `?fps=1`. Se descartan el segundo del fin de partida y los 5 s siguientes (carga, arranque y cierre de la modalidad a los 3 s, spec 19). En producción solo funciona en la imagen construida con `NEXT_PUBLIC_FPS_OVERLAY=1`, que activa `reactProductionProfiling`.
+
+Salida: una muestra por segundo en InfluxDB (base `arcade`, medidas `frame`, `loaf`, `vitals` y `resumen`, etiquetas `juego`, `vista` y `variante`) y el resumen en `e2e/resultados/rendimiento.json`.
+
+**Píxel (Playwright, `e2e/pixel.spec.ts`, proyecto `pixel`, spec 28).** Cada juego juega una partida guionizada de 1800 cuadros con azar con semilla, y la prueba avanza ella misma `requestAnimationFrame` y `performance.now` de 16 en 16 ms. Resume 8 cuadros de control con el SHA-256 de su `getImageData` y los compara con las huellas doradas de `e2e/pixel/huellas.json`. También cuenta las llamadas de canvas por cuadro. Salida en `e2e/resultados/pixel.json`. Solo vale dentro de la imagen `e2e`: fuera de Docker se salta. Para regrabar las huellas, solo con el código sin cambios o en un spec que cambie el aspecto a propósito:
+
+```bash
+docker compose --profile e2e run --rm -e ACTUALIZAR_HUELLAS=1 e2e playwright test --project=pixel
+cp e2e/resultados/huellas-nuevas.json e2e/pixel/huellas.json
+docker compose --profile e2e build e2e   # las huellas viajan dentro de la imagen
+```
+
+`PIXEL_PNG=1` guarda además cada cuadro de control en `e2e/resultados/pixel/`.
 
 **HTTP (k6, `perf/k6/arcade.js`).** Un escenario `paginas`: 5 peticiones/s durante 1 min sobre `/`, `/biblioteca`, `/juegos/cruce` y `/salon-de-la-fama`, comprobando 200 y que no aparezca "NO SE PUDO CARGAR". Salida a InfluxDB (base `k6`). k6 marca la salida a InfluxDB 1.x como obsoleta para k6 v3: cuando llegue, habrá que cambiarla en un spec.
 
@@ -77,7 +94,7 @@ Un cuadro largo es uno de más de 50 ms: es el tirón que se nota.
 
 ## Grafana
 
-`http://127.0.0.1:3002` abre directamente el dashboard **Arcade Vault — rendimiento**, sin login (solo lectura). Paneles: FPS y p95 de `frame_ms` por juego y vista, cuadros largos, LCP y CLS por juego, p95 HTTP por página y errores HTTP. Se refresca cada 5 s, así que se ve la medición en curso.
+`http://127.0.0.1:3002` abre directamente el dashboard **Arcade Vault — rendimiento**, sin login (solo lectura). Paneles: FPS y p95 de `frame_ms` por juego, vista y variante, cuadros largos, LCP y CLS por juego, LoAF y renders de la cabina por segundo, p95 HTTP por página y errores HTTP. Se refresca cada 5 s, así que se ve la medición en curso.
 
 Grafana no guarda histórico: sus volúmenes se borran al empezar y al terminar cada `/perf`. El histórico son los informes HTML de `specs/perf/informes/`, en git.
 

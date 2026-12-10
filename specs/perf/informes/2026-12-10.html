@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arcade Vault — informe de rendimiento 2026-12-10</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: #8aa293;
+    color: #000000;
+    font-family: "Courier Prime", "Courier New", monospace;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: 1px; }
+  h2 {
+    font-size: 19px;
+    margin: 32px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 2px solid #000000;
+  }
+  h3 { font-size: 16px; margin: 18px 0 6px; }
+  p { margin: 6px 0; }
+  .sub { color: #0e1511; margin: 0 0 16px; }
+  section {
+    background: #748c7d;
+    border: 2px solid #000000;
+    padding: 12px 16px 16px;
+    margin: 0 0 18px;
+  }
+  section > h2:first-child { margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+  th, td { border: 1px solid #0e1511; padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { background: #8aa293; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  code { font-family: inherit; background: #8aa293; padding: 0 3px; }
+  .sem {
+    display: inline-block;
+    min-width: 70px;
+    text-align: center;
+    font-weight: bold;
+    color: #000000;
+    background: #8aa293;
+    border: 3px solid #000000;
+    padding: 0 6px;
+  }
+  .ok { border-color: #2f6b3a; }
+  .aviso { border-color: #8a6d1f; }
+  .falla { border-color: #8a2b2b; }
+  .bloq {
+    display: inline-block;
+    font-weight: bold;
+    border: 3px solid #8a2b2b;
+    padding: 0 6px;
+    background: #8aa293;
+  }
+  .base {
+    display: inline-block;
+    font-weight: bold;
+    border: 3px solid #8a6d1f;
+    padding: 0 6px;
+    background: #8aa293;
+  }
+  .cves { font-size: 12px; word-break: break-word; }
+  .nota { border-left: 4px solid #000000; padding: 4px 10px; margin: 8px 0; background: #8aa293; }
+  ul { margin: 6px 0; padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>ARCADE VAULT — INFORME DE RENDIMIENTO</h1>
+<p class="sub">2026-12-10 · modo completo con emulador · paso 8 del spec 28 (comparación final) · generado por <code>@perf-tester</code></p>
+
+<section>
+<h2>1. Resumen</h2>
+<table>
+<thead><tr><th>Área</th><th>Estado</th><th>Frase</th></tr></thead>
+<tbody>
+<tr><td>Humo</td><td><span class="sem ok">OK</span></td><td>23 de 23 pruebas aprobadas, ningún fallo.</td></tr>
+<tr><td>Píxel</td><td><span class="sem ok">OK</span></td><td>Las huellas coinciden en los cinco juegos. Llamadas de canvas por cuadro: Cruce de 1427 a 542 (−62 %) y Culebra de 587 a 23 (−96 %); los otros tres, igual que en la línea base.</td></tr>
+<tr><td>FPS 2D (contenedor)</td><td><span class="sem aviso">AVISO</span></td><td>34,1–35,8 FPS con un p95 de 33,4 ms (umbral absoluto de 58 FPS sin cumplir, como ya se sabía). En la comparación A/B en las mismas condiciones (A-B-A-B), el código actual no empeora: de −0,2 FPS (Cruce) a +2,8 FPS frente al commit <code>940a4bf</code>. Renders de la cabina: de 0,03 a 0,15 por segundo (≤ 0,2 en los cinco).</td></tr>
+<tr><td>3D</td><td><span class="sem aviso">AVISO</span></td><td>La primera pasada de <code>culebra 3d</code> falló: al pulsar V salió «CAMBIAR A 3D TERCERA», porque ya habían pasado los 3 s de gracia. La repetición pasó: 8,4 FPS, p95 de 266,7 ms. La línea base daba 8,9 en la misma tanda. Es una prueba intermitente, no un cambio de la app.</td></tr>
+<tr><td>Web Vitals</td><td><span class="sem aviso">AVISO</span></td><td>p75 de los cinco 2D: LCP de 2364 ms y CLS de 0,011 (OK). Con el 3D, el LCP p75 llega a 2500 ms, justo en el límite. Bloques da 2500 ms y Culebra 3D 3456 ms.</td></tr>
+<tr><td>HTTP</td><td><span class="sem ok">OK</span></td><td>p95 global de 438,8 ms y 0 % de errores. Peor página: <code>/biblioteca</code>, con 791,2 ms (por debajo de 800). Arranque en frío: 1041,9 ms en los primeros 15 s.</td></tr>
+<tr><td>Versiones</td><td><span class="sem aviso">AVISO</span></td><td>Las seis imágenes son estables, están al día y con el digest actual. 13 de las 19 dependencias npm tienen una versión más nueva (solo se informa).</td></tr>
+<tr><td>Vulnerabilidades</td><td><span class="sem ok">OK</span></td><td>Las cinco imágenes que se ejecutan dan 0 CRITICAL/HIGH con arreglo. Las cinco bases fijadas traen 91 HIGH, que corrigen las derivadas.</td></tr>
+<tr><td>Emulador</td><td><span class="sem falla">FALLA</span></td><td>Cruce da unos 41–47 FPS (lectura a los 30 s: 49), por debajo de 50. <strong>Es una regresión del código del spec 28:</strong> con la imagen de <code>940a4bf</code>, Cruce da 55–59 y Culebra 59 en las mismas condiciones. Asteroides, Bloques y Ladrillos: 56–60.</td></tr>
+<tr><td><code>scores</code> sin cambios</td><td><span class="sem falla">FALLA</span></td><td>46 filas antes y 47 después. La fila nueva (Bloques, 54 100, 07:20:00 UTC) cae entre dos pasadas de Playwright y antes de arrancar el emulador, con un nombre que ninguna prueba escribe. Todo apunta a una partida externa, pero el recuento cambió.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>2. Entorno</h2>
+<table>
+<tbody>
+<tr><th>Commit</th><td><code>d06b9ef</code> (<code>spec-28-step-07</code>)</td></tr>
+<tr><th>Rama</th><td><code>spec-28-perf-arreglos-2d</code> (árbol limpio al empezar)</td></tr>
+<tr><th>Fecha</th><td>2026-12-10, de 03:55 a 04:52 (UTC−3)</td></tr>
+<tr><th>Máquina</th><td>AMD Ryzen 7 4800H with Radeon Graphics + NVIDIA GeForce RTX 2060 (driver 620.73.04) · 16 hilos · 14 GiB de RAM (5,1 GiB disponibles al empezar) + 4 GiB de swap · kernel 7.0.0-48-generic</td></tr>
+<tr><th>Carga</th><td>Media de carga entre 6,8 y 11 durante toda la ejecución. Un Firefox abierto de la persona usaba alrededor de un núcleo. Por eso el FPS absoluto del contenedor solo sirve para comparar dentro de esta misma tanda.</td></tr>
+<tr><th>Docker</th><td>Docker Desktop, contexto <code>desktop-linux</code>, servidor 29.5.3</td></tr>
+<tr><th>Modo de <code>/perf</code></th><td>completo (pasos 0 a 7) · emulador: sí, Opción A · subidas aprobadas: ninguna</td></tr>
+<tr><th>Entorno limpio (paso 0)</th><td>El 3000 estaba libre y no había ningún emulador arrancado. Se borraron los contenedores y las imágenes propias de los dos compose (<code>--rmi local</code>), se hizo <code>docker builder prune -f</code> (5,18 GB) y se borraron los volúmenes de InfluxDB, Grafana y Trivy, además de <code>e2e/resultados/</code> y <code>.next/</code>. Todo se reconstruyó con <code>--no-cache --pull</code>.</td></tr>
+<tr><th>Build de <code>web</code></th><td>Producción standalone con <code>NEXT_PUBLIC_FPS_OVERLAY=1</code> (perfilado de React activo), contra el Supabase actual (solo lectura)</td></tr>
+<tr><th>Línea base A/B</th><td>Imagen <code>web</code> del commit <code>940a4bf</code> (<code>spec-28-step-02</code>, juegos y cabina sin tocar), construida desde un <code>git worktree</code> en <code>.next/ab-940a4bf</code> con <code>docker compose -p 05-arcade-vault build web</code> y el mismo argumento. Se alternó con la actual (<code>docker tag</code> + <code>up -d --no-build --force-recreate web</code>). La imagen <code>e2e</code> fue la misma en todas las pasadas. El worktree y la imagen base se borraron al terminar.</td></tr>
+<tr><th>Medición</th><td>Playwright 1.65.2 (Chromium headless del contenedor, sin GPU), 1920 × 1080 con DPR 2, CPU ×4 por CDP, 30 s por juego (Cruce <code>larga</code>: 180 s), sin vídeo · k6 2.4.0, 5 peticiones/s durante 1 min</td></tr>
+<tr><th>Emulador</th><td>AVD <code>Medium_Phone_API_37.0</code>, Opción A: <code>-gpu host</code> con PRIME a la RTX 2060 (<code>nvidia-smi</code> listaba <code>qemu-system-x86_64</code>; WebGL: «Android Emulator OpenGL ES Translator (NVIDIA GeForce RTX 2060/PCIe/SSE2)»), <code>-no-snapshot-load -no-snapshot-save -no-boot-anim</code>, <code>adb reverse tcp:3000 tcp:3000</code>. El AVD ya traía <code>wm size 720x1600</code>, densidad 280 y las tres escalas de animación a 0. Se dejó tal cual, así que Chrome tenía <code>prefers-reduced-motion: reduce</code> y la banda de refresco estaba oculta. Viewport de 411 × 810 con DPR 1,75.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>3. Versiones</h2>
+<h3>Imágenes</h3>
+<table>
+<thead><tr><th>Pieza</th><th>Fijada (tag y digest)</th><th>Última estable</th><th>¿Estable?</th><th>¿Al día?</th></tr></thead>
+<tbody>
+<tr><td>Node (<code>Dockerfile</code>, <code>.nvmrc</code>)</td><td><code>node:26.15.0-slim</code> · <code>sha256:d1bc497d…8346818</code></td><td>v26.15.0 (LTS «Lithium»); el digest coincide con el actual del tag</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Playwright (<code>Dockerfile</code>, etapa <code>e2e</code>)</td><td><code>mcr.microsoft.com/playwright:v1.65.2-noble</code> · <code>sha256:d25b33f3…c071d2e5</code></td><td>v1.65.2-noble; coincide con <code>@playwright/test</code> 1.65.2</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>k6 (<code>perf/imagenes/k6.Dockerfile</code>)</td><td><code>grafana/k6:2.4.0</code> · <code>sha256:d41bb79c…a4747e7a276</code></td><td>2.4.0</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>InfluxDB 1.x (<code>perf/imagenes/influxdb.Dockerfile</code>)</td><td><code>influxdb:1.13.2</code> · <code>sha256:1af977b2…4e56da332</code></td><td>1.13.2</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Grafana OSS (<code>perf/imagenes/grafana.Dockerfile</code>)</td><td><code>grafana/grafana:13.4.0</code> · <code>sha256:0dcf4655…ac0d68b2</code></td><td>13.4.0</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Trivy (<code>docker run --rm</code>)</td><td><code>aquasec/trivy:0.77.0</code> · <code>sha256:6c905f47…f7f54a36</code></td><td>0.77.0</td><td>Sí</td><td>Sí</td></tr>
+</tbody>
+</table>
+<p>Los seis digest fijados coinciden con el que publica hoy el registro para su tag (<code>docker buildx imagetools inspect</code>).</p>
+<h3>Dependencias npm (<code>package.json</code>; solo se informan)</h3>
+<table>
+<thead><tr><th>Paquete</th><th>Tipo</th><th>Fijada (instalada)</th><th>Última estable (npm <code>latest</code>)</th><th>¿Estable?</th><th>¿Al día?</th></tr></thead>
+<tbody>
+<tr><td><code>@supabase/ssr</code></td><td>dep</td><td>^0.12.7 (0.12.7)</td><td>0.12.7</td><td>Sí</td><td>Sí</td></tr>
+<tr><td><code>@supabase/supabase-js</code></td><td>dep</td><td>^2.119.2 (2.119.2)</td><td>2.120.0</td><td>Sí</td><td>No (minor)</td></tr>
+<tr><td><code>next</code></td><td>dep</td><td>16.4.6</td><td>16.5.1</td><td>Sí</td><td>No (minor)</td></tr>
+<tr><td><code>react</code></td><td>dep</td><td>19.3.0</td><td>19.3.1</td><td>Sí</td><td>No (patch)</td></tr>
+<tr><td><code>react-dom</code></td><td>dep</td><td>19.3.0</td><td>19.3.1</td><td>Sí</td><td>No (patch)</td></tr>
+<tr><td><code>resend</code></td><td>dep</td><td>^6.39.0 (6.39.0)</td><td>6.43.1</td><td>Sí</td><td>No (minor)</td></tr>
+<tr><td><code>three</code></td><td>dep</td><td>0.187.0</td><td>0.187.0</td><td>Sí</td><td>Sí</td></tr>
+<tr><td><code>@playwright/test</code></td><td>dev</td><td>1.65.2</td><td>1.65.2</td><td>Sí</td><td>Sí</td></tr>
+<tr><td><code>@tailwindcss/turbopack</code></td><td>dev</td><td>4.3.3</td><td>4.3.5</td><td>Sí</td><td>No (patch)</td></tr>
+<tr><td><code>@types/node</code></td><td>dev</td><td>^26.6.11 (26.6.11)</td><td>26.6.11</td><td>Sí</td><td>Sí</td></tr>
+<tr><td><code>@types/react</code></td><td>dev</td><td>^19 (19.3.0)</td><td>19.3.3</td><td>Sí</td><td>No (patch)</td></tr>
+<tr><td><code>@types/react-dom</code></td><td>dev</td><td>^19 (19.3.0)</td><td>19.3.0</td><td>Sí</td><td>Sí</td></tr>
+<tr><td><code>@types/three</code></td><td>dev</td><td>0.187.0</td><td>0.187.0</td><td>Sí</td><td>Sí</td></tr>
+<tr><td><code>eslint</code></td><td>dev</td><td>^9 (9.39.5)</td><td>10.16.0</td><td>Sí</td><td>No (major)</td></tr>
+<tr><td><code>eslint-config-next</code></td><td>dev</td><td>16.4.6</td><td>16.5.1</td><td>Sí</td><td>No (minor, va con <code>next</code>)</td></tr>
+<tr><td><code>eslint-config-prettier</code></td><td>dev</td><td>10.1.8</td><td>10.2.0</td><td>Sí</td><td>No (minor)</td></tr>
+<tr><td><code>prettier</code></td><td>dev</td><td>3.10.1</td><td>3.10.2</td><td>Sí</td><td>No (patch)</td></tr>
+<tr><td><code>tailwindcss</code></td><td>dev</td><td>4.3.3</td><td>4.3.5</td><td>Sí</td><td>No (patch)</td></tr>
+<tr><td><code>typescript</code></td><td>dev</td><td>^5 (5.9.3)</td><td>7.0.2</td><td>Sí</td><td>No (major)</td></tr>
+</tbody>
+</table>
+<p>Ninguna dependencia fija una versión <code>latest</code>, <code>rc</code>, <code>beta</code>, <code>alpha</code>, <code>canary</code>, <code>nightly</code> ni <code>next</code>. Es la misma situación que el 2026-12-09. Las subidas de <code>next</code>/<code>react</code>, eslint 10 y typescript 7 son de spec propio.</p>
+</section>
+
+<section>
+<h2>4. Vulnerabilidades</h2>
+<p>Trivy 0.77.0 con <code>--severity CRITICAL,HIGH --ignore-unfixed</code>: solo cuenta lo que tiene una versión con arreglo. Las MEDIUM no se cuentan.</p>
+<h3>Imágenes que se ejecutan (bloquean)</h3>
+<table>
+<thead><tr><th>Imagen</th><th class="n">CRITICAL</th><th class="n">HIGH</th><th>Estado</th></tr></thead>
+<tbody>
+<tr><td><code>05-arcade-vault-web</code> (construida, etapa <code>runner</code>)</td><td class="n">0</td><td class="n">0</td><td><span class="sem ok">OK</span></td></tr>
+<tr><td><code>05-arcade-vault-e2e</code> (construida, etapa <code>e2e</code>)</td><td class="n">0</td><td class="n">0</td><td><span class="sem ok">OK</span></td></tr>
+<tr><td><code>arcade-vault-perf/influxdb:1.13.2-parcheada</code></td><td class="n">0</td><td class="n">0</td><td><span class="sem ok">OK</span></td></tr>
+<tr><td><code>arcade-vault-perf/k6:2.4.0-parcheada</code></td><td class="n">0</td><td class="n">0</td><td><span class="sem ok">OK</span></td></tr>
+<tr><td><code>arcade-vault-perf/grafana:13.4.0-parcheada</code></td><td class="n">0</td><td class="n">0</td><td><span class="sem ok">OK</span></td></tr>
+</tbody>
+</table>
+<p>Ninguna queda BLOQUEADA.</p>
+<h3>Bases fijadas (se informan; se corrigen en la derivada)</h3>
+<table>
+<thead><tr><th>Imagen base</th><th>La usa</th><th class="n">CRITICAL</th><th class="n">HIGH</th><th>Estado</th></tr></thead>
+<tbody>
+<tr><td><code>node:26.15.0-slim</code></td><td><code>web</code> (<code>runner</code>)</td><td class="n">0</td><td class="n">25</td><td><span class="base">base, se corrige en la derivada</span></td></tr>
+<tr><td><code>mcr.microsoft.com/playwright:v1.65.2-noble</code></td><td><code>e2e</code></td><td class="n">0</td><td class="n">31</td><td><span class="base">base, se corrige en la derivada</span></td></tr>
+<tr><td><code>influxdb:1.13.2</code></td><td><code>…/influxdb:1.13.2-parcheada</code></td><td class="n">0</td><td class="n">16</td><td><span class="base">base, se corrige en la derivada</span></td></tr>
+<tr><td><code>grafana/k6:2.4.0</code></td><td><code>…/k6:2.4.0-parcheada</code></td><td class="n">0</td><td class="n">10</td><td><span class="base">base, se corrige en la derivada</span></td></tr>
+<tr><td><code>grafana/grafana:13.4.0</code></td><td><code>…/grafana:13.4.0-parcheada</code></td><td class="n">0</td><td class="n">9</td><td><span class="base">base, se corrige en la derivada</span></td></tr>
+</tbody>
+</table>
+<p>Ningún hallazgo de las bases sobrevive en su derivada. El detalle:</p>
+<table class="cves">
+<thead><tr><th>Base</th><th>Paquete</th><th>Instalada</th><th>Con arreglo</th><th>CVE</th></tr></thead>
+<tbody>
+<tr><td>node</td><td><code>libc6</code>, <code>libc-bin</code></td><td>2.41-12+deb13u5</td><td>2.41-12+deb13u6</td><td>CVE-2026-136270</td></tr>
+<tr><td>node</td><td><code>libzstd1</code></td><td>1.5.7+dfsg-1</td><td>1.5.7+dfsg-1+deb13u1</td><td>CVE-2026-124851</td></tr>
+<tr><td>node, playwright</td><td><code>tar</code> (npm, el que trae npm; no llega a <code>runner</code> ni a <code>e2e</code>)</td><td>7.5.22</td><td>7.5.24 / 8.0.0 / 8.0.2</td><td>22 CVE: CVE-2026-140118, -140119, -140229, -140230, -140231, -140234, -140235, -140236, -140238, -140239, -140240, -140241, -140242, -140244, -140245, -140246, -140247, -140248, -140249, -140250, -140251, -140252</td></tr>
+<tr><td>playwright</td><td><code>dbus</code>, <code>dbus-bin</code>, <code>dbus-daemon</code>, <code>dbus-session-bus-common</code>, <code>dbus-system-bus-common</code>, <code>dbus-user-session</code>, <code>libdbus-1-3</code></td><td>1.14.10-4ubuntu4.1</td><td>1.14.10-4ubuntu4.2</td><td>CVE-2026-143951</td></tr>
+<tr><td>playwright</td><td><code>libc6</code>, <code>libc-bin</code></td><td>2.39-0ubuntu8.12</td><td>2.39-0ubuntu8.13</td><td>CVE-2026-136270</td></tr>
+<tr><td>influxdb</td><td><code>bsdutils</code>, <code>libblkid1</code>, <code>libmount1</code>, <code>libsmartcols1</code>, <code>libuuid1</code>, <code>mount</code>, <code>util-linux</code>, <code>util-linux-extra</code></td><td>2.38.1-5+deb12u3</td><td>2.38.1-5+deb12u4</td><td>CVE-2026-53613</td></tr>
+<tr><td>influxdb</td><td><code>libc6</code>, <code>libc-bin</code></td><td>2.36-9+deb12u14</td><td>2.36-9+deb12u15</td><td>CVE-2026-136270</td></tr>
+<tr><td>influxdb</td><td><code>libpam0g</code>, <code>libpam-modules</code>, <code>libpam-modules-bin</code>, <code>libpam-runtime</code></td><td>1.5.2-6+deb12u2</td><td>1.5.2-6+deb12u3</td><td>CVE-2025-6020</td></tr>
+<tr><td>influxdb</td><td><code>libzstd1</code></td><td>1.5.4+dfsg2-5</td><td>1.5.4+dfsg2-5+deb12u1</td><td>CVE-2026-124851</td></tr>
+<tr><td>influxdb</td><td><code>zlib1g</code></td><td>1:1.2.13.dfsg-1</td><td>1:1.2.13.dfsg-1+deb12u1</td><td>CVE-2026-85091</td></tr>
+<tr><td>k6, grafana</td><td><code>busybox</code>, <code>busybox-binsh</code>, <code>ssl_client</code></td><td>1.37.0-r31</td><td>1.37.0-r32</td><td>CVE-2026-140044</td></tr>
+<tr><td>k6</td><td><code>libcrypto3</code>, <code>libssl3</code></td><td>3.5.8-r0</td><td>3.5.10-r0 / 3.5.9-r2</td><td>CVE-2026-107494, CVE-2026-124709</td></tr>
+<tr><td>grafana</td><td><code>libcrypto3</code>, <code>libssl3</code></td><td>3.5.9-r0</td><td>3.5.10-r0 / 3.5.9-r2</td><td>CVE-2026-107494, CVE-2026-124709</td></tr>
+<tr><td>k6</td><td><code>musl</code>, <code>musl-utils</code></td><td>1.2.6-r2</td><td>1.2.6-r3</td><td>CVE-2026-107891</td></tr>
+<tr><td>k6</td><td><code>zlib</code></td><td>1.3.2-r0</td><td>1.3.2-r1</td><td>CVE-2026-85091</td></tr>
+<tr><td>grafana</td><td><code>github.com/grafana/tempo</code> (plugin incluido; la derivada lo quita)</td><td>v1.5.1-0.20260910130453-bcfe9f230c1d</td><td>2.10.3 / 2.8.4, 2.9.2, 2.10.2</td><td>CVE-2026-21728, CVE-2026-28377</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>5. Humo de Playwright y píxel</h2>
+<p><strong>Humo</strong> (<code>docker compose --profile e2e run --rm e2e</code>): <strong>23 aprobadas, 0 falladas</strong>, 0 omitidas y 0 intermitentes, en 28,1 s. Sin fallos que copiar.</p>
+<h3>Píxel (spec 28)</h3>
+<p>Proyecto <code>pixel</code>: 1800 cuadros guionizados por juego, con reloj y azar fijos, contra las huellas doradas de <code>e2e/pixel/huellas.json</code>. Pasaron las 5 pruebas en 57,8 s.</p>
+<table>
+<thead><tr><th>Juego</th><th>Huellas</th><th>Cuadros distintos</th><th class="n">Llamadas/cuadro (media)</th><th class="n">Máximo</th><th class="n">Línea base (media / máx.)</th><th class="n">Cambio de la media</th></tr></thead>
+<tbody>
+<tr><td>asteroides</td><td><span class="sem ok">OK</span> coinciden</td><td>ninguno</td><td class="n">123</td><td class="n">154</td><td class="n">123 / 154</td><td class="n">0 %</td></tr>
+<tr><td>bloques</td><td><span class="sem ok">OK</span> coinciden</td><td>ninguno</td><td class="n">295</td><td class="n">367</td><td class="n">295 / 367</td><td class="n">0 %</td></tr>
+<tr><td>ladrillos</td><td><span class="sem ok">OK</span> coinciden</td><td>ninguno</td><td class="n">130</td><td class="n">140</td><td class="n">130 / 140</td><td class="n">0 %</td></tr>
+<tr><td>culebra</td><td><span class="sem ok">OK</span> coinciden</td><td>ninguno</td><td class="n">23</td><td class="n">33</td><td class="n">587 / 638</td><td class="n">−96 %</td></tr>
+<tr><td>cruce</td><td><span class="sem ok">OK</span> coinciden</td><td>ninguno</td><td class="n">542</td><td class="n">592</td><td class="n">1427 / 1477</td><td class="n">−62 %</td></tr>
+</tbody>
+</table>
+<p>Se cumple el criterio del spec 28: en Cruce y Culebra, la media baja al menos un 50 %.</p>
+</section>
+
+<section>
+<h2>6. FPS por juego, vista y variante</h2>
+<p>Pasada completa del proyecto <code>rendimiento</code> (de 04:08 a 04:15) con la imagen actual: 1920 × 1080, DPR 2 y CPU ×4. Umbral del spec 26 para el 2D: ≥ 58 FPS y p95 ≤ 20 ms en la variante <code>normal</code>. El spec 28 lo sustituye en el contenedor por «sin regresión frente a la línea base» (Decisiones). Renders: ≤ 0,2 por segundo en la variante <code>normal</code>.</p>
+<table>
+<thead><tr><th>Juego</th><th>Vista</th><th>Variante</th><th class="n">FPS medio</th><th class="n">p95 (ms)</th><th class="n">Cuadros &gt; 50 ms</th><th class="n">LoAF (cuenta / ms)</th><th class="n">Renders/s</th><th>Umbral 58 FPS / 20 ms</th><th>Renders ≤ 0,2</th></tr></thead>
+<tbody>
+<tr><td>asteroides</td><td>2d</td><td>normal</td><td class="n">35,4</td><td class="n">33,4</td><td class="n">5</td><td class="n">12 / 639</td><td class="n">0,03</td><td>No</td><td>Sí</td></tr>
+<tr><td>bloques</td><td>2d</td><td>normal</td><td class="n">34,9</td><td class="n">33,4</td><td class="n">4</td><td class="n">15 / 804</td><td class="n">0,03</td><td>No</td><td>Sí</td></tr>
+<tr><td>ladrillos</td><td>2d</td><td>normal</td><td class="n">34,1</td><td class="n">33,4</td><td class="n">12</td><td class="n">20 / 1221</td><td class="n">0,05</td><td>No</td><td>Sí</td></tr>
+<tr><td>culebra</td><td>2d</td><td>normal</td><td class="n">35,8</td><td class="n">33,4</td><td class="n">7</td><td class="n">23 / 1333</td><td class="n">0,15</td><td>No</td><td>Sí</td></tr>
+<tr><td>cruce</td><td>2d</td><td>normal</td><td class="n">34,4</td><td class="n">33,4</td><td class="n">9</td><td class="n">16 / 892</td><td class="n">0,04</td><td>No</td><td>Sí</td></tr>
+<tr><td>cruce</td><td>2d</td><td>larga (180 s)</td><td class="n">34,7</td><td class="n">33,4</td><td class="n">28</td><td class="n">109 / 6014</td><td class="n">0,03</td><td>—</td><td>—</td></tr>
+<tr><td>cruce</td><td>2d</td><td>sin-crt</td><td class="n">51,3</td><td class="n">33,4</td><td class="n">3</td><td class="n">2 / 131</td><td class="n">0,04</td><td>—</td><td>—</td></tr>
+<tr><td>culebra</td><td>3d</td><td>normal</td><td class="n">8,4*</td><td class="n">266,7</td><td class="n">206</td><td class="n">213 / 28170</td><td class="n">0,00</td><td>sin umbral</td><td>—</td></tr>
+</tbody>
+</table>
+<p>* La primera pasada de <code>culebra 3d</code> falló sin medir: «<code>expect(getByRole('button', { name: 'VISTA 3D', pressed: true })).toBeVisible()</code> failed, Timeout: 20000ms, element(s) not found». El árbol de accesibilidad mostraba el diálogo «CAMBIAR A 3D TERCERA DIFÍCIL — CAMBIAR Y REINICIAR / SEGUIR JUGANDO» y el overlay a 29 FPS. Con 1080p, DPR 2 y CPU ×4, la página tarda tanto en dibujar el campo que la gracia de 3 s del spec 19 ya ha terminado cuando la prueba pulsa V. La lógica de la gracia es la misma en <code>940a4bf</code> y en <code>d06b9ef</code>, y la prueba pasó en las otras dos pasadas (la de la base y la de la segunda tanda actual). El valor 8,4 es el de esa segunda tanda actual. Se trata en <a href="../vista-3d/propuesta.md"><code>specs/perf/vista-3d/propuesta.md</code></a>.</p>
+<p><strong>Las capas CRT, en el contenedor:</strong> Cruce pasa de 34,4 FPS (<code>normal</code>) a 51,3 (<code>sin-crt</code>), un +49 %, y los LoAF bajan de 16 a 2 (de 892 a 131 ms). La base da lo mismo (34,4 → 50,0). Así que, a 1080p con DPR 2, la mayor parte del coste es recomponer las capas CRT de pantalla completa, no el canvas: los cinco juegos caen igual con 23 o con 542 llamadas por cuadro. En el emulador no pasa lo mismo (sección 9). Propuesta: <a href="../capas-crt/propuesta.md"><code>specs/perf/capas-crt/propuesta.md</code></a>.</p>
+<p><strong>Partida larga:</strong> en 3 minutos el FPS no se degrada (34,7 frente a 34,4 de la de 30 s). Los cuadros largos se reparten de forma uniforme: 28 en 180 s, frente a 9 en 30 s.</p>
+
+<h3>Comparación A/B en las mismas condiciones (contenedor)</h3>
+<p>Como pide el spec 28 (Decisiones, «Comparación A/B del paso 7»), se midió la imagen del commit <code>940a4bf</code> alternándola con la actual, en este orden: A1 (la pasada completa de arriba, de 04:08 a 04:15), B1 (de 04:15 a 04:20), A2 (de 04:20 a 04:24) y B2 (de 04:25 a 04:28). Variante <code>normal</code> y <code>sin-crt</code>. La imagen <code>e2e</code> fue la misma en todas.</p>
+<table>
+<thead><tr><th>Juego</th><th class="n">A1 actual</th><th class="n">B1 base</th><th class="n">A2 actual</th><th class="n">B2 base</th><th class="n">Media actual</th><th class="n">Media base</th><th class="n">Diferencia</th></tr></thead>
+<tbody>
+<tr><td>asteroides</td><td class="n">35,4</td><td class="n">34,5</td><td class="n">33,1</td><td class="n">29,9</td><td class="n">34,3</td><td class="n">32,2</td><td class="n">+2,1</td></tr>
+<tr><td>bloques</td><td class="n">34,9</td><td class="n">33,9</td><td class="n">34,8</td><td class="n">30,3</td><td class="n">34,9</td><td class="n">32,1</td><td class="n">+2,8</td></tr>
+<tr><td>ladrillos</td><td class="n">34,1</td><td class="n">32,8</td><td class="n">34,5</td><td class="n">32,0</td><td class="n">34,3</td><td class="n">32,4</td><td class="n">+1,9</td></tr>
+<tr><td>culebra</td><td class="n">35,8</td><td class="n">35,1</td><td class="n">35,2</td><td class="n">34,1</td><td class="n">35,5</td><td class="n">34,6</td><td class="n">+0,9</td></tr>
+<tr><td>cruce</td><td class="n">34,4</td><td class="n">34,4</td><td class="n">32,5</td><td class="n">32,9</td><td class="n">33,5</td><td class="n">33,7</td><td class="n">−0,2</td></tr>
+<tr><td>cruce sin-crt</td><td class="n">51,3</td><td class="n">50,0</td><td class="n">51,3</td><td class="n">50,5</td><td class="n">51,3</td><td class="n">50,3</td><td class="n">+1,0</td></tr>
+<tr><td>culebra 3d</td><td class="n">falló</td><td class="n">8,9</td><td class="n">8,4</td><td class="n">—</td><td class="n">8,4</td><td class="n">8,9</td><td class="n">−0,5 (ruido de SwiftShader)</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Juego (normal)</th><th class="n">p95 actual (A1 / A2)</th><th class="n">p95 base (B1 / B2)</th><th class="n">LoAF actual (A1 / A2)</th><th class="n">LoAF base (B1 / B2)</th><th class="n">Renders/s actual</th><th class="n">Renders/s base</th></tr></thead>
+<tbody>
+<tr><td>asteroides</td><td class="n">33,4 / 33,4</td><td class="n">33,4 / 50,0</td><td class="n">12 / 25</td><td class="n">19 / 22</td><td class="n">0,03 / 0,03</td><td class="n">2,24 / 2,25</td></tr>
+<tr><td>bloques</td><td class="n">33,4 / 33,4</td><td class="n">33,4 / 49,9</td><td class="n">15 / 14</td><td class="n">21 / 15</td><td class="n">0,03 / 0,04</td><td class="n">2,28 / 2,24</td></tr>
+<tr><td>ladrillos</td><td class="n">33,4 / 33,4</td><td class="n">33,4 / 50,0</td><td class="n">20 / 20</td><td class="n">18 / 21</td><td class="n">0,05 / 0,05</td><td class="n">2,53 / 2,64</td></tr>
+<tr><td>culebra</td><td class="n">33,4 / 33,4</td><td class="n">33,4 / 49,9</td><td class="n">23 / 27</td><td class="n">14 / 33</td><td class="n">0,15 / 0,15</td><td class="n">2,46 / 2,42</td></tr>
+<tr><td>cruce</td><td class="n">33,4 / 33,4</td><td class="n">33,4 / 33,4</td><td class="n">16 / 24</td><td class="n">9 / 17</td><td class="n">0,04 / 0,04</td><td class="n">2,21 / 2,22</td></tr>
+</tbody>
+</table>
+<p class="nota"><strong>Lectura:</strong> en el contenedor no hay regresión. Con dos pasadas de cada lado, el código actual da igual o más FPS en los cinco juegos (Cruce, −0,2: ruido). Su p95 nunca pasa de 33,4 ms, mientras que la base llega a 50 ms en B2. Los renders bajan de 2,2–2,6 a 0,03–0,15 por segundo. Dentro de una misma imagen, el FPS varía hasta 4,6 FPS entre pasadas (B1 → B2 en Asteroides) por la carga de la máquina, así que una sola pasada no basta para comparar.</p>
+</section>
+
+<section>
+<h2>7. Web Vitals</h2>
+<p>Medidos en <code>/juegos/&lt;id&gt;/jugar?fps=1</code> con CPU ×4 aplicada antes de cargar, 1920 × 1080 con DPR 2, perfil nuevo y sin caché. Umbral: LCP p75 &lt; 2500 ms y CLS p75 &lt; 0,1 (p75 por el rango más cercano).</p>
+<table>
+<thead><tr><th>Juego</th><th>Vista / variante</th><th class="n">LCP (ms)</th><th class="n">CLS</th></tr></thead>
+<tbody>
+<tr><td>asteroides</td><td>2d normal</td><td class="n">1684</td><td class="n">0,011</td></tr>
+<tr><td>bloques</td><td>2d normal</td><td class="n">2500 (en el límite por separado)</td><td class="n">0,011</td></tr>
+<tr><td>ladrillos</td><td>2d normal</td><td class="n">1756</td><td class="n">0,011</td></tr>
+<tr><td>culebra</td><td>2d normal</td><td class="n">2364</td><td class="n">0,012</td></tr>
+<tr><td>cruce</td><td>2d normal</td><td class="n">2064</td><td class="n">0,011</td></tr>
+<tr><td>cruce</td><td>2d larga</td><td class="n">2540</td><td class="n">0,011</td></tr>
+<tr><td>cruce</td><td>2d sin-crt</td><td class="n">2740</td><td class="n">0,011</td></tr>
+<tr><td>culebra</td><td>3d (pasada A2)</td><td class="n">3456</td><td class="n">0,014</td></tr>
+<tr><td colspan="2">p75 de los cinco 2D <code>normal</code></td><td class="n">2364 <span class="sem ok">OK</span></td><td class="n">0,011 <span class="sem ok">OK</span></td></tr>
+<tr><td colspan="2">p75 con el 3D incluido</td><td class="n">2500 <span class="sem aviso">AVISO</span></td><td class="n">0,012 <span class="sem ok">OK</span></td></tr>
+</tbody>
+</table>
+<p>El LCP de cada página varía mucho entre cargas. Cruce, por ejemplo, dio 2064, 2360 (B1) y 2536 ms (A2) con las mismas imágenes. Con DPR 2 y CPU ×4, lo normal es que se acerque más a 2500 que con la ventana de 1280 × 720 del 2026-12-09.</p>
+</section>
+
+<section>
+<h2>8. HTTP por página</h2>
+<p>k6 2.4.0, escenario <code>paginas</code> (5 peticiones/s durante 1 min) contra <code>http://web:3000</code>, con la imagen actual. Hubo 301 peticiones (4,97/s) y 602 comprobaciones superadas («responde 200» y «sin NO SE PUDO CARGAR»), sin ninguna fallida.</p>
+<table>
+<thead><tr><th>Página</th><th class="n">Peticiones</th><th class="n">p95 (ms)</th><th class="n">Mediana (ms)</th><th class="n">Mín. (ms)</th><th class="n">Máx. (ms)</th><th class="n">Errores</th></tr></thead>
+<tbody>
+<tr><td><code>/</code></td><td class="n">77</td><td class="n">253,9</td><td class="n">188,0</td><td class="n">164,8</td><td class="n">538,2</td><td class="n">0 (0 %)</td></tr>
+<tr><td><code>/biblioteca</code></td><td class="n">75</td><td class="n">791,2</td><td class="n">369,5</td><td class="n">313,6</td><td class="n">1124,0</td><td class="n">0 (0 %)</td></tr>
+<tr><td><code>/juegos/cruce</code></td><td class="n">75</td><td class="n">409,0</td><td class="n">329,0</td><td class="n">305,9</td><td class="n">811,8</td><td class="n">0 (0 %)</td></tr>
+<tr><td><code>/salon-de-la-fama</code></td><td class="n">74</td><td class="n">427,4</td><td class="n">371,5</td><td class="n">338,4</td><td class="n">771,6</td><td class="n">0 (0 %)</td></tr>
+<tr><td><strong>Global</strong></td><td class="n">301</td><td class="n">438,8</td><td class="n">341,8</td><td class="n">164,8</td><td class="n">1124,0</td><td class="n">0 (0 %)</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Umbral de k6</th><th>Valor</th><th>Resultado</th></tr></thead>
+<tbody>
+<tr><td><code>http_req_duration p(95) &lt; 800</code></td><td>438,8 ms (media 336,0; p90 407,7; TTFB mediano 4,9 ms)</td><td><span class="sem ok">OK</span></td></tr>
+<tr><td><code>http_req_failed rate &lt; 0,01</code></td><td>0 %</td><td><span class="sem ok">OK</span></td></tr>
+</tbody>
+</table>
+<p>El p95 global en ventanas de 15 s fue de <strong>1041,9 → 603,4 → 388,4 → 383,9 → 407,7 ms</strong>. El arranque en frío vuelve a concentrarse al principio, y esta vez casi todo cae en <code>/biblioteca</code> (máximo de 1124 ms), que por eso se acerca a 800. En régimen, el p95 se queda entre 384 y 408 ms. Propuesta: <a href="../http-calentamiento/propuesta.md"><code>specs/perf/http-calentamiento/propuesta.md</code></a>.</p>
+</section>
+
+<section>
+<h2>9. Emulador</h2>
+<p>Opción A (<code>-gpu host</code> con la RTX 2060), Chrome del emulador contra la imagen <code>web</code> por <code>adb reverse</code>, en <code>/juegos/&lt;id&gt;/jugar?fps=1</code>. Cada pasada juega unos 36 s. La partida se maneja por el protocolo de DevTools de Chrome (<code>adb forward</code> a <code>chrome_devtools_remote</code>): toques en los botones de la cruceta táctil, con su posición real, y «JUGAR DE NUEVO» si la partida acaba, igual que en <code>rendimiento.spec.ts</code> y sin guardar nunca. El texto del overlay se lee cada segundo. «A los 30 s» es la lectura del overlay en ese segundo; la mediana y la media son las de las lecturas entre los segundos 20 y 34. Umbral: ≥ 50 FPS.</p>
+<p class="nota">La Opción A arrancó y dibujó a la primera, así que no hizo falta la Opción B. Ojo: el AVD tenía las animaciones de Android a 0, así que Chrome aplica <code>prefers-reduced-motion</code> y <strong>la banda de refresco estaba oculta</strong>. Se dejó así a propósito, para devolver el emulador tal como estaba.</p>
+<h3>Los cinco juegos (imagen actual)</h3>
+<table>
+<thead><tr><th>Juego</th><th class="n">A los 30 s</th><th class="n">Mediana 20–34 s</th><th class="n">Media</th><th class="n">Mín. / máx.</th><th class="n">p95 mediano</th><th class="n">Renders/s</th><th class="n">Reinicios</th><th>≥ 50 FPS</th></tr></thead>
+<tbody>
+<tr><td>asteroides</td><td class="n">60</td><td class="n">60</td><td class="n">56,2</td><td class="n">25 / 60</td><td class="n">16,7</td><td class="n">4,0</td><td class="n">0</td><td><span class="sem ok">OK</span></td></tr>
+<tr><td>bloques</td><td class="n">57</td><td class="n">59</td><td class="n">57,6</td><td class="n">46 / 60</td><td class="n">16,8</td><td class="n">4,0</td><td class="n">0</td><td><span class="sem ok">OK</span></td></tr>
+<tr><td>ladrillos</td><td class="n">58</td><td class="n">56</td><td class="n">55,5</td><td class="n">44 / 60</td><td class="n">33,3</td><td class="n">3,9</td><td class="n">2</td><td><span class="sem ok">OK</span></td></tr>
+<tr><td>culebra</td><td class="n">37</td><td class="n">45</td><td class="n">46,5</td><td class="n">37 / 54</td><td class="n">33,4</td><td class="n">4,0</td><td class="n">4</td><td><span class="sem falla">FALLA</span></td></tr>
+<tr><td>cruce</td><td class="n">49</td><td class="n">47</td><td class="n">46,4</td><td class="n">39 / 54</td><td class="n">33,4</td><td class="n">4,0</td><td class="n">1</td><td><span class="sem falla">FALLA</span></td></tr>
+</tbody>
+</table>
+<h3>Cruce y Culebra: separar causas, con A/B en el emulador</h3>
+<p>Pasadas en orden de tiempo (de 04:31 a 04:50). «Sin toques» deja correr la partida sin tocar nada (sin los commits que provoca la cruceta); «sin-crt» inyecta, solo en esa página, el mismo <code>display: none</code> de las capas que usa la variante del contenedor.</p>
+<table>
+<thead><tr><th>Imagen</th><th>Juego</th><th>Variante</th><th class="n">Media 20–34 s</th><th class="n">Mediana</th><th class="n">Mín. / máx.</th><th class="n">Renders/s</th></tr></thead>
+<tbody>
+<tr><td>actual</td><td>cruce</td><td>normal</td><td class="n">46,4</td><td class="n">47</td><td class="n">39 / 54</td><td class="n">4,0</td></tr>
+<tr><td>actual</td><td>cruce</td><td>sin-crt</td><td class="n">41,8</td><td class="n">43</td><td class="n">35 / 51</td><td class="n">4,0</td></tr>
+<tr><td>actual</td><td>cruce</td><td>normal</td><td class="n">42,1</td><td class="n">43</td><td class="n">38 / 47</td><td class="n">3,9</td></tr>
+<tr><td>actual</td><td>cruce</td><td>sin-crt</td><td class="n">43,9</td><td class="n">44</td><td class="n">40 / 48</td><td class="n">4,0</td></tr>
+<tr><td>actual</td><td>cruce</td><td>normal</td><td class="n">41,1</td><td class="n">42</td><td class="n">31 / 48</td><td class="n">3,9</td></tr>
+<tr><td>actual</td><td>cruce</td><td>sin-crt</td><td class="n">37,1</td><td class="n">37</td><td class="n">33 / 43</td><td class="n">4,0</td></tr>
+<tr><td>actual</td><td>cruce</td><td>sin toques</td><td class="n">41,9</td><td class="n">42</td><td class="n">35 / 46</td><td class="n">0,0</td></tr>
+<tr><td><strong>base <code>940a4bf</code></strong></td><td>cruce</td><td>normal</td><td class="n"><strong>58,9</strong></td><td class="n">59</td><td class="n">56 / 60</td><td class="n">5,8</td></tr>
+<tr><td><strong>base</strong></td><td>cruce</td><td>sin toques</td><td class="n"><strong>58,7</strong></td><td class="n">60</td><td class="n">52 / 60</td><td class="n">2,0</td></tr>
+<tr><td><strong>base</strong></td><td>culebra</td><td>normal (7 lecturas)</td><td class="n">51,0</td><td class="n">51</td><td class="n">41 / 56</td><td class="n">6,0</td></tr>
+<tr><td>actual</td><td>cruce</td><td>normal</td><td class="n">40,2</td><td class="n">40</td><td class="n">33 / 49</td><td class="n">3,9</td></tr>
+<tr><td>actual</td><td>cruce</td><td>sin toques</td><td class="n">39,7</td><td class="n">40</td><td class="n">35 / 43</td><td class="n">0,0</td></tr>
+<tr><td>actual</td><td>culebra</td><td>sin toques</td><td class="n">42,8</td><td class="n">42</td><td class="n">36 / 48</td><td class="n">0,0</td></tr>
+<tr><td><strong>base</strong></td><td>cruce</td><td>sin toques</td><td class="n"><strong>55,0</strong></td><td class="n">55</td><td class="n">49 / 60</td><td class="n">2,0</td></tr>
+<tr><td><strong>base</strong></td><td>culebra</td><td>sin toques</td><td class="n"><strong>58,7</strong></td><td class="n">59</td><td class="n">54 / 60</td><td class="n">2,0</td></tr>
+</tbody>
+</table>
+<p class="nota"><strong>Lectura:</strong> en el emulador, con canvas acelerado por GPU, el código actual de Cruce y Culebra va <strong>más lento que el de la línea base</strong>. Cruce baja de 55–59 a 40–47 FPS y Culebra de 59 a 43 (sin toques), en pasadas alternas A-B-A-B a pocos minutos de distancia. Los otros tres juegos, que en el spec 28 solo cambiaron el texto de la puntuación, dan 56–60. Lo que tienen en común Cruce y Culebra es la caché de <code>lib/arcade/sprites.ts</code>: lienzos <code>OffscreenCanvas</code> copiados con <code>drawImage</code> en cada cuadro (sprites, el fondo fijo de 480 × 480 de Cruce, y la rejilla y el fondo de Culebra). Ni las capas CRT (sin-crt no mejora) ni los renders de React (sin toques da lo mismo) explican la diferencia. El contenedor no la ve porque allí el canvas se rasteriza por software. Propuesta: <a href="../arreglos-2d/propuesta.md"><code>specs/perf/arreglos-2d/propuesta.md</code></a>, sección «Comparación final».</p>
+<p>Los renders por segundo con la cruceta táctil rondan los 4 (los cambios de estado de pulsar y soltar cada botón). Sin tocar, son 0 con el código actual y 2 en la base (el contador). No afectan a los FPS (en Cruce, sin toques da lo mismo).</p>
+<h3>Nota posterior (de 05:00 a 05:31): verificación del arreglo ImageBitmap</h3>
+<p class="nota">Se volvió a medir con un cambio sin commit en <code>lib/arcade/sprites.ts</code>: <code>precalcular()</code> guarda un <code>ImageBitmap</code> (<code>transferToImageBitmap</code>) en vez del <code>OffscreenCanvas</code>. Se empezó desde un entorno limpio y con la misma Opción A. <strong>Píxel:</strong> las huellas coinciden en los 5 juegos, con las mismas llamadas por cuadro. <strong>Emulador, A-B alterno:</strong> Cruce actual 45,6 · 45,3 · 44,7 (media 45,2) frente a la base 58,9 · 59,3 · 58,7 (media 59,0); Culebra actual 50,5 · 48,6 (media 49,6) frente a la base 59,4 · 57,2 (media 58,3). Asteroides, 58,6 → 59,3: no hay deriva. Con <code>drawImage</code> anulado por CDP solo en la página medida, Cruce actual da 59,1–59,7, así que el coste está en esas copias. <strong>Contenedor</strong> (carga de 9–10, mucho ruido): Cruce actual 25,8 / 25,6 frente a la base 29,9 / 27,5; Culebra 34,6 / 32,0 frente a 29,5 / 30,5. No es concluyente. <strong>Conclusión:</strong> Cruce sigue por debajo de 50 FPS en el emulador y la regresión no ha desaparecido. Detalle y siguiente paso en <a href="../arreglos-2d/propuesta.md"><code>specs/perf/arreglos-2d/propuesta.md</code></a>, «Verificación del arreglo ImageBitmap».</p>
+<h3>Nota posterior (de 05:33 a 05:42): verificación tras deshacer la caché</h3>
+<p class="nota">Cambio sin commit: <code>lib/arcade/sprites.ts</code> está borrado, y Cruce y Culebra vuelven a dibujar como en <code>940a4bf</code> (<code>fillRect</code> por píxel, sin <code>drawImage</code>). Solo conservan <code>crearPuntosTexto</code> y, en Cruce, <code>fijarFuente</code>. <strong>Píxel:</strong> las huellas coinciden en los 5 juegos. Llamadas por cuadro: Cruce 1426/1476 y Culebra 587/638; los otros tres, sin cambios. <strong>Emulador</strong> (Opción A, solo el código actual): Cruce 59,5 y 59,7 FPS; Culebra 60,0 y 59,5 FPS, con un p95 de 16,7–16,8 ms. <strong>Cruce supera los 50 FPS y la regresión desaparece</strong>: está a la altura de la base de esta mañana (58,7–59,3). Contrapartida: deja de cumplirse el criterio de −50 % de llamadas por cuadro en Cruce y Culebra. Detalle en <a href="../arreglos-2d/propuesta.md"><code>specs/perf/arreglos-2d/propuesta.md</code></a>, «Verificación tras deshacer la caché».</p>
+</section>
+
+<section>
+<h2>10. Comparación con el informe anterior y con la línea base del spec 28</h2>
+<h3>Con la línea base del spec 28 (paso 1, 2026-12-10, código de los juegos sin tocar)</h3>
+<p>La línea base está en <a href="../arreglos-2d/propuesta.md"><code>specs/perf/arreglos-2d/propuesta.md</code></a> y se midió con el mismo entorno de 1080p, DPR 2 y CPU ×4. El FPS absoluto depende de la carga de la máquina; la comparación justa es el A/B de la sección 6.</p>
+<table>
+<thead><tr><th>Juego / variante</th><th>Línea base: FPS / p95 / largos / LoAF / renders</th><th>Hoy (A1)</th><th>Diferencia de FPS / p95</th><th>Criterio (−1 FPS / +1 ms)</th></tr></thead>
+<tbody>
+<tr><td>asteroides normal</td><td>35,2 / 33,4 / 4 / 7·431 / 2,20</td><td>35,4 / 33,4 / 5 / 12·639 / 0,03</td><td class="n">+0,2 / 0</td><td>Sí (A2: 33,1, −2,1)</td></tr>
+<tr><td>bloques normal</td><td>34,8 / 33,4 / 4 / 20·1139 / 2,32</td><td>34,9 / 33,4 / 4 / 15·804 / 0,03</td><td class="n">+0,1 / 0</td><td>Sí (A2: 34,8)</td></tr>
+<tr><td>ladrillos normal</td><td>34,7 / 33,4 / 8 / 17·960 / 2,64</td><td>34,1 / 33,4 / 12 / 20·1221 / 0,05</td><td class="n">−0,6 / 0</td><td>Sí (A2: 34,5)</td></tr>
+<tr><td>culebra normal</td><td>35,9 / 33,4 / 5 / 16·914 / 2,63</td><td>35,8 / 33,4 / 7 / 23·1333 / 0,15</td><td class="n">−0,1 / 0</td><td>Sí (A2: 35,2)</td></tr>
+<tr><td>cruce normal</td><td>34,8 / 33,4 / 8 / 19·1058 / 2,32</td><td>34,4 / 33,4 / 9 / 16·892 / 0,04</td><td class="n">−0,4 / 0</td><td>Sí (A2: 32,5, −2,3)</td></tr>
+<tr><td>cruce larga</td><td>34,6 / 33,4 / 36 / 94·5246 / 2,35</td><td>34,7 / 33,4 / 28 / 109·6014 / 0,03</td><td class="n">+0,1 / 0</td><td>—</td></tr>
+<tr><td>cruce sin-crt</td><td>51,8 / 33,4 / 2 / 2·106 / 2,40</td><td>51,3 / 33,4 / 3 / 2·131 / 0,04</td><td class="n">−0,5 / 0</td><td>—</td></tr>
+<tr><td>culebra 3d</td><td>8,2 / 300,0 / 208 / 203·28563 / 1,79</td><td>8,4 / 266,7 / 206 / 213·28170 / 0,00</td><td class="n">+0,2 / −33,3</td><td>sin umbral</td></tr>
+<tr><td>Llamadas por cuadro, Cruce</td><td>1427 (máx. 1477)</td><td>542 (máx. 592)</td><td class="n">−62 %</td><td>Sí (≥ 50 %)</td></tr>
+<tr><td>Llamadas por cuadro, Culebra</td><td>587 (máx. 638)</td><td>23 (máx. 33)</td><td class="n">−96 %</td><td>Sí (≥ 50 %)</td></tr>
+<tr><td>Llamadas, Asteroides / Bloques / Ladrillos</td><td>123 / 295 / 130</td><td>123 / 295 / 130</td><td class="n">0</td><td>—</td></tr>
+<tr><td>Renders/s (cinco 2D normal)</td><td>2,20–2,64</td><td>0,03–0,15</td><td class="n">−94 % o más</td><td>Sí (≤ 0,2)</td></tr>
+<tr><td>Emulador, Cruce</td><td>no se midió en el paso 2 (pendiente)</td><td>40–47 (base medida hoy: 55–59)</td><td class="n">−12 a −19</td><td><span class="sem falla">FALLA</span> (&lt; 50, y regresión)</td></tr>
+</tbody>
+</table>
+<h3>Con el informe anterior (2026-12-09, commit <code>435744a</code>)</h3>
+<p>El FPS, el p95 y el LCP <strong>no son comparables</strong>: el 2026-12-09 se midió a 1280 × 720 con DPR 1, y desde el spec 28 se mide a 1920 × 1080 con DPR 2. Se ponen para que conste.</p>
+<table>
+<thead><tr><th>Medida</th><th>2026-12-09</th><th>Hoy</th><th>Diferencia</th></tr></thead>
+<tbody>
+<tr><td>FPS 2D (cinco juegos)</td><td>59,6–60,0 (p95 16,7–16,8)</td><td>34,1–35,8 (p95 33,4)</td><td>otra resolución y otro DPR</td></tr>
+<tr><td>culebra 3d · FPS / p95 / largos</td><td>26,8 / 83,4 / 128</td><td>8,4 / 266,7 / 206</td><td>otra resolución y otro DPR</td></tr>
+<tr><td>LCP asteroides / bloques / ladrillos / culebra / cruce</td><td>1848 / 1876 / 2572 / 1848 / 2172</td><td>1684 / 2500 / 1756 / 2364 / 2064</td><td>−164 / +624 / −816 / +516 / −108 ms</td></tr>
+<tr><td>LCP p75 / CLS p75 (2D)</td><td>2172 / 0,022</td><td>2364 / 0,011</td><td>+192 ms / −0,011</td></tr>
+<tr><td>Llamadas de canvas por cuadro</td><td>no se medían</td><td>sección 5</td><td>—</td></tr>
+<tr><td>Renders/s de la cabina</td><td>no se medían</td><td>0,03–0,15</td><td>—</td></tr>
+<tr><td>HTTP p95 global</td><td>710,5</td><td>438,8</td><td>−271,7 ms</td></tr>
+<tr><td>HTTP p95 <code>/</code></td><td>672,0</td><td>253,9</td><td>−418,1 ms</td></tr>
+<tr><td>HTTP p95 <code>/biblioteca</code></td><td>640,7</td><td>791,2</td><td>+150,5 ms</td></tr>
+<tr><td>HTTP p95 <code>/juegos/cruce</code></td><td>597,2</td><td>409,0</td><td>−188,2 ms</td></tr>
+<tr><td>HTTP p95 <code>/salon-de-la-fama</code></td><td>732,8</td><td>427,4</td><td>−305,4 ms</td></tr>
+<tr><td>HTTP p95, primeros 15 s / régimen</td><td>1187,1 / 440–452</td><td>1041,9 / 384–408</td><td>−145 ms / −50 ms</td></tr>
+<tr><td>Imágenes BLOQUEADAS</td><td>0 de 5</td><td>0 de 5</td><td>igual</td></tr>
+<tr><td><code>scores</code></td><td>42 → 42</td><td>46 → 47</td><td>fila externa (sección 1)</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>11. Propuestas abiertas</h2>
+<ul>
+<li><a href="../arreglos-2d/propuesta.md"><code>specs/perf/arreglos-2d/propuesta.md</code></a>: base del spec 28. Actualizada con la comparación final: píxel, llamadas y renders cumplen, y el contenedor no empeora, pero en el emulador <strong>Cruce y Culebra van peor que en la línea base</strong>. Causa sospechosa: copiar lienzos <code>OffscreenCanvas</code> con <code>drawImage</code> en un canvas acelerado por GPU. No se marca como resuelta.</li>
+<li><a href="../capas-crt/propuesta.md"><code>specs/perf/capas-crt/propuesta.md</code></a> (<strong>nueva</strong>): en el contenedor (1080p, DPR 2), las capas CRT cuestan unos 17 FPS en Cruce (de 34,4 a 51,3 al quitarlas). Propone que cuesten menos sin cambiar su aspecto.</li>
+<li><a href="../vista-3d/propuesta.md"><code>specs/perf/vista-3d/propuesta.md</code></a>: Culebra 3D a 8,4 FPS con SwiftShader a 1080p y DPR 2. Se añade la prueba intermitente: V llega después de la gracia de 3 s.</li>
+<li><a href="../http-calentamiento/propuesta.md"><code>specs/perf/http-calentamiento/propuesta.md</code></a>: el arranque en frío (1041,9 ms en los primeros 15 s) acerca <code>/biblioteca</code> a 800 ms.</li>
+<li><a href="../imagenes-sin-bloqueos/propuesta.md"><code>specs/perf/imagenes-sin-bloqueos/propuesta.md</code></a>: resuelta desde el spec 26; se conserva como registro.</li>
+</ul>
+<h3>Subidas de versión o digest de imágenes</h3>
+<p>Ninguna: las seis imágenes ya están en su última estable y con el digest actual. No se preparó ninguna rama ni PR (el encargo no traía subidas aprobadas). Las subidas npm de la sección 3 solo se informan.</p>
+</section>
+
+<section>
+<h2>12. Referencias (solo durante la ejecución)</h2>
+<p>Estos enlaces solo funcionaron mientras el entorno estuvo en marcha; el paso 7 lo borró todo. Todos los números de arriba están copiados en este archivo.</p>
+<ul>
+<li>Grafana, dashboard «Arcade Vault — rendimiento»: <code>http://127.0.0.1:3002</code> (solo durante la ejecución)</li>
+<li>Informe de Playwright: <code>http://localhost:3001</code> (solo durante la ejecución)</li>
+</ul>
+</section>
+
+</main>
+</body>
+</html>

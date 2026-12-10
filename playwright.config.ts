@@ -2,6 +2,7 @@
 // `BASE_URL` apunta al servicio `web` de docker-compose (http://localhost:3000
 // desde la máquina, http://web:3000 desde el contenedor `e2e`).
 import { defineConfig, devices } from "@playwright/test";
+import { PANTALLA_REAL } from "./e2e/pantalla";
 
 const RESULTADOS = "e2e/resultados";
 
@@ -47,6 +48,17 @@ export default defineConfig({
       fullyParallel: false,
       workers: 1,
       timeout: 120_000,
+      // Spec 28: pantalla como la de la persona (1080p con DPR 2), no 720p.
+      use: { ...PANTALLA_REAL, trace: "off", video: "off" },
+    },
+    {
+      // Spec 28: huellas al píxel de los cinco juegos con reloj y azar fijos.
+      // Solo valen dentro de la imagen `e2e` (mismas fuentes y Chromium).
+      name: "pixel",
+      testMatch: "pixel.spec.ts",
+      fullyParallel: false,
+      workers: 1,
+      timeout: 180_000,
       use: { ...devices["Desktop Chrome"], trace: "off", video: "off" },
     },
   ],

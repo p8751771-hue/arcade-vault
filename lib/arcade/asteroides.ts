@@ -2,6 +2,7 @@
 // el dibujo no: usa la paleta de televisor antiguo (spec 04) en lugar del neón.
 // El juego vive entero dentro del canvas y avisa a React con `g.handlers`.
 import type { GameFactory } from "./engine";
+import { crearPuntosTexto } from "./puntos-texto";
 
 const INK = "#000000"; // nave, balas y rocas
 const FLAME = "#2f3b34"; // crt-line: llama del propulsor
@@ -81,6 +82,7 @@ export const asteroides: GameFactory = (g) => {
   let rocks: Rock[] = [];
   let bullets: Bullet[] = [];
   let score = 0;
+  const puntosTexto = crearPuntosTexto(); // spec 28
   let lives = 3;
   let level = 1;
   let invulnerable = 0; // segundos de invulnerabilidad que quedan
@@ -279,7 +281,7 @@ export const asteroides: GameFactory = (g) => {
       ctx.font = `${HUD.fontPx}px ${g.font}`;
       ctx.textBaseline = "alphabetic";
       ctx.textAlign = "left";
-      ctx.fillText(score.toLocaleString("de-DE"), HUD.margin, HUD.textY);
+      ctx.fillText(puntosTexto(score), HUD.margin, HUD.textY);
       ctx.textAlign = "right";
       ctx.fillText(`NIVEL ${level}`, g.W - HUD.margin, HUD.textY);
       ctx.strokeStyle = INK;

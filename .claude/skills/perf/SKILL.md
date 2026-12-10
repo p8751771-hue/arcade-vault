@@ -1,6 +1,6 @@
 ---
 name: perf
-description: Un solo comando para el rendimiento de Arcade Vault (spec 26). Lanza el agente @perf-tester, que parte de un entorno limpio, levanta en orden el entorno Docker (web, e2e) y el stack de medición (InfluxDB, Grafana, k6), comprueba versiones estables y vulnerabilidades (Trivy), mide FPS, Web Vitals y HTTP, y deja un informe HTML autocontenido en specs/perf/informes/ y las propuestas en specs/perf/<slug>/. Modos completo, versiones y medir. Nunca mergea.
+description: Un solo comando para el rendimiento de Arcade Vault (spec 26). Lanza el agente @perf-tester, que parte de un entorno limpio, levanta en orden el entorno Docker (web, e2e) y el stack de medición (InfluxDB, Grafana, k6), comprueba versiones estables y vulnerabilidades (Trivy), pasa la prueba de píxel (spec 28), mide FPS, Web Vitals y HTTP, y deja un informe HTML autocontenido en specs/perf/informes/ y las propuestas en specs/perf/<slug>/. Modos completo, versiones y medir. Nunca mergea.
 disable-model-invocation: true
 argument-hint: "[versiones | medir]"
 allowed-tools: Agent, Read, AskUserQuestion, SendMessage, Bash(date:*), Bash(git status:*), Bash(git branch:*), Bash(ss:*), Bash(docker context show:*), Bash(ls:*)

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  Profiler,
   useCallback,
   useEffect,
   useMemo,
@@ -10,7 +11,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
-import { FpsOverlay } from "@/components/fps-overlay";
+import { FpsOverlay, contarRender } from "@/components/fps-overlay";
 import { MagnetDialog } from "@/components/magnet/magnet-dialog";
 import { MagnetLayer } from "@/components/magnet/magnet-layer";
 import { useSession } from "@/components/session-provider";
@@ -84,6 +85,11 @@ type SaveState = "idle" | "saving" | "typing" | "done" | "error";
 // juego (Canvas → React); con un placeholder se quedan así.
 const INITIAL_HUD = { score: 0, lives: 3, level: 1 };
 
+/** Línea de marcadores de la cabecera de la consola (spec 20). */
+function consoleHudText(h: typeof INITIAL_HUD): string {
+  return `${formatScore(h.score)} · VIDAS ${h.lives} · NIVEL ${h.level}`;
+}
+
 // Puntuación del "SIMULAR FIN DE PARTIDA" (solo juegos sin motor). Desde el
 // spec 11 el catálogo ya no trae `baseScore`.
 const SIMULATED_SCORE = 2500;
@@ -108,6 +114,7 @@ const SHOW_SIMULATE_END = process.env.NODE_ENV !== "production";
 
 // Spec 16: escena 3D de prueba con `?skin3d=prueba`, solo fuera de producción.
 const noSubscribe = () => () => {};
+const sinContar = () => {};
 const readPrueba = () =>
   process.env.NODE_ENV !== "production" &&
   new URLSearchParams(window.location.search).get("skin3d") === "prueba";
@@ -171,10 +178,13 @@ function PixelSpinner({
 function HudBox({
   label,
   value,
+  valueRef,
   className = "",
 }: {
   label: string;
   value: string;
+  /** Spec 28: la cabina escribe aquí el valor sin volver a renderizar. */
+  valueRef?: (el: HTMLDivElement | null) => void;
   className?: string;
 }) {
   return (
@@ -182,7 +192,9 @@ function HudBox({
       className={`min-w-0 border-2 border-crt-ink bg-crt-surface px-3 py-[9px] ${className}`}
     >
       <div className="mb-2 font-pixel text-[7px] text-crt-ink-2">{label}</div>
-      <div className="font-pixel text-sm text-crt-ink">{value}</div>
+      <div ref={valueRef} className="font-pixel text-sm text-crt-ink">
+        {value}
+      </div>
     </div>
   );
 }
@@ -241,7 +253,55 @@ export function PlayScreen({ game }: { game: Game }) {
   const [runGen, setRunGen] = useState(0);
   // Puntuación guardada con éxito en esta partida: el monumento la destaca.
   const [saved, setSaved] = useState<SavedScore | null>(null);
-  const [hud, setHud] = useState(INITIAL_HUD);
+  // Spec 28: los marcadores cambian mientras se juega y solo son texto: viven
+  // en una ref y se escriben directamente en sus nodos, así un punto, una vida
+  // o un nivel no vuelven a renderizar la cabina. El JSX lleva los valores
+  // iniciales (React no los vuelve a tocar porque no cambian) y cada nodo,
+  // al montarse (por ejemplo, al salir de pantalla completa), se rellena con
+  // el valor actual.
+  const hudRef = useRef({ ...INITIAL_HUD });
+  const hudNodes = useRef<{
+    score?: HTMLElement | null;
+    lives?: HTMLElement | null;
+    level?: HTMLElement | null;
+    consola?: HTMLElement | null;
+  }>({});
+  const paintHud = useCallback(() => {
+    const h = hudRef.current;
+    const n = hudNodes.current;
+    if (n.score) n.score.textContent = formatScore(h.score);
+    if (n.lives) n.lives.textContent = String(h.lives);
+    if (n.level) n.level.textContent = String(h.level);
+    if (n.consola) n.consola.textContent = consoleHudText(h);
+  }, []);
+  const scoreNode = useCallback(
+    (el: HTMLElement | null) => {
+      hudNodes.current.score = el;
+      paintHud();
+    },
+    [paintHud],
+  );
+  const livesNode = useCallback(
+    (el: HTMLElement | null) => {
+      hudNodes.current.lives = el;
+      paintHud();
+    },
+    [paintHud],
+  );
+  const levelNode = useCallback(
+    (el: HTMLElement | null) => {
+      hudNodes.current.level = el;
+      paintHud();
+    },
+    [paintHud],
+  );
+  const consoleNode = useCallback(
+    (el: HTMLElement | null) => {
+      hudNodes.current.consola = el;
+      paintHud();
+    },
+    [paintHud],
+  );
   const [finalScore, setFinalScore] = useState(0);
 
   // Spec 19: modalidad de la partida: la de la vista y la cámara de juego. Se
@@ -324,11 +384,18 @@ export function PlayScreen({ game }: { game: Game }) {
     if (!loaded || !factory || !canvas) return;
     const running = startGame(factory, canvas, {
       score: (value) => {
-        setHud((h) => ({ ...h, score: value }));
+        hudRef.current.score = value;
+        paintHud();
         if (value > 0) setGraceOver(true); // spec 19: el primer punto cierra la modalidad
       },
-      lives: (value) => setHud((h) => ({ ...h, lives: value })),
-      level: (value) => setHud((h) => ({ ...h, level: value })),
+      lives: (value) => {
+        hudRef.current.lives = value;
+        paintHud();
+      },
+      level: (value) => {
+        hudRef.current.level = value;
+        paintHud();
+      },
       over: (value) => {
         setFinalScore(value);
         setPhase("over");
@@ -350,7 +417,7 @@ export function PlayScreen({ game }: { game: Game }) {
       runningRef.current = null;
       setRunning(null);
     };
-  }, [loaded, factory]);
+  }, [loaded, factory, paintHud]);
 
   // Spec 16: vista 3D. Solo con una escena en el registro (o la de prueba) y
   // con un juego real; la escena se carga con `import()` al activar la vista.
@@ -726,7 +793,8 @@ export function PlayScreen({ game }: { game: Game }) {
     setSaveState("idle");
     setNameInput(null); // la próxima vez vuelve a rellenarse con el nombre recordado
     setTyped("");
-    setHud(INITIAL_HUD);
+    hudRef.current = { ...INITIAL_HUD };
+    paintHud();
     setSaved(null);
     setMagnet("idle");
     setHelpOpen(false);
@@ -841,641 +909,654 @@ export function PlayScreen({ game }: { game: Game }) {
   );
 
   return (
-    <main
-      ref={mainRef}
-      className={`animate-fade-slide relative z-[1] flex flex-col items-center ${
-        // Fuera de pantalla completa el fondo lo pone la página; dentro, el
-        // navegador solo dibuja este elemento y sería negro.
-        fullscreen
-          ? "h-screen justify-center bg-crt-bg"
-          : "min-h-screen gap-4 px-3.5 pt-3.5 pb-7"
-      } ${consoleLayout}`}
-    >
-      {fpsOverlay && <FpsOverlay />}
-      {/* HUD de React: no se muestra en pantalla completa */}
-      {!fullscreen && (
-        <div
-          className={`flex ${columnWidth} flex-wrap items-stretch justify-between gap-2.5 ${
-            pad ? "pointer-coarse:hidden" : ""
-          }`}
-        >
-          {/* Spec 16: con VISTA 3D y CÁMARA los botones pasan a otra fila
-              antes que aplastar los marcadores. */}
-          <div
-            className={`flex min-w-0 flex-1 flex-wrap gap-2.5 ${
-              has3d ? "basis-[320px]" : ""
-            }`}
-          >
-            <HudBox
-              label="PUNTUACIÓN"
-              value={formatScore(hud.score)}
-              className="flex-[2_1_120px]"
-            />
-            <HudBox
-              label="VIDAS"
-              value={String(hud.lives)}
-              className="flex-[1_1_60px]"
-            />
-            <HudBox
-              label="NIVEL"
-              value={String(hud.level)}
-              className="flex-[1_1_60px]"
-            />
-            <div className="min-w-0 flex-[2_1_110px] border-2 border-crt-line bg-crt-surface px-3 py-[9px]">
-              <div className="mb-2 font-pixel text-[7px] text-crt-ink-2">
-                JUGADOR
-              </div>
-              <div className="truncate text-base font-bold text-crt-ink">
-                {player}
-              </div>
-            </div>
-            {factory && (
-              <ModeHudBox
-                mode={runModeInfo}
-                ranked={runModeInfo.ranked}
-                className="flex-[2_1_120px]"
-              />
-            )}
-          </div>
-          <div className={`flex flex-wrap gap-2.5 ${has3d ? "ml-auto" : ""}`}>
-            {help && (
-              <button
-                type="button"
-                onClick={toggleHelp}
-                aria-label="Ayuda del juego"
-                aria-haspopup="dialog"
-                aria-keyshortcuts="H"
-                className="cursor-pointer border-2 border-crt-ink bg-transparent px-3.5 py-2.5 font-pixel text-[14px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
-              >
-                ?
-              </button>
-            )}
-            {has3d && (
-              <button
-                type="button"
-                onClick={toggleView}
-                disabled={!available3d}
-                aria-pressed={available3d ? want3d : undefined}
-                aria-keyshortcuts="V"
-                className={`border-2 border-crt-ink px-3.5 py-2.5 font-pixel text-[10px] ${
-                  want3d
-                    ? "bg-crt-ink text-crt-invert"
-                    : "bg-transparent text-crt-ink"
-                } ${
-                  available3d
-                    ? "cursor-pointer hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
-                    : "cursor-not-allowed opacity-50"
-                }`}
-              >
-                {available3d ? "VISTA 3D" : "3D NO DISPONIBLE"}
-              </button>
-            )}
-            {in3d && (
-              // Spec 17: abre el menú radial (antes ciclaba cámaras con C).
-              <button
-                type="button"
-                onClick={() => openRadial(false)}
-                aria-haspopup="menu"
-                aria-label={`Herramientas 3D (tecla ${keyLabel(radialKey)})`}
-                aria-keyshortcuts={keyLabel(radialKey)}
-                className="flex cursor-pointer flex-col items-center justify-center gap-1 border-2 border-crt-ink bg-transparent px-3.5 py-1.5 font-pixel text-[10px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
-              >
-                <span>MENÚ 3D</span>
-                <span className="text-[8px]">
-                  {flying
-                    ? "LIBRE"
-                    : (scene3d?.cameras.find((c) => c.kind === camera3d)
-                        ?.label ?? "")}{" "}
-                  · {keyLabel(radialKey)}
-                </span>
-              </button>
-            )}
-            {canFullscreen && (
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                aria-keyshortcuts="F"
-                className="cursor-pointer border-2 border-crt-ink bg-transparent px-3.5 py-2.5 font-pixel text-[10px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
-              >
-                PANTALLA COMPLETA
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={togglePause}
-              className="cursor-pointer border-2 border-crt-ink bg-transparent px-3.5 font-pixel text-[10px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
-            >
-              {phase === "paused" ? "REANUDAR" : "PAUSA"}
-            </button>
-            <Link
-              href={`/juegos/${game.id}`}
-              className="flex cursor-pointer items-center border-2 border-crt-ink bg-transparent px-3.5 font-pixel text-[10px] text-crt-ink no-underline hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
-            >
-              SALIR
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* Spec 20: cabecera de la consola (solo con puntero táctil y en vertical) */}
-      {pad && (
-        <div className="hidden w-full min-w-0 flex-col gap-1 [grid-area:head] pointer-coarse:flex pointer-coarse:landscape:hidden">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-pixel text-[10px] text-crt-ink">
-              ARCADE VAULT
-            </span>
-            <span className="flex gap-2">
-              {consoleHelp}
-              {consoleExit}
-            </span>
-          </div>
-          <div className="truncate text-center font-pixel text-[7px] leading-[1.6] text-crt-ink-2">
-            {formatScore(hud.score)} · VIDAS {hud.lives} · NIVEL {hud.level}
-            {factory ? ` · ${runModeInfo.name}` : ""}
-          </div>
-        </div>
-      )}
-
-      {/* Spec 20: con la consola, la pantalla ocupa su celda y se ajusta a ella
-          (consultas de contenedor); sin ella, esta caja no existe para el layout. */}
-      <div
-        ref={cellRef}
-        className={
-          pad
-            ? "contents pointer-coarse:flex pointer-coarse:h-full pointer-coarse:min-h-0 pointer-coarse:w-full pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:[container-type:size] pointer-coarse:[grid-area:screen]"
-            : "contents"
-        }
+    // Spec 28: cuenta los commits de la cabina para `?fps=1` (renders por
+    // segundo en el contador y en el proyecto `rendimiento`). Siempre montado,
+    // para que activarlo no cambie el árbol; sin `?fps=1` no cuenta nada.
+    <Profiler id="cabina" onRender={fpsOverlay ? contarRender : sinContar}>
+      <main
+        ref={mainRef}
+        className={`animate-fade-slide relative z-[1] flex flex-col items-center ${
+          // Fuera de pantalla completa el fondo lo pone la página; dentro, el
+          // navegador solo dibuja este elemento y sería negro.
+          fullscreen
+            ? "h-screen justify-center bg-crt-bg"
+            : "min-h-screen gap-4 px-3.5 pt-3.5 pb-7"
+        } ${consoleLayout}`}
       >
-        {/* Marco de la máquina (en pantalla completa: solo el canvas, sin marco) */}
-        <div
-          className={`${
-            fullscreen
-              ? ""
-              : `${columnWidth} rounded-[38px] p-[clamp(10px,3.2vw,24px)]`
-          } ${
-            // Spec 20: en la consola, el marco es el bisel oscuro de la pantalla.
-            pad
-              ? "pointer-coarse:w-auto! pointer-coarse:rounded-[12px] pointer-coarse:border-[3px] pointer-coarse:border-crt-ink pointer-coarse:bg-crt-line! pointer-coarse:p-2.5 pointer-coarse:shadow-none!"
-              : ""
-          }`}
-          style={
-            fullscreen
-              ? { width: fullscreenWidth }
-              : {
-                  // Spec 04: marco del televisor en la paleta; solo sombras negras.
-                  background: "var(--color-crt-surface)",
-                  boxShadow:
-                    "0 0 0 2px rgb(0 0 0 / 0.65), 0 30px 60px rgb(0 0 0 / 0.35), inset 0 -6px 14px rgb(0 0 0 / 0.2)",
-                }
-          }
-        >
+        {fpsOverlay && <FpsOverlay />}
+        {/* HUD de React: no se muestra en pantalla completa */}
+        {!fullscreen && (
           <div
-            ref={screenRef}
-            className={`relative overflow-hidden bg-crt-well ${
-              fullscreen ? "" : "aspect-square rounded-[26px/22px]"
-            } ${
-              // Spec 20: la mayor pantalla con la proporción del campo que quepa en
-              // la celda, descontando bisel (26 px) y rótulo del juego (--title).
-              pad
-                ? "[--title:0px] pointer-coarse:w-[min(calc(100cqw_-_26px),calc((100cqh_-_26px_-_var(--title))*var(--fa)))] pointer-coarse:rounded-none pointer-coarse:border-2 pointer-coarse:border-crt-ink pointer-coarse:portrait:[--title:24px]"
-                : ""
+            className={`flex ${columnWidth} flex-wrap items-stretch justify-between gap-2.5 ${
+              pad ? "pointer-coarse:hidden" : ""
             }`}
-            style={{
-              // Spec 20: proporción del campo para el ancho de la consola.
-              ...({ "--fa": field.w / field.h } as CSSProperties),
-              ...(fullscreen
-                ? { aspectRatio: `${field.w} / ${field.h}` }
-                : { boxShadow: "inset 0 0 0 3px rgb(0 0 0 / 0.65)" }),
-            }}
           >
-            {factory ? (
-              // Juego real: 480×480 lógicos, el CSS lo escala a la pantalla.
-              <>
-                <canvas
-                  ref={canvasRef}
-                  width={480}
-                  height={480}
-                  aria-label={`Pantalla de ${game.title}`}
-                  // Spec 16: en 3D sigue recibiendo el ratón (juego y vuelo del modo libre).
-                  style={in3d ? { opacity: 0 } : undefined}
-                  className="absolute inset-0 block h-full w-full touch-none"
-                />
-                {/* Spec 16: canvas de la vista 3D, uno nuevo por partida */}
-                {want3d && (
-                  <canvas
-                    key={canvasKey}
-                    ref={canvas3dRef}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 block h-full w-full"
-                  />
-                )}
-                {/* Spec 10: puntero de imán, cartel y disparo del efecto.
-                  Spec 17: en 3D no se monta hasta encenderlo en el menú. */}
-                {(!in3d || magnet3d) && (
-                  <MagnetLayer
-                    enabled={magnetAllowed}
-                    gameCanvas={in3d ? canvas3dRef : canvasRef}
-                    state={magnet}
-                    onTrigger={startMagnet}
-                    onFinish={finishMagnet}
-                  />
-                )}
-              </>
-            ) : (
-              // Pantalla placeholder: aún no hay juego
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-crt-well px-6 text-center">
-                <div className="font-pixel text-[clamp(14px,4vw,24px)] leading-[1.4] text-crt-ink">
-                  {game.title}
-                </div>
-                <div className="font-pixel text-[10px] leading-[1.8] text-crt-ink-2">
-                  EL JUEGO AÚN NO ESTÁ DISPONIBLE
-                </div>
-              </div>
-            )}
-            {/* Viñeta y scanlines de la pantalla (no en pantalla completa) */}
-            {!fullscreen && (
-              <>
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      "radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(0 0 0 / 0.25) 100%)",
-                    boxShadow: "inset 0 0 60px rgb(0 0 0 / 0.3)",
-                  }}
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      "repeating-linear-gradient(to bottom, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0) 2px, rgb(0 0 0 / 0.08) 3px)",
-                  }}
-                />
-              </>
-            )}
-            {phase === "loading" && (
-              <div
-                role="status"
-                className="absolute inset-0 flex flex-col items-center justify-center gap-[22px] overflow-hidden bg-crt-well"
-              >
-                <div
-                  aria-hidden="true"
-                  className="animate-wipe absolute inset-x-0 top-0 h-2/5"
-                  style={{
-                    background:
-                      "linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.12), transparent)",
-                  }}
-                />
-                <PixelSpinner rgb="0 0 0" />
-                <div className="animate-blink relative font-pixel text-xs text-crt-ink">
-                  CARGANDO...
-                </div>
-              </div>
-            )}
-            {/* Spec 17: rótulo del modo libre (la tarjeta de pausa no tapa el vuelo) */}
-            {flying && (
-              <div
-                role="status"
-                className="pointer-events-none absolute inset-x-0 top-3 z-[6] flex flex-col items-center gap-1.5 px-3 text-center"
-              >
-                <span className="border-2 border-crt-ink bg-crt-surface px-2.5 py-1.5 font-pixel text-[9px] leading-[1.6] text-crt-ink">
-                  MODO LIBRE · JUEGO EN PAUSA
-                </span>
-                <span className="flex max-w-[360px] flex-wrap justify-center gap-x-2 border-2 border-crt-line bg-crt-surface px-2 py-1 font-pixel text-[7px] leading-[1.8] text-crt-ink">
-                  {FLY_HINTS.map((hint, i) => (
-                    <span key={hint} className="whitespace-nowrap">
-                      {hint}
-                      {i < FLY_HINTS.length - 1 ? " ·" : ""}
-                    </span>
-                  ))}
-                </span>
-              </div>
-            )}
-            {phase === "paused" && !flying && !radialOpen && (
-              <div
-                role="status"
-                // Spec 16: en 3D deja pasar el ratón (el vuelo mira arrastrando en pausa).
-                className={`absolute inset-0 flex flex-col items-center justify-center gap-4 bg-crt-well/90 ${
-                  in3d ? "pointer-events-none" : ""
-                }`}
-              >
-                <div className="font-pixel text-[26px] text-crt-ink">PAUSA</div>
-                <div className="text-[15px] text-crt-ink-2">
-                  {/* En pantalla completa no se ve el botón REANUDAR */}
-                  <span className={pad ? "pointer-coarse:hidden" : ""}>
-                    {fullscreen
-                      ? "Pulsa P para reanudar"
-                      : "Pulsa REANUDAR o la tecla P"}
-                  </span>
-                  {pad && (
-                    <span className="hidden pointer-coarse:inline">
-                      Toca REANUDAR para seguir
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-            {/* Spec 17: menú radial, centrado en la pantalla de la cabina */}
-            {radialOpen && radial && (
-              <RadialMenu
-                items={radialItems}
-                radialKey={radialKey}
-                heldAtOpen={radial.held}
-                hint={["ELIGE", "ESC SALE"]}
-                onAction={runRadial}
-                onClose={closeRadial}
-                onKeyChosen={chooseKey}
-              />
-            )}
-            {fullscreen && (
-              // Salir de pantalla completa. Abajo a la derecha: arriba el canvas
-              // dibuja "NIVEL n". Semitransparente para no tapar el juego.
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                aria-label="Salir de pantalla completa"
-                className={`absolute right-3 bottom-3 z-10 cursor-pointer border-2 border-crt-ink bg-crt-surface/70 px-3 py-2 font-pixel text-[10px] text-crt-ink opacity-70 hover:bg-crt-ink hover:text-crt-invert hover:opacity-100 focus-visible:opacity-100 ${
-                  pad ? "pointer-coarse:hidden" : ""
-                }`}
-              >
-                VENTANA
-              </button>
-            )}
-            {/* Spec 20: en horizontal en ventana se juega igual; este aviso
-                invita a la pantalla completa (toca 48 px de alto). Abajo:
-                arriba el canvas dibuja la puntuación y el nivel. */}
-            {pad && canFullscreen && !fullscreen && (
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className="absolute inset-x-0 bottom-0 z-10 mx-auto hidden h-12 w-fit cursor-pointer items-end justify-center bg-transparent pointer-coarse:landscape:flex"
-              >
-                <span className="mb-1 border-2 border-crt-ink bg-crt-surface px-2 py-1 font-pixel text-[7px] text-crt-ink active:bg-crt-ink active:text-crt-invert">
-                  TOCA: PANTALLA COMPLETA
-                </span>
-              </button>
-            )}
-          </div>
-          {pad && (
-            <div className="hidden justify-center pt-2 pointer-coarse:portrait:flex">
-              <span className="bg-crt-surface px-2 py-0.5 font-pixel text-[7px] leading-[1.6] text-crt-ink">
-                {game.title}
-              </span>
-            </div>
-          )}
-          {!fullscreen && (
+            {/* Spec 16: con VISTA 3D y CÁMARA los botones pasan a otra fila
+              antes que aplastar los marcadores. */}
             <div
-              className={`flex items-center justify-between gap-2 px-2.5 pt-3 ${
-                pad ? "pointer-coarse:hidden" : ""
+              className={`flex min-w-0 flex-1 flex-wrap gap-2.5 ${
+                has3d ? "basis-[320px]" : ""
               }`}
             >
-              <span className="font-pixel text-[8px] tracking-[2px] text-crt-ink-2">
-                ARCADE VAULT
-              </span>
-              <span className="flex items-center gap-3">
-                {canFullscreen && (
-                  <button
-                    type="button"
-                    onClick={toggleFullscreen}
-                    aria-keyshortcuts="F"
-                    className="cursor-pointer border-2 border-crt-ink bg-transparent px-2.5 py-1.5 font-pixel text-[8px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
-                  >
-                    PANTALLA COMPLETA
-                  </button>
-                )}
-                <span className="h-2.5 w-2.5 rounded-full bg-crt-ink" />
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Spec 20: gamepad táctil, variante C (consola portátil). En vertical,
-          cruceta y A / B / X bajo la pantalla; en horizontal, en los agarres de
-          los lados con las píldoras. Oculto con el modal de fin. */}
-      {pad && (
-        <div className="hidden flex-col items-center justify-center gap-1 justify-self-center [grid-area:left] [--cross:172px] max-[381px]:[--cross:150px] pointer-coarse:flex pointer-coarse:landscape:h-full pointer-coarse:landscape:justify-between pointer-coarse:landscape:[--cross:148px]">
-          <div className="hidden w-full flex-col items-start gap-0.5 pointer-coarse:landscape:flex">
-            <span className="font-pixel text-[8px] text-crt-ink">
-              ARCADE VAULT
-            </span>
-            {consolePause}
-          </div>
-          {phase !== "over" && <TouchCross pad={pad} keys={touchKeys} />}
-          <div className="hidden gap-1.5 pointer-coarse:landscape:flex">
-            {console3d}
-          </div>
-        </div>
-      )}
-      {pad && (
-        <div
-          className={`hidden flex-col items-center justify-center gap-1 justify-self-center [grid-area:right] pointer-coarse:flex pointer-coarse:landscape:h-full pointer-coarse:landscape:justify-between ${
-            hasActions ? "" : "pointer-coarse:portrait:hidden"
-          }`}
-        >
-          <div className="hidden flex-col items-end gap-0.5 pointer-coarse:landscape:flex">
-            <span className="flex gap-1.5">
-              {consoleHelp}
-              {consoleExit}
-            </span>
-            {consoleScreen}
-          </div>
-          {phase !== "over" && (
-            // A 360 px de ancho, cruceta y tres acciones solo caben algo más pequeñas.
-            <TouchActions
-              pad={pad}
-              keys={touchKeys}
-              className="max-[381px]:scale-90"
-            />
-          )}
-          <span
-            aria-hidden="true"
-            className="hidden h-1 pointer-coarse:landscape:block"
-          />
-        </div>
-      )}
-      {pad && (
-        <div className="hidden w-full flex-wrap items-center justify-center gap-x-2 [grid-area:foot] pointer-coarse:flex pointer-coarse:landscape:hidden">
-          {consolePause}
-          {consoleScreen}
-          {console3d}
-          {!has3d && (
-            <span
-              aria-hidden="true"
-              className="h-8 w-14"
-              style={{
-                background:
-                  "repeating-linear-gradient(-60deg, transparent 0 7px, var(--color-crt-line) 7px 10px)",
-              }}
-            />
-          )}
-        </div>
-      )}
-
-      {SHOW_SIMULATE_END && !factory && !fullscreen && phase !== "over" && (
-        <button
-          type="button"
-          onClick={simulateEnd}
-          className="btn-crt text-[9px]"
-        >
-          SIMULAR FIN DE PARTIDA
-        </button>
-      )}
-
-      {magnet === "dialog" && <MagnetDialog onClose={closeMagnet} />}
-
-      {help && helpOpen && <GameHelpDialog help={help} onClose={closeHelp} />}
-
-      {modeChange && (
-        <ModeChangeDialog
-          mode={gameModeOf(game, modeChange.mode)}
-          onConfirm={() => {
-            modeChange.apply();
-            restart();
-          }}
-          onCancel={() => setModeChange(null)}
-        />
-      )}
-
-      {phase === "over" && (
-        <div
-          // Spec 16: en 3D sin velo y abajo a la izquierda, para ver el monumento.
-          className={`fixed inset-0 z-[150] flex p-4 ${
-            in3d
-              ? // Spec 20, paso 11: con la consola en horizontal, centrado para
-                // no tapar los botones de los lados.
-                "items-end justify-start pointer-coarse:landscape:justify-center pointer-coarse:landscape:p-2"
-              : "items-center justify-center bg-black/60"
-          }`}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="game-over-title"
-            // Spec 20, paso 11: en pantallas bajas se desplaza en vez de
-            // cortarse por arriba.
-            className={`animate-modal-in flex max-h-full w-full overflow-y-auto ${
-              in3d ? "max-w-[420px]" : "max-w-[480px]"
-            } flex-col items-center gap-5 border-[3px] border-crt-ink bg-crt-surface px-6 py-[30px] text-center pointer-coarse:landscape:gap-3 pointer-coarse:landscape:py-4`}
-          >
-            <div
-              id="game-over-title"
-              className="animate-flicker font-pixel text-[clamp(20px,5vw,28px)] text-crt-ink"
-            >
-              FIN DEL JUEGO
-            </div>
-            <div className="font-pixel text-[9px] text-crt-ink-2">
-              PUNTUACIÓN FINAL
-            </div>
-            <div className="font-pixel text-[clamp(24px,7vw,36px)] text-crt-ink">
-              {formatScore(finalScore)}
-            </div>
-            {factory && (
-              <div className="font-pixel text-[9px] leading-[1.6] text-crt-ink-2">
-                {modeLabel(runModeInfo)}
+              <HudBox
+                label="PUNTUACIÓN"
+                value={formatScore(INITIAL_HUD.score)}
+                valueRef={scoreNode}
+                className="flex-[2_1_120px]"
+              />
+              <HudBox
+                label="VIDAS"
+                value={String(INITIAL_HUD.lives)}
+                valueRef={livesNode}
+                className="flex-[1_1_60px]"
+              />
+              <HudBox
+                label="NIVEL"
+                value={String(INITIAL_HUD.level)}
+                valueRef={levelNode}
+                className="flex-[1_1_60px]"
+              />
+              <div className="min-w-0 flex-[2_1_110px] border-2 border-crt-line bg-crt-surface px-3 py-[9px]">
+                <div className="mb-2 font-pixel text-[7px] text-crt-ink-2">
+                  JUGADOR
+                </div>
+                <div className="truncate text-base font-bold text-crt-ink">
+                  {player}
+                </div>
               </div>
-            )}
-
-            {factory && !runModeInfo.ranked && (
-              <p className="m-0 text-base text-crt-ink-2">
-                Esta modalidad no tiene ranking en este juego: la puntuación no
-                se guarda.
-              </p>
-            )}
-            {(saveState === "idle" || saveState === "error") &&
-              (!factory || runModeInfo.ranked) && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void save();
-                  }}
-                  className="flex w-full flex-col gap-2.5"
-                >
-                  <label className="flex flex-col gap-2 text-left">
-                    <span className="font-pixel text-[9px] text-crt-ink-2">
-                      TU NOMBRE
-                    </span>
-                    {/* Spec 22: con puntero táctil no se enfoca solo, para que no
-                        se abra el teclado del móvil (ni escriba un dedo que
-                        sigue en el gamepad); con ratón y teclado, como siempre. */}
-                    <input
-                      type="text"
-                      autoFocus={!coarse}
-                      autoComplete="off"
-                      spellCheck={false}
-                      maxLength={PLAYER_NAME_MAX}
-                      value={playerName}
-                      onChange={(e) =>
-                        setNameInput(normalizePlayerName(e.target.value))
-                      }
-                      placeholder="ESCRIBE TU NOMBRE"
-                      className="input-crt w-full uppercase"
-                    />
-                  </label>
-                  {saveState === "error" && (
-                    <div
-                      role="alert"
-                      className="border-2 border-crt-err bg-crt-surface px-3 py-2.5 text-left text-sm text-crt-ink"
-                    >
-                      No se pudo guardar la puntuación. Revisa tu conexión e
-                      inténtalo de nuevo.
-                    </div>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={!playerName.trim()}
-                    className="btn-crt-solid p-[15px] text-[11px] disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    {saveState === "error"
-                      ? "REINTENTAR"
-                      : "GUARDAR PUNTUACIÓN"}
-                  </button>
-                  <span className="text-sm text-crt-ink-2">
-                    Tu nombre aparecerá en el Salón de la Fama.
-                  </span>
-                </form>
-              )}
-            {saveState === "saving" && (
-              <div role="status" className="flex h-[52px] items-center gap-3.5">
-                <PixelSpinner rgb="0 0 0" className="scale-[0.7]" />
-                <span className="font-pixel text-[10px] text-crt-ink">
-                  GUARDANDO...
-                </span>
-              </div>
-            )}
-            {(saveState === "typing" || saveState === "done") && (
-              <div
-                role="status"
-                aria-label={saveState === "done" ? SAVED_MESSAGE : undefined}
-                className="flex h-[52px] items-center font-pixel text-[clamp(11px,3vw,14px)] text-crt-ink"
-              >
-                {typed}
-                <span
-                  aria-hidden="true"
-                  className="animate-blink ml-1 inline-block h-4 w-2.5 bg-crt-ink"
+              {factory && (
+                <ModeHudBox
+                  mode={runModeInfo}
+                  ranked={runModeInfo.ranked}
+                  className="flex-[2_1_120px]"
                 />
-              </div>
-            )}
-
-            <div className="flex w-full flex-wrap justify-center gap-3">
+              )}
+            </div>
+            <div className={`flex flex-wrap gap-2.5 ${has3d ? "ml-auto" : ""}`}>
+              {help && (
+                <button
+                  type="button"
+                  onClick={toggleHelp}
+                  aria-label="Ayuda del juego"
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="H"
+                  className="cursor-pointer border-2 border-crt-ink bg-transparent px-3.5 py-2.5 font-pixel text-[14px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
+                >
+                  ?
+                </button>
+              )}
+              {has3d && (
+                <button
+                  type="button"
+                  onClick={toggleView}
+                  disabled={!available3d}
+                  aria-pressed={available3d ? want3d : undefined}
+                  aria-keyshortcuts="V"
+                  className={`border-2 border-crt-ink px-3.5 py-2.5 font-pixel text-[10px] ${
+                    want3d
+                      ? "bg-crt-ink text-crt-invert"
+                      : "bg-transparent text-crt-ink"
+                  } ${
+                    available3d
+                      ? "cursor-pointer hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
+                      : "cursor-not-allowed opacity-50"
+                  }`}
+                >
+                  {available3d ? "VISTA 3D" : "3D NO DISPONIBLE"}
+                </button>
+              )}
+              {in3d && (
+                // Spec 17: abre el menú radial (antes ciclaba cámaras con C).
+                <button
+                  type="button"
+                  onClick={() => openRadial(false)}
+                  aria-haspopup="menu"
+                  aria-label={`Herramientas 3D (tecla ${keyLabel(radialKey)})`}
+                  aria-keyshortcuts={keyLabel(radialKey)}
+                  className="flex cursor-pointer flex-col items-center justify-center gap-1 border-2 border-crt-ink bg-transparent px-3.5 py-1.5 font-pixel text-[10px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
+                >
+                  <span>MENÚ 3D</span>
+                  <span className="text-[8px]">
+                    {flying
+                      ? "LIBRE"
+                      : (scene3d?.cameras.find((c) => c.kind === camera3d)
+                          ?.label ?? "")}{" "}
+                    · {keyLabel(radialKey)}
+                  </span>
+                </button>
+              )}
+              {canFullscreen && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  aria-keyshortcuts="F"
+                  className="cursor-pointer border-2 border-crt-ink bg-transparent px-3.5 py-2.5 font-pixel text-[10px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
+                >
+                  PANTALLA COMPLETA
+                </button>
+              )}
               <button
                 type="button"
-                onClick={restart}
-                className="btn-crt flex-[1_1_150px] leading-[1.5]"
+                onClick={togglePause}
+                className="cursor-pointer border-2 border-crt-ink bg-transparent px-3.5 font-pixel text-[10px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
               >
-                JUGAR DE NUEVO
+                {phase === "paused" ? "REANUDAR" : "PAUSA"}
               </button>
               <Link
-                href="/biblioteca"
-                className="btn-crt flex-[1_1_150px] text-center leading-[1.5] no-underline hover:text-crt-invert"
+                href={`/juegos/${game.id}`}
+                className="flex cursor-pointer items-center border-2 border-crt-ink bg-transparent px-3.5 font-pixel text-[10px] text-crt-ink no-underline hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
               >
-                VOLVER AL VAULT
+                SALIR
               </Link>
             </div>
           </div>
+        )}
+
+        {/* Spec 20: cabecera de la consola (solo con puntero táctil y en vertical) */}
+        {pad && (
+          <div className="hidden w-full min-w-0 flex-col gap-1 [grid-area:head] pointer-coarse:flex pointer-coarse:landscape:hidden">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-pixel text-[10px] text-crt-ink">
+                ARCADE VAULT
+              </span>
+              <span className="flex gap-2">
+                {consoleHelp}
+                {consoleExit}
+              </span>
+            </div>
+            <div className="truncate text-center font-pixel text-[7px] leading-[1.6] text-crt-ink-2">
+              <span ref={consoleNode}>{consoleHudText(INITIAL_HUD)}</span>
+              {factory ? ` · ${runModeInfo.name}` : ""}
+            </div>
+          </div>
+        )}
+
+        {/* Spec 20: con la consola, la pantalla ocupa su celda y se ajusta a ella
+          (consultas de contenedor); sin ella, esta caja no existe para el layout. */}
+        <div
+          ref={cellRef}
+          className={
+            pad
+              ? "contents pointer-coarse:flex pointer-coarse:h-full pointer-coarse:min-h-0 pointer-coarse:w-full pointer-coarse:items-center pointer-coarse:justify-center pointer-coarse:[container-type:size] pointer-coarse:[grid-area:screen]"
+              : "contents"
+          }
+        >
+          {/* Marco de la máquina (en pantalla completa: solo el canvas, sin marco) */}
+          <div
+            className={`${
+              fullscreen
+                ? ""
+                : `${columnWidth} rounded-[38px] p-[clamp(10px,3.2vw,24px)]`
+            } ${
+              // Spec 20: en la consola, el marco es el bisel oscuro de la pantalla.
+              pad
+                ? "pointer-coarse:w-auto! pointer-coarse:rounded-[12px] pointer-coarse:border-[3px] pointer-coarse:border-crt-ink pointer-coarse:bg-crt-line! pointer-coarse:p-2.5 pointer-coarse:shadow-none!"
+                : ""
+            }`}
+            style={
+              fullscreen
+                ? { width: fullscreenWidth }
+                : {
+                    // Spec 04: marco del televisor en la paleta; solo sombras negras.
+                    background: "var(--color-crt-surface)",
+                    boxShadow:
+                      "0 0 0 2px rgb(0 0 0 / 0.65), 0 30px 60px rgb(0 0 0 / 0.35), inset 0 -6px 14px rgb(0 0 0 / 0.2)",
+                  }
+            }
+          >
+            <div
+              ref={screenRef}
+              className={`relative overflow-hidden bg-crt-well ${
+                fullscreen ? "" : "aspect-square rounded-[26px/22px]"
+              } ${
+                // Spec 20: la mayor pantalla con la proporción del campo que quepa en
+                // la celda, descontando bisel (26 px) y rótulo del juego (--title).
+                pad
+                  ? "[--title:0px] pointer-coarse:w-[min(calc(100cqw_-_26px),calc((100cqh_-_26px_-_var(--title))*var(--fa)))] pointer-coarse:rounded-none pointer-coarse:border-2 pointer-coarse:border-crt-ink pointer-coarse:portrait:[--title:24px]"
+                  : ""
+              }`}
+              style={{
+                // Spec 20: proporción del campo para el ancho de la consola.
+                ...({ "--fa": field.w / field.h } as CSSProperties),
+                ...(fullscreen
+                  ? { aspectRatio: `${field.w} / ${field.h}` }
+                  : { boxShadow: "inset 0 0 0 3px rgb(0 0 0 / 0.65)" }),
+              }}
+            >
+              {factory ? (
+                // Juego real: 480×480 lógicos, el CSS lo escala a la pantalla.
+                <>
+                  <canvas
+                    ref={canvasRef}
+                    width={480}
+                    height={480}
+                    aria-label={`Pantalla de ${game.title}`}
+                    // Spec 16: en 3D sigue recibiendo el ratón (juego y vuelo del modo libre).
+                    style={in3d ? { opacity: 0 } : undefined}
+                    className="absolute inset-0 block h-full w-full touch-none"
+                  />
+                  {/* Spec 16: canvas de la vista 3D, uno nuevo por partida */}
+                  {want3d && (
+                    <canvas
+                      key={canvasKey}
+                      ref={canvas3dRef}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 block h-full w-full"
+                    />
+                  )}
+                  {/* Spec 10: puntero de imán, cartel y disparo del efecto.
+                  Spec 17: en 3D no se monta hasta encenderlo en el menú. */}
+                  {(!in3d || magnet3d) && (
+                    <MagnetLayer
+                      enabled={magnetAllowed}
+                      gameCanvas={in3d ? canvas3dRef : canvasRef}
+                      state={magnet}
+                      onTrigger={startMagnet}
+                      onFinish={finishMagnet}
+                    />
+                  )}
+                </>
+              ) : (
+                // Pantalla placeholder: aún no hay juego
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-crt-well px-6 text-center">
+                  <div className="font-pixel text-[clamp(14px,4vw,24px)] leading-[1.4] text-crt-ink">
+                    {game.title}
+                  </div>
+                  <div className="font-pixel text-[10px] leading-[1.8] text-crt-ink-2">
+                    EL JUEGO AÚN NO ESTÁ DISPONIBLE
+                  </div>
+                </div>
+              )}
+              {/* Viñeta y scanlines de la pantalla (no en pantalla completa) */}
+              {!fullscreen && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        "radial-gradient(ellipse at 50% 50%, transparent 55%, rgb(0 0 0 / 0.25) 100%)",
+                      boxShadow: "inset 0 0 60px rgb(0 0 0 / 0.3)",
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        "repeating-linear-gradient(to bottom, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0) 2px, rgb(0 0 0 / 0.08) 3px)",
+                    }}
+                  />
+                </>
+              )}
+              {phase === "loading" && (
+                <div
+                  role="status"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-[22px] overflow-hidden bg-crt-well"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="animate-wipe absolute inset-x-0 top-0 h-2/5"
+                    style={{
+                      background:
+                        "linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.12), transparent)",
+                    }}
+                  />
+                  <PixelSpinner rgb="0 0 0" />
+                  <div className="animate-blink relative font-pixel text-xs text-crt-ink">
+                    CARGANDO...
+                  </div>
+                </div>
+              )}
+              {/* Spec 17: rótulo del modo libre (la tarjeta de pausa no tapa el vuelo) */}
+              {flying && (
+                <div
+                  role="status"
+                  className="pointer-events-none absolute inset-x-0 top-3 z-[6] flex flex-col items-center gap-1.5 px-3 text-center"
+                >
+                  <span className="border-2 border-crt-ink bg-crt-surface px-2.5 py-1.5 font-pixel text-[9px] leading-[1.6] text-crt-ink">
+                    MODO LIBRE · JUEGO EN PAUSA
+                  </span>
+                  <span className="flex max-w-[360px] flex-wrap justify-center gap-x-2 border-2 border-crt-line bg-crt-surface px-2 py-1 font-pixel text-[7px] leading-[1.8] text-crt-ink">
+                    {FLY_HINTS.map((hint, i) => (
+                      <span key={hint} className="whitespace-nowrap">
+                        {hint}
+                        {i < FLY_HINTS.length - 1 ? " ·" : ""}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              )}
+              {phase === "paused" && !flying && !radialOpen && (
+                <div
+                  role="status"
+                  // Spec 16: en 3D deja pasar el ratón (el vuelo mira arrastrando en pausa).
+                  className={`absolute inset-0 flex flex-col items-center justify-center gap-4 bg-crt-well/90 ${
+                    in3d ? "pointer-events-none" : ""
+                  }`}
+                >
+                  <div className="font-pixel text-[26px] text-crt-ink">
+                    PAUSA
+                  </div>
+                  <div className="text-[15px] text-crt-ink-2">
+                    {/* En pantalla completa no se ve el botón REANUDAR */}
+                    <span className={pad ? "pointer-coarse:hidden" : ""}>
+                      {fullscreen
+                        ? "Pulsa P para reanudar"
+                        : "Pulsa REANUDAR o la tecla P"}
+                    </span>
+                    {pad && (
+                      <span className="hidden pointer-coarse:inline">
+                        Toca REANUDAR para seguir
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+              {/* Spec 17: menú radial, centrado en la pantalla de la cabina */}
+              {radialOpen && radial && (
+                <RadialMenu
+                  items={radialItems}
+                  radialKey={radialKey}
+                  heldAtOpen={radial.held}
+                  hint={["ELIGE", "ESC SALE"]}
+                  onAction={runRadial}
+                  onClose={closeRadial}
+                  onKeyChosen={chooseKey}
+                />
+              )}
+              {fullscreen && (
+                // Salir de pantalla completa. Abajo a la derecha: arriba el canvas
+                // dibuja "NIVEL n". Semitransparente para no tapar el juego.
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  aria-label="Salir de pantalla completa"
+                  className={`absolute right-3 bottom-3 z-10 cursor-pointer border-2 border-crt-ink bg-crt-surface/70 px-3 py-2 font-pixel text-[10px] text-crt-ink opacity-70 hover:bg-crt-ink hover:text-crt-invert hover:opacity-100 focus-visible:opacity-100 ${
+                    pad ? "pointer-coarse:hidden" : ""
+                  }`}
+                >
+                  VENTANA
+                </button>
+              )}
+              {/* Spec 20: en horizontal en ventana se juega igual; este aviso
+                invita a la pantalla completa (toca 48 px de alto). Abajo:
+                arriba el canvas dibuja la puntuación y el nivel. */}
+              {pad && canFullscreen && !fullscreen && (
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="absolute inset-x-0 bottom-0 z-10 mx-auto hidden h-12 w-fit cursor-pointer items-end justify-center bg-transparent pointer-coarse:landscape:flex"
+                >
+                  <span className="mb-1 border-2 border-crt-ink bg-crt-surface px-2 py-1 font-pixel text-[7px] text-crt-ink active:bg-crt-ink active:text-crt-invert">
+                    TOCA: PANTALLA COMPLETA
+                  </span>
+                </button>
+              )}
+            </div>
+            {pad && (
+              <div className="hidden justify-center pt-2 pointer-coarse:portrait:flex">
+                <span className="bg-crt-surface px-2 py-0.5 font-pixel text-[7px] leading-[1.6] text-crt-ink">
+                  {game.title}
+                </span>
+              </div>
+            )}
+            {!fullscreen && (
+              <div
+                className={`flex items-center justify-between gap-2 px-2.5 pt-3 ${
+                  pad ? "pointer-coarse:hidden" : ""
+                }`}
+              >
+                <span className="font-pixel text-[8px] tracking-[2px] text-crt-ink-2">
+                  ARCADE VAULT
+                </span>
+                <span className="flex items-center gap-3">
+                  {canFullscreen && (
+                    <button
+                      type="button"
+                      onClick={toggleFullscreen}
+                      aria-keyshortcuts="F"
+                      className="cursor-pointer border-2 border-crt-ink bg-transparent px-2.5 py-1.5 font-pixel text-[8px] text-crt-ink hover:bg-crt-ink hover:text-crt-invert active:scale-[0.92]"
+                    >
+                      PANTALLA COMPLETA
+                    </button>
+                  )}
+                  <span className="h-2.5 w-2.5 rounded-full bg-crt-ink" />
+                </span>
+              </div>
+            )}
+          </div>
         </div>
-      )}
-    </main>
+
+        {/* Spec 20: gamepad táctil, variante C (consola portátil). En vertical,
+          cruceta y A / B / X bajo la pantalla; en horizontal, en los agarres de
+          los lados con las píldoras. Oculto con el modal de fin. */}
+        {pad && (
+          <div className="hidden flex-col items-center justify-center gap-1 justify-self-center [grid-area:left] [--cross:172px] max-[381px]:[--cross:150px] pointer-coarse:flex pointer-coarse:landscape:h-full pointer-coarse:landscape:justify-between pointer-coarse:landscape:[--cross:148px]">
+            <div className="hidden w-full flex-col items-start gap-0.5 pointer-coarse:landscape:flex">
+              <span className="font-pixel text-[8px] text-crt-ink">
+                ARCADE VAULT
+              </span>
+              {consolePause}
+            </div>
+            {phase !== "over" && <TouchCross pad={pad} keys={touchKeys} />}
+            <div className="hidden gap-1.5 pointer-coarse:landscape:flex">
+              {console3d}
+            </div>
+          </div>
+        )}
+        {pad && (
+          <div
+            className={`hidden flex-col items-center justify-center gap-1 justify-self-center [grid-area:right] pointer-coarse:flex pointer-coarse:landscape:h-full pointer-coarse:landscape:justify-between ${
+              hasActions ? "" : "pointer-coarse:portrait:hidden"
+            }`}
+          >
+            <div className="hidden flex-col items-end gap-0.5 pointer-coarse:landscape:flex">
+              <span className="flex gap-1.5">
+                {consoleHelp}
+                {consoleExit}
+              </span>
+              {consoleScreen}
+            </div>
+            {phase !== "over" && (
+              // A 360 px de ancho, cruceta y tres acciones solo caben algo más pequeñas.
+              <TouchActions
+                pad={pad}
+                keys={touchKeys}
+                className="max-[381px]:scale-90"
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className="hidden h-1 pointer-coarse:landscape:block"
+            />
+          </div>
+        )}
+        {pad && (
+          <div className="hidden w-full flex-wrap items-center justify-center gap-x-2 [grid-area:foot] pointer-coarse:flex pointer-coarse:landscape:hidden">
+            {consolePause}
+            {consoleScreen}
+            {console3d}
+            {!has3d && (
+              <span
+                aria-hidden="true"
+                className="h-8 w-14"
+                style={{
+                  background:
+                    "repeating-linear-gradient(-60deg, transparent 0 7px, var(--color-crt-line) 7px 10px)",
+                }}
+              />
+            )}
+          </div>
+        )}
+
+        {SHOW_SIMULATE_END && !factory && !fullscreen && phase !== "over" && (
+          <button
+            type="button"
+            onClick={simulateEnd}
+            className="btn-crt text-[9px]"
+          >
+            SIMULAR FIN DE PARTIDA
+          </button>
+        )}
+
+        {magnet === "dialog" && <MagnetDialog onClose={closeMagnet} />}
+
+        {help && helpOpen && <GameHelpDialog help={help} onClose={closeHelp} />}
+
+        {modeChange && (
+          <ModeChangeDialog
+            mode={gameModeOf(game, modeChange.mode)}
+            onConfirm={() => {
+              modeChange.apply();
+              restart();
+            }}
+            onCancel={() => setModeChange(null)}
+          />
+        )}
+
+        {phase === "over" && (
+          <div
+            // Spec 16: en 3D sin velo y abajo a la izquierda, para ver el monumento.
+            className={`fixed inset-0 z-[150] flex p-4 ${
+              in3d
+                ? // Spec 20, paso 11: con la consola en horizontal, centrado para
+                  // no tapar los botones de los lados.
+                  "items-end justify-start pointer-coarse:landscape:justify-center pointer-coarse:landscape:p-2"
+                : "items-center justify-center bg-black/60"
+            }`}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="game-over-title"
+              // Spec 20, paso 11: en pantallas bajas se desplaza en vez de
+              // cortarse por arriba.
+              className={`animate-modal-in flex max-h-full w-full overflow-y-auto ${
+                in3d ? "max-w-[420px]" : "max-w-[480px]"
+              } flex-col items-center gap-5 border-[3px] border-crt-ink bg-crt-surface px-6 py-[30px] text-center pointer-coarse:landscape:gap-3 pointer-coarse:landscape:py-4`}
+            >
+              <div
+                id="game-over-title"
+                className="animate-flicker font-pixel text-[clamp(20px,5vw,28px)] text-crt-ink"
+              >
+                FIN DEL JUEGO
+              </div>
+              <div className="font-pixel text-[9px] text-crt-ink-2">
+                PUNTUACIÓN FINAL
+              </div>
+              <div className="font-pixel text-[clamp(24px,7vw,36px)] text-crt-ink">
+                {formatScore(finalScore)}
+              </div>
+              {factory && (
+                <div className="font-pixel text-[9px] leading-[1.6] text-crt-ink-2">
+                  {modeLabel(runModeInfo)}
+                </div>
+              )}
+
+              {factory && !runModeInfo.ranked && (
+                <p className="m-0 text-base text-crt-ink-2">
+                  Esta modalidad no tiene ranking en este juego: la puntuación
+                  no se guarda.
+                </p>
+              )}
+              {(saveState === "idle" || saveState === "error") &&
+                (!factory || runModeInfo.ranked) && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void save();
+                    }}
+                    className="flex w-full flex-col gap-2.5"
+                  >
+                    <label className="flex flex-col gap-2 text-left">
+                      <span className="font-pixel text-[9px] text-crt-ink-2">
+                        TU NOMBRE
+                      </span>
+                      {/* Spec 22: con puntero táctil no se enfoca solo, para que no
+                        se abra el teclado del móvil (ni escriba un dedo que
+                        sigue en el gamepad); con ratón y teclado, como siempre. */}
+                      <input
+                        type="text"
+                        autoFocus={!coarse}
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={PLAYER_NAME_MAX}
+                        value={playerName}
+                        onChange={(e) =>
+                          setNameInput(normalizePlayerName(e.target.value))
+                        }
+                        placeholder="ESCRIBE TU NOMBRE"
+                        className="input-crt w-full uppercase"
+                      />
+                    </label>
+                    {saveState === "error" && (
+                      <div
+                        role="alert"
+                        className="border-2 border-crt-err bg-crt-surface px-3 py-2.5 text-left text-sm text-crt-ink"
+                      >
+                        No se pudo guardar la puntuación. Revisa tu conexión e
+                        inténtalo de nuevo.
+                      </div>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={!playerName.trim()}
+                      className="btn-crt-solid p-[15px] text-[11px] disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      {saveState === "error"
+                        ? "REINTENTAR"
+                        : "GUARDAR PUNTUACIÓN"}
+                    </button>
+                    <span className="text-sm text-crt-ink-2">
+                      Tu nombre aparecerá en el Salón de la Fama.
+                    </span>
+                  </form>
+                )}
+              {saveState === "saving" && (
+                <div
+                  role="status"
+                  className="flex h-[52px] items-center gap-3.5"
+                >
+                  <PixelSpinner rgb="0 0 0" className="scale-[0.7]" />
+                  <span className="font-pixel text-[10px] text-crt-ink">
+                    GUARDANDO...
+                  </span>
+                </div>
+              )}
+              {(saveState === "typing" || saveState === "done") && (
+                <div
+                  role="status"
+                  aria-label={saveState === "done" ? SAVED_MESSAGE : undefined}
+                  className="flex h-[52px] items-center font-pixel text-[clamp(11px,3vw,14px)] text-crt-ink"
+                >
+                  {typed}
+                  <span
+                    aria-hidden="true"
+                    className="animate-blink ml-1 inline-block h-4 w-2.5 bg-crt-ink"
+                  />
+                </div>
+              )}
+
+              <div className="flex w-full flex-wrap justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={restart}
+                  className="btn-crt flex-[1_1_150px] leading-[1.5]"
+                >
+                  JUGAR DE NUEVO
+                </button>
+                <Link
+                  href="/biblioteca"
+                  className="btn-crt flex-[1_1_150px] text-center leading-[1.5] no-underline hover:text-crt-invert"
+                >
+                  VOLVER AL VAULT
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </Profiler>
   );
 }

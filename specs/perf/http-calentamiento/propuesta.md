@@ -46,3 +46,7 @@ p95 global en ventanas de 15 s: **1187,1 → 444,3 → 440,8 → 452,4 → 442,3
 ## Cómo se verificaría con `/perf`
 
 `/perf medir`: el p95 en régimen debe quedar estable entre ejecuciones (hoy, ~440–480 ms en las dos del 2026-12-09) y el p95 en frío aparte. Los umbrales de k6 deben evaluarse sobre la fase de medición, con un margen real frente a 800 ms.
+
+## Evidencia nueva (2026-12-10, [`informe`](../informes/2026-12-10.html))
+
+301 peticiones, 0 errores y p95 global de 438,8 ms. En ventanas de 15 s: 1041,9 → 603,4 → 388,4 → 383,9 → 407,7 ms. Esta vez el frío cayó casi todo en `/biblioteca`, con un p95 de 791,2 ms y un máximo de 1124 ms, a 9 ms del umbral, mientras las otras tres páginas quedaron entre 254 y 427 ms. Confirma que el arranque en frío decide qué página sale peor, y que puede llegar a romper el umbral sin que cambie nada en régimen (384–408 ms).

@@ -2,6 +2,7 @@
 // el dibujo no: usa la paleta de televisor antiguo (spec 04) en lugar del neón.
 // El juego vive entero dentro del canvas y avisa a React con `g.handlers`.
 import type { GameFactory, KeyCode } from "./engine";
+import { crearPuntosTexto } from "./puntos-texto";
 
 const INK = "#000000"; // celdas, borde del tablero y texto del HUD
 const LINE = "#2f3b34"; // crt-line: filete de las celdas y rejilla de puntos
@@ -119,6 +120,7 @@ export const bloques: GameFactory = (g) => {
   let piece: Piece;
   let next: Piece | null = null;
   let score = 0;
+  const puntosTexto = crearPuntosTexto(); // spec 28
   let lines = 0;
   let level = 1;
   let lives = 1;
@@ -281,7 +283,7 @@ export const bloques: GameFactory = (g) => {
     value(String(lines), right, pos.lines);
 
     label("PUNTUACIÓN", left, pos.score);
-    value(score.toLocaleString("de-DE"), left, pos.score);
+    value(puntosTexto(score), left, pos.score);
     label("NIVEL", left, pos.level);
     value(String(level), left, pos.level);
 
