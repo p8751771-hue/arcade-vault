@@ -91,7 +91,10 @@ docker run --rm \
 
 Redirige siempre el error a `/dev/null`: la primera vez Docker escribe allí el progreso de la descarga de la imagen de Trivy, que rompería el JSON.
 
-Resume por imagen: número de CRITICAL y HIGH con arreglo, y para cada uno paquete, versión instalada, versión con arreglo y CVE. Una imagen con alguno queda **BLOQUEADA** en el informe. Las MEDIUM no se cuentan.
+Resume por imagen: número de CRITICAL y HIGH con arreglo, y para cada uno paquete, versión instalada, versión con arreglo y CVE. Las MEDIUM no se cuentan.
+
+- **Se bloquea por lo que corre:** las cinco imágenes que se ejecutan (`05-arcade-vault-web`, `05-arcade-vault-e2e` y las tres `arcade-vault-perf/*-parcheada`). Una con alguno queda **BLOQUEADA** en el informe.
+- **Las bases fijadas** (Node, Playwright, y las oficiales de InfluxDB, k6 y Grafana) se escanean y se informan como "base, se corrige en la derivada": sus hallazgos de sistema los quita el `apt-get upgrade` / `apk upgrade` de la imagen derivada, y su npm no llega a `runner` ni a `e2e` (spec 26, paso 12). Si un hallazgo de una base sobrevive en la derivada, entonces bloquea a la derivada.
 
 ## Paso 4: pruebas y medición, una detrás de otra
 
@@ -105,7 +108,7 @@ curl -s -o /dev/null -D - "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/scores?select=id" \
 ```
 
 1. **Humo:** `docker compose --profile e2e run --rm e2e`. Lee `e2e/resultados/resultados.json` (aprobados, fallados y el nombre y error de cada fallo).
-2. **FPS y Web Vitals:** `docker compose --profile e2e run --rm e2e npx playwright test --project=rendimiento` (unos 4 min). Lee `e2e/resultados/rendimiento.json`. Sin vídeo: es una partida real.
+2. **FPS y Web Vitals:** `docker compose --profile e2e run --rm e2e playwright test --project=rendimiento` (unos 4 min). Lee `e2e/resultados/rendimiento.json`. Sin vídeo: es una partida real.
 3. **HTTP:** `docker compose -f perf/docker-compose.yml run --rm k6 run --summary-export /dev/stdout /perf/k6/arcade.js` y guarda el JSON del resumen (p95 global, errores, umbrales). El p95 por página sale de InfluxDB:
    ```bash
    curl -s 'http://127.0.0.1:8086/query?db=k6' --data-urlencode 'q=SELECT percentile("value",95), count("value") FROM "http_req_duration" GROUP BY "pagina"'

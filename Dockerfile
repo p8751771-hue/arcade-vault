@@ -38,6 +38,13 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0
+# Spec 26: paquetes del sistema al día y sin npm, npx ni corepack. El servidor
+# solo ejecuta `node server.js`, y el npm de la base trae un `tar` con CVE.
+RUN apt-get update \
+ && apt-get -y upgrade \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 # `server.js` no sirve `public/` ni `.next/static` salvo que estén a su lado.
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
@@ -51,8 +58,15 @@ CMD ["node", "server.js"]
 # sus navegadores en /ms-playwright. Corre como `pwuser`, no root.
 FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5 AS e2e
 WORKDIR /app
+# Spec 26: Playwright se ejecuta desde node_modules/.bin, sin npx.
 ENV NEXT_TELEMETRY_DISABLED=1 \
-    NPM_CONFIG_UPDATE_NOTIFIER=false
+    PATH=/app/node_modules/.bin:$PATH
+# Spec 26: paquetes del sistema al día y sin npm ni npx: el npm de la imagen
+# (y también el último, 12.2.3) trae un `tar` con CVE, y aquí no hace falta.
+RUN apt-get update \
+ && apt-get -y upgrade \
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx
 COPY --from=deps --chown=pwuser:pwuser /app/node_modules ./node_modules
 COPY --chown=pwuser:pwuser package.json tsconfig.json playwright.config.ts ./
 # El humo lee la lista de juegos de `lib/arcade` (ARCADE_GAMES).
@@ -61,5 +75,5 @@ COPY --chown=pwuser:pwuser e2e ./e2e
 RUN mkdir -p e2e/resultados && chown pwuser:pwuser e2e/resultados
 USER pwuser
 # Spec 26: por defecto solo el humo. La medición se lanza aparte:
-#   docker compose --profile e2e run --rm e2e npx playwright test --project=rendimiento
-CMD ["npx", "playwright", "test", "--project=humo"]
+#   docker compose --profile e2e run --rm e2e playwright test --project=rendimiento
+CMD ["playwright", "test", "--project=humo"]

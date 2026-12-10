@@ -43,8 +43,9 @@ services:
       context: .
       target: e2e
     profiles: ["e2e"]
+    # Sin npx: la imagen `e2e` no lleva npm (spec 26) y tiene
+    # node_modules/.bin en el PATH.
     command:
-      - npx
       - playwright
       - show-report
       - e2e/resultados/informe

@@ -8,7 +8,7 @@
 // Solo lee: nunca abre el formulario de guardar puntuación. Sin vídeo ni traza
 // (playwright.config.ts): una partida real no se graba.
 //
-//   docker compose --profile e2e run --rm e2e npx playwright test --project=rendimiento
+//   docker compose --profile e2e run --rm e2e playwright test --project=rendimiento
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { chromium, devices, expect, test, type Page } from "@playwright/test";

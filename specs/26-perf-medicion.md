@@ -170,6 +170,12 @@ Documentos del agente, en `specs/perf/`:
 9. **Documentación.** `docs/pruebas-performance.md`, `docs/entorno-docker.md` (red, proyectos y build arg) y `CLAUDE.md`.
 10. **Versiones LTS/estables e imágenes parcheadas.** Node 26.15.0 LTS, `grafana/grafana:13.4.0` y `perf/imagenes/{influxdb,k6,grafana}.Dockerfile`. Prueba: `tsc`, el build de `web` y el humo pasan con Node 26.15.0, y Trivy sobre las tres imágenes derivadas no da CRITICAL/HIGH de paquetes del sistema.
 11. **Línea base.** Ejecutar `/perf` una vez: deja `specs/perf/informes/2026-12-…html` y las propuestas 2D y 3D. Las subidas de versión que proponga se presentan a la persona y no se aplican sin aprobación.
+12. **Imágenes sin bloqueos** (persona, 2026-12-09, tras la línea base, que dejó BLOQUEADAS cinco imágenes que ninguna versión nueva arregla; propuesta `specs/perf/imagenes-sin-bloqueos/`):
+    - `runner`: `apt-get upgrade` y sin npm, npx ni corepack (solo ejecuta `node server.js`).
+    - `e2e`: `apt-get upgrade` y sin npm ni npx (el npm de la base, y también el último, 12.2.3, traen un `tar` con CVE). Playwright se ejecuta desde `node_modules/.bin`, que entra en el `PATH`: los comandos dentro del contenedor pasan de `npx playwright …` a `playwright …` (imagen `e2e`, servicio `informe`, agente y documentación).
+    - `package.json`: `overrides` de `cross-spawn` a una versión con arreglo (llega por `eslint`), con el lockfile regenerado.
+    - Grafana: la imagen derivada borra el plugin incluido Tempo, que el stack no usa.
+    - Prueba: `/perf versiones` sin ninguna imagen BLOQUEADA, y el humo y la medición siguen pasando.
 
 ---
 
@@ -189,7 +195,7 @@ Documentos del agente, en `specs/perf/`:
 - [ ] Un PR de subida de versiones del agente va a `qa`, nunca a `main`.
 - [ ] Node es la 26.15.0 LTS en `.nvmrc`, `engines` y el `Dockerfile`; Grafana es `grafana/grafana:13.4.0`; y las imágenes derivadas de InfluxDB, k6 y Grafana no tienen CRITICAL/HIGH con arreglo en paquetes del sistema.
 - [ ] La sección de versiones del informe cubre las imágenes y todas las dependencias de `package.json`, y marca cada una como estable o no y al día o no.
-- [ ] La sección de vulnerabilidades muestra el resultado de Trivy (CRITICAL/HIGH con arreglo) para cada imagen, y ninguna imagen fijada en `perf/docker-compose.yml` ni en el `Dockerfile` queda BLOQUEADA.
+- [ ] La sección de vulnerabilidades muestra el resultado de Trivy (CRITICAL/HIGH con arreglo) para cada imagen, y ninguna imagen que se ejecuta (`web`, `e2e` y las tres de `perf/`, paso 12) queda BLOQUEADA. Las bases fijadas se informan aparte.
 - [ ] Existen `specs/perf/<slug>/propuesta.md` para los arreglos 2D y para la vista 3D, con números del informe.
 - [ ] Al empezar `/perf`, en cualquier modo, el agente borra contenedores, imágenes propias, caché de build, volúmenes, `e2e/resultados/` y `.next/`, y reconstruye con `--no-cache --pull`. Su archivo no tiene `memory:`.
 - [ ] Si el 3000 está ocupado por un `next dev`, `/perf` se para con un aviso y no lo cierra.
@@ -224,6 +230,7 @@ Documentos del agente, en `specs/perf/`:
 - **Sí:** una red con nombre, `arcade-vault-red`, compartida por los dos compose (corrección del 2026-12-09). **No:** `network_mode: host`, que en Docker Desktop no funciona sin "Enable host networking"; el spec 25 ya lo había descartado para `web`. **No:** meter k6, InfluxDB y Grafana en el compose del spec 25, que mezclaría el entorno de pruebas con el de medición.
 - **Sí:** proyectos `humo` y `rendimiento` en Playwright, y el humo por defecto en la imagen `e2e`. **No:** etiquetas `@rendimiento` con `--grep`, que dejarían que un `npx playwright test` sin filtro lanzara la medición.
 - **Sí:** Node 26.15.0 LTS y la última estable de cada imagen, y para lo que la última estable no arregla, imágenes derivadas que actualizan los paquetes del sistema (persona, 2026-12-09). **No:** la variante Alpine de InfluxDB, que tiene más hallazgos (25 contra 16). **No:** aceptar sin más las imágenes BLOQUEADAS. **No:** cambiar de stack. **No:** el tag `latest`; se fija la versión numerada a la que apunta.
+- **Sí:** arreglar dentro de este spec las imágenes que la línea base dejó BLOQUEADAS (persona, 2026-12-09): paquetes del sistema al día, sin npm en `runner`, npm al día en `e2e`, `overrides` de `cross-spawn` y sin el plugin Tempo en Grafana. **No:** cerrar el spec con el criterio sin cumplir y llevarlo a otro spec.
 - **Sí:** la medición sin vídeo y el humo con vídeo (persona, 2026-12-09). La medición tiene que ser realista, como la partida de un jugador, que no graba su pantalla. **No:** grabar también la medición, porque el coste del `.webm` falsearía los FPS.
 - **Sí:** el PR de subida de versiones va a `qa` (spec 27: a `main` solo se llega desde `qa`).
 

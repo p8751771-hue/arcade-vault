@@ -41,7 +41,7 @@ docker compose -f perf/docker-compose.yml up -d influxdb grafana
 
 # 3. Humo (segundos), FPS (unos 4 min) y HTTP (1 min), uno detrás de otro
 docker compose --profile e2e run --rm e2e
-docker compose --profile e2e run --rm e2e npx playwright test --project=rendimiento
+docker compose --profile e2e run --rm e2e playwright test --project=rendimiento
 docker compose -f perf/docker-compose.yml run --rm k6 run /perf/k6/arcade.js
 
 # 4. Parar y borrar todo, también los datos
