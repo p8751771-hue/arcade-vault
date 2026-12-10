@@ -1,0 +1,303 @@
+// Spec 26: medición de rendimiento del navegador (proyecto `rendimiento`).
+// Para cada juego de ARCADE_GAMES juega 30 s con la CPU ×4 y pulsaciones al
+// ritmo de una persona, mide la cadencia de cuadros con un muestreador
+// `requestAnimationFrame` propio (no toca el motor ni los juegos) y recoge LCP
+// y CLS. Escribe cada segundo en InfluxDB (`INFLUX_URL`, base `arcade`) y el
+// resumen en e2e/resultados/rendimiento.json.
+//
+// Solo lee: nunca abre el formulario de guardar puntuación. Sin vídeo ni traza
+// (playwright.config.ts): una partida real no se graba.
+//
+//   docker compose --profile e2e run --rm e2e npx playwright test --project=rendimiento
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { ARCADE_GAMES, TOUCH_PADS } from "@/lib/arcade";
+import type { GameId } from "@/lib/games";
+
+const JUEGOS = Object.keys(ARCADE_GAMES) as GameId[];
+const INFLUX_URL = process.env.INFLUX_URL ?? "http://influxdb:8086";
+const SALIDA = "e2e/resultados/rendimiento.json";
+
+const DURACION_MS = 30_000;
+const CPU_X = 4;
+/** Un cuadro de más de 50 ms es un tirón que se nota. */
+const CUADRO_LARGO_MS = 50;
+/** Ritmo de una persona: una pulsación cada 250–450 ms, de 80–160 ms. */
+const PAUSA_MIN_MS = 250;
+const PAUSA_MAX_MS = 450;
+
+type Vista = "2d" | "3d";
+
+interface MuestraFps {
+  juego: GameId;
+  vista: Vista;
+  fpsMedio: number;
+  frameP95Ms: number;
+  cuadrosLargos: number;
+  lcpMs: number;
+  cls: number;
+}
+
+/**
+ * Añade la muestra a rendimiento.json, sustituyendo la del mismo juego y vista.
+ * Se escribe tras cada medición: si un juego falla, Playwright reinicia el
+ * worker y las muestras de los demás no se pierden.
+ */
+function guardarMuestra(muestra: MuestraFps): void {
+  let muestras: MuestraFps[] = [];
+  if (existsSync(SALIDA)) {
+    try {
+      muestras = (
+        JSON.parse(readFileSync(SALIDA, "utf8")) as {
+          muestras: MuestraFps[];
+        }
+      ).muestras;
+    } catch {
+      muestras = [];
+    }
+  }
+  muestras = muestras.filter(
+    (m) => !(m.juego === muestra.juego && m.vista === muestra.vista),
+  );
+  muestras.push(muestra);
+  mkdirSync(dirname(SALIDA), { recursive: true });
+  writeFileSync(
+    SALIDA,
+    JSON.stringify(
+      {
+        fecha: new Date().toISOString(),
+        cpu: CPU_X,
+        duracionMs: DURACION_MS,
+        muestras,
+      },
+      null,
+      2,
+    ),
+  );
+}
+
+/** Generador pseudoaleatorio con semilla: la misma partida en cada ejecución. */
+function azar(semilla: number): () => number {
+  let s = semilla >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+function percentil95(valores: number[]): number {
+  if (valores.length === 0) return 0;
+  const orden = [...valores].sort((a, b) => a - b);
+  return orden[Math.min(orden.length - 1, Math.ceil(orden.length * 0.95) - 1)];
+}
+
+function redondear(n: number, decimales = 1): number {
+  const f = 10 ** decimales;
+  return Math.round(n * f) / f;
+}
+
+/** Línea de InfluxDB: `medida,etiquetas campos tiempo`. */
+function linea(
+  medida: string,
+  etiquetas: Record<string, string>,
+  campos: Record<string, number>,
+  ms: number,
+): string {
+  const tags = Object.entries(etiquetas)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(",");
+  const fields = Object.entries(campos)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(",");
+  return `${medida},${tags} ${fields} ${Math.round(ms)}`;
+}
+
+let avisoInflux = false;
+
+/** Escribe en InfluxDB sin cortar la medición si no responde. */
+async function aInflux(lineas: string[]): Promise<void> {
+  if (lineas.length === 0) return;
+  try {
+    const res = await fetch(`${INFLUX_URL}/write?db=arcade&precision=ms`, {
+      method: "POST",
+      body: lineas.join("\n"),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  } catch (error) {
+    if (!avisoInflux) {
+      avisoInflux = true;
+      console.warn(
+        `InfluxDB no responde en ${INFLUX_URL} (${String(error)}): solo se escribe ${SALIDA}.`,
+      );
+    }
+  }
+}
+
+/**
+ * Antes de que cargue la página: LCP y CLS con PerformanceObserver, y un
+ * muestreador de cuadros que guarda el tiempo entre cuadros de `rAF`.
+ */
+async function prepararPagina(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as {
+      __av: { lcp: number; cls: number; deltas: number[] };
+    };
+    w.__av = { lcp: 0, cls: 0, deltas: [] };
+    new PerformanceObserver((lista) => {
+      for (const e of lista.getEntries()) w.__av.lcp = e.startTime;
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+    new PerformanceObserver((lista) => {
+      for (const e of lista.getEntries() as unknown as {
+        value: number;
+        hadRecentInput: boolean;
+      }[]) {
+        if (!e.hadRecentInput) w.__av.cls += e.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+    let previo = 0;
+    const cuadro = (t: number) => {
+      if (previo > 0) w.__av.deltas.push(t - previo);
+      previo = t;
+      requestAnimationFrame(cuadro);
+    };
+    requestAnimationFrame(cuadro);
+  });
+}
+
+/** Tiempos entre cuadros acumulados desde la última lectura. */
+function leerDeltas(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const av = (window as unknown as { __av: { deltas: number[] } }).__av;
+    return av.deltas.splice(0, av.deltas.length);
+  });
+}
+
+/** Teclas del juego: las de su gamepad táctil (spec 20). */
+function teclasDe(id: GameId): string[] {
+  const pad = TOUCH_PADS[id];
+  if (!pad) return ["ArrowLeft", "ArrowRight", "ArrowUp", "Space"];
+  return [...Object.keys(pad.dirs), ...pad.actions.map((a) => a.code)];
+}
+
+/** Si la partida acabó, vuelve a empezar sin guardar nada. */
+async function seguirJugando(page: Page): Promise<void> {
+  const otra = page.getByRole("button", { name: "JUGAR DE NUEVO" });
+  if (await otra.isVisible()) await otra.click();
+}
+
+async function medir(page: Page, id: GameId, vista: Vista): Promise<void> {
+  await prepararPagina(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_X });
+
+  await page.goto(`/juegos/${id}/jugar`);
+  const canvas = page.locator('canvas[aria-label^="Pantalla de"]');
+  await expect(canvas).toBeVisible();
+  // El juego arranca solo tras la pantalla de carga y pinta su campo: el
+  // canvas deja de ser de un único color (mismo criterio que el humo).
+  await expect
+    .poll(
+      () =>
+        canvas.evaluate((el: HTMLCanvasElement) => {
+          const ctx = el.getContext("2d");
+          if (!ctx) return 0;
+          const { data } = ctx.getImageData(0, 0, el.width, el.height);
+          const colores = new Set<number>();
+          for (let i = 0; i < data.length; i += 4 * 97) {
+            colores.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+          }
+          return colores.size;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(1);
+  await page.waitForTimeout(500);
+
+  const teclas = teclasDe(id);
+  const rnd = azar(id.length * 7919 + (vista === "3d" ? 1 : 0));
+  const todos: number[] = [];
+  const etiquetas = { juego: id, vista };
+  await leerDeltas(page); // descarta los cuadros de la carga
+
+  const inicio = Date.now();
+  let ultimoSegundo = inicio;
+  while (Date.now() - inicio < DURACION_MS) {
+    const tecla = teclas[Math.floor(rnd() * teclas.length)];
+    await page.keyboard.down(tecla);
+    await page.waitForTimeout(80 + rnd() * 80);
+    await page.keyboard.up(tecla);
+    await page.waitForTimeout(
+      PAUSA_MIN_MS + rnd() * (PAUSA_MAX_MS - PAUSA_MIN_MS),
+    );
+
+    if (Date.now() - ultimoSegundo >= 1000) {
+      ultimoSegundo = Date.now();
+      const deltas = await leerDeltas(page);
+      todos.push(...deltas);
+      const suma = deltas.reduce((a, b) => a + b, 0);
+      if (deltas.length > 0 && suma > 0) {
+        await aInflux([
+          linea(
+            "frame",
+            etiquetas,
+            {
+              fps: redondear((deltas.length * 1000) / suma),
+              frame_p95_ms: redondear(percentil95(deltas)),
+              cuadros_largos: deltas.filter((d) => d > CUADRO_LARGO_MS).length,
+            },
+            ultimoSegundo,
+          ),
+        ]);
+      }
+      await seguirJugando(page);
+    }
+  }
+  todos.push(...(await leerDeltas(page)));
+
+  const vitals = await page.evaluate(() => {
+    const av = (window as unknown as { __av: { lcp: number; cls: number } })
+      .__av;
+    return { lcp: av.lcp, cls: av.cls };
+  });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+
+  const suma = todos.reduce((a, b) => a + b, 0);
+  const muestra: MuestraFps = {
+    juego: id,
+    vista,
+    fpsMedio: redondear(suma > 0 ? (todos.length * 1000) / suma : 0),
+    frameP95Ms: redondear(percentil95(todos)),
+    cuadrosLargos: todos.filter((d) => d > CUADRO_LARGO_MS).length,
+    lcpMs: Math.round(vitals.lcp),
+    cls: redondear(vitals.cls, 3),
+  };
+  guardarMuestra(muestra);
+  await aInflux([
+    linea(
+      "vitals",
+      etiquetas,
+      { lcp_ms: muestra.lcpMs, cls: muestra.cls },
+      Date.now(),
+    ),
+    linea(
+      "resumen",
+      etiquetas,
+      {
+        fps_medio: muestra.fpsMedio,
+        frame_p95_ms: muestra.frameP95Ms,
+        cuadros_largos: muestra.cuadrosLargos,
+      },
+      Date.now(),
+    ),
+  ]);
+
+  // Sin cuadros no hay medición: algo falló al cargar el juego.
+  expect(todos.length).toBeGreaterThan(0);
+}
+
+for (const id of JUEGOS) {
+  test(`${id} 2d: FPS con CPU ×${CPU_X}`, async ({ page }) => {
+    await medir(page, id, "2d");
+  });
+}
