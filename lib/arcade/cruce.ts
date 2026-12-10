@@ -14,6 +14,7 @@ import {
   SPR,
 } from "./cruce-datos";
 import type { GameFactory, KeyCode } from "./engine";
+import { crearPuntosTexto } from "./puntos-texto";
 
 // Paleta del lienzo (spec 04).
 const SCREEN = "#6e8677";
@@ -142,6 +143,17 @@ function dibujarErizo(
   dibujarSprite(ctx, saltando ? SPR.erizo2 : SPR.erizo1, cx - 6 * k, top, k);
 }
 
+// Spec 28: `ctx.font` obliga al navegador a analizar la cadena de la fuente;
+// solo se fija cuando cambia. Cada canvas recuerda la última que se le puso
+// (ningún otro código de Cruce toca `ctx.font`).
+const fuenteActual = new WeakMap<CanvasRenderingContext2D, string>();
+
+function fijarFuente(ctx: CanvasRenderingContext2D, fuente: string) {
+  if (fuenteActual.get(ctx) === fuente) return;
+  ctx.font = fuente;
+  fuenteActual.set(ctx, fuente);
+}
+
 /** Texto en Press Start 2P, negro, con contorno del color de la pantalla. */
 function texto(
   ctx: CanvasRenderingContext2D,
@@ -153,7 +165,7 @@ function texto(
   contorno: number,
   align: CanvasTextAlign,
 ) {
-  ctx.font = `${px}px ${font}`;
+  fijarFuente(ctx, `${px}px ${font}`); // spec 28
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
   if (contorno > 0) {
@@ -390,6 +402,7 @@ export const cruce: GameFactory = (g) => {
   const refugios = [false, false, false, false, false];
   let reloj = 0;
   let score = 0;
+  const puntosTexto = crearPuntosTexto(); // spec 28
   let lives = VIDAS;
   let level = 1;
   let ended = false;
@@ -727,7 +740,7 @@ export const cruce: GameFactory = (g) => {
         texto(ctx, g.font, cartel, g.W / 2, 250, 16, 6, "center");
 
       // HUD del canvas, lo último.
-      texto(ctx, g.font, score.toLocaleString("de-DE"), 12, 22, 12, 0, "left");
+      texto(ctx, g.font, puntosTexto(score), 12, 22, 12, 0, "left");
       texto(ctx, g.font, `NIVEL ${level}`, g.W - 12, 22, 12, 0, "right");
       for (let i = 0; i < lives; i++)
         dibujarSprite(ctx, SPR.erizo1, 164 + 18 * i, 10, 1);

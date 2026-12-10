@@ -108,18 +108,21 @@ curl -s -o /dev/null -D - "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/scores?select=id" \
 ```
 
 1. **Humo:** `docker compose --profile e2e run --rm e2e`. Lee `e2e/resultados/resultados.json` (aprobados, fallados y el nombre y error de cada fallo).
-2. **FPS y Web Vitals:** `docker compose --profile e2e run --rm e2e playwright test --project=rendimiento` (unos 4 min). Lee `e2e/resultados/rendimiento.json`. Sin vídeo: es una partida real.
-3. **HTTP:** `docker compose -f perf/docker-compose.yml run --rm k6 run --summary-export /dev/stdout /perf/k6/arcade.js` y guarda el JSON del resumen (p95 global, errores, umbrales). El p95 por página sale de InfluxDB:
+2. **Píxel (spec 28):** `docker compose --profile e2e run --rm e2e playwright test --project=pixel` (1 min). Lee `e2e/resultados/pixel.json`: para cada juego, si las huellas coinciden (`coinciden`, `distintos`) y las llamadas de canvas por cuadro (`llamadasPorCuadro.media` / `max`). Una huella distinta es una **FALLA** (un cambio alteró el bitmap); nunca regrabes las huellas tú.
+3. **FPS y Web Vitals:** `docker compose --profile e2e run --rm e2e playwright test --project=rendimiento` (unos 8 min). Lee `e2e/resultados/rendimiento.json`. Sin vídeo: es una partida real. Desde el spec 28 mide a 1920 × 1080 con DPR 2 y cada muestra trae `variante` (`normal`, y en Cruce también `larga`, 3 min, y `sin-crt`, sin las capas CRT), `loaf` (fotogramas largos de animación: cuenta y ms) y `renders` (commits de React de la cabina por segundo, sin contar los fines de partida). `renders` es `null` si la imagen `web` no se construyó con `NEXT_PUBLIC_FPS_OVERLAY=1`.
+4. **HTTP:** `docker compose -f perf/docker-compose.yml run --rm k6 run --summary-export /dev/stdout /perf/k6/arcade.js` y guarda el JSON del resumen (p95 global, errores, umbrales). El p95 por página sale de InfluxDB:
    ```bash
    curl -s 'http://127.0.0.1:8086/query?db=k6' --data-urlencode 'q=SELECT percentile("value",95), count("value") FROM "http_req_duration" GROUP BY "pagina"'
    ```
-4. **Emulador**, solo si el encargo lo pide: sigue `docs/pruebas-mobile-android.md` con las opciones elegidas (`adb reverse tcp:3000 tcp:3000`), abre `http://localhost:3000/juegos/<id>/jugar?fps=1` en el Chrome del emulador y lee el overlay tras 30 s de juego en cada uno de los cinco juegos (captura del overlay con `adb exec-out screencap`, el número va al informe). Al terminar, deja el emulador como estaba: si lo arrancaste tú, ciérralo.
+5. **Emulador**, solo si el encargo lo pide: sigue `docs/pruebas-mobile-android.md` con las opciones elegidas (`adb reverse tcp:3000 tcp:3000`), abre `http://localhost:3000/juegos/<id>/jugar?fps=1` en el Chrome del emulador y lee el overlay tras 30 s de juego en cada uno de los cinco juegos (captura del overlay con `adb exec-out screencap`, el número va al informe). Al terminar, deja el emulador como estaba: si lo arrancaste tú, ciérralo.
 
 **Umbrales** (se evalúan en el informe y no cortan la ejecución):
 
 | Medida           | Umbral                                                      |
 | ---------------- | ----------------------------------------------------------- |
-| 2D con CPU ×4    | FPS medio ≥ 58 y p95 ≤ 20 ms                                |
+| 2D con CPU ×4    | FPS medio ≥ 58 y p95 ≤ 20 ms (variante `normal`)            |
+| Píxel            | huellas iguales en los cinco juegos                         |
+| Renders cabina   | ≤ 0,2 por segundo en la variante `normal` (spec 28)         |
 | Emulador Android | ≥ 50 FPS en el overlay                                      |
 | Web Vitals       | LCP p75 < 2500 ms y CLS p75 < 0,1                           |
 | HTTP             | p95 < 800 ms y errores < 1 %                                |
@@ -133,16 +136,16 @@ Estilo: la paleta del spec 04 (fondo `#8aa293`, superficie `#748c7d`, bordes y t
 
 Secciones, en este orden:
 
-1. **Resumen:** una fila por área (Humo, FPS 2D, 3D, Web Vitals, HTTP, Versiones, Vulnerabilidades, Emulador, `scores` sin cambios) con su semáforo y una frase.
+1. **Resumen:** una fila por área (Humo, Píxel, FPS 2D, 3D, Web Vitals, HTTP, Versiones, Vulnerabilidades, Emulador, `scores` sin cambios) con su semáforo y una frase.
 2. **Entorno:** commit, rama, fecha, máquina, Docker, modo de `/perf`.
 3. **Versiones:** tabla pieza / fijada / última estable / ¿estable? / ¿al día? (imágenes y todas las dependencias de `package.json`).
 4. **Vulnerabilidades:** por imagen, CRITICAL / HIGH con arreglo, y la lista de CVE; BLOQUEADA si hay alguna.
-5. **Humo de Playwright:** aprobados / fallados, y nombre y error de cada fallo copiados aquí.
-6. **FPS por juego y vista:** FPS medio, p95 ms, cuadros largos, umbral cumplido o no.
+5. **Humo de Playwright:** aprobados / fallados, y nombre y error de cada fallo copiados aquí. Debajo, el **píxel** (spec 28): por juego, huellas iguales o los cuadros distintos, y las llamadas de canvas por cuadro (media y máximo).
+6. **FPS por juego, vista y variante:** FPS medio, p95 ms, cuadros largos, LoAF (cuenta y ms), renders de la cabina por segundo, y umbral cumplido o no. La variante `sin-crt` se lee junto a la `normal` de Cruce: la diferencia es lo que cuestan las capas CRT.
 7. **Web Vitals:** LCP y CLS por juego.
 8. **HTTP por página:** p95, peticiones y errores; umbrales de k6.
 9. **Emulador:** FPS del overlay por juego, o "no medido".
-10. **Comparación con el informe anterior:** el último de `specs/perf/informes/` que no sea el de hoy; diferencias de FPS, p95, LCP y HTTP. "Primera ejecución" si no hay.
+10. **Comparación con el informe anterior:** el último de `specs/perf/informes/` que no sea el de hoy; diferencias de FPS, p95, LCP, HTTP, llamadas de canvas por cuadro y renders por segundo. "Primera ejecución" si no hay.
 11. **Propuestas abiertas:** enlaces relativos a cada `specs/perf/<slug>/propuesta.md`.
 12. **Referencias**, marcadas "solo durante la ejecución": Grafana `http://127.0.0.1:3002` y el informe de Playwright `http://localhost:3001`.
 

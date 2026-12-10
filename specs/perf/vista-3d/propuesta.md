@@ -49,3 +49,19 @@ Mismo aspecto y mismas reglas y puntuaciones que hoy:
 - La misma prueba `culebra 3d` del proyecto `rendimiento`, comparada con esta línea base (20,8 FPS, p95 de 100 ms, 189 cuadros largos): tiene que mejorar sin bajar ningún 2D.
 - **Con GPU real**, que es donde se ve el problema de la persona: `/perf medir` con emulador, Opción A (`-gpu host`) de `docs/pruebas-mobile-android.md`, en `http://localhost:3000/juegos/culebra/jugar?fps=1`, cambiando a 3D con la tecla V o con su botón y leyendo el overlay tras 30 s.
 - Cuando haya más juegos con escena 3D (`ARCADE_SKINS_3D`), añadirlos al proyecto `rendimiento` con `vista: "3d"`.
+
+## Evidencia nueva (2026-12-10, [`informe`](../informes/2026-12-10.html))
+
+Desde el spec 28 se mide a 1920 × 1080 con DPR 2, así que no se compara con los números del 2026-12-09.
+
+| Pasada              | FPS | p95 (ms) | Cuadros > 50 ms | LoAF (cuenta / ms) | LCP (ms) |
+| ------------------- | --: | -------: | --------------: | -----------------: | -------: |
+| paso 1 del spec 28  | 8,2 |    300,0 |             208 |        203 / 28563 |        — |
+| B1 (`940a4bf`)      | 8,9 |    266,6 |             217 |        222 / 29055 |     2164 |
+| A2 (`d06b9ef`)      | 8,4 |    266,7 |             206 |        213 / 28170 |     3456 |
+
+**Prueba intermitente.** En la primera pasada del día (A1), `culebra 3d` falló sin medir. Al pulsar V salió el diálogo «CAMBIAR A 3D TERCERA», así que el botón `VISTA 3D` nunca quedó pulsado y la espera agotó sus 20 s:
+
+- **Causa:** con 1080p, DPR 2 y CPU ×4, la página tarda tanto en dibujar el campo que la gracia de 3 s de la modalidad (spec 19, `MODE_GRACE_MS` en `components/play-screen.tsx`) ya ha terminado. La prueba asume que no («antes del primer punto, así que no pide reiniciar»).
+- **No es un cambio de la app:** la lógica de la gracia es la misma en `940a4bf` y en `d06b9ef`, y las otras dos pasadas pasaron.
+- **Arreglo propuesto para `e2e/rendimiento.spec.ts`**, sin tocar la app: tras pulsar V, si aparece el diálogo «CAMBIAR A 3D …», pulsar «CAMBIAR Y REINICIAR» (la partida se reinicia sin guardar nada) y seguir esperando a `VISTA 3D` pulsado. Así la prueba deja de depender del tiempo de carga.
