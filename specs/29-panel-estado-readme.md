@@ -137,7 +137,7 @@ Ninguno se ve desde la portada del repo. Dos condiciones marcan la solución:
   "sonar": { "leido": "…", "error": null, "gate": "OK", "bugs": 0, "vulnerabilidades": 0, "codeSmells": 0, "hotspots": 0, "duplicacion": 0.0 },
   "pruebas": {
     "leido": "…", "error": null,
-    "cobertura": { "origen": "pr-main", "pr": 142, "fecha": "…", "lineas": 0.0, "funciones": 0.0, "ramas": 0.0 },
+    "cobertura": { "main": { "pr": 142, "fecha": "…", "lineas": 0.0, "funciones": 0.0, "ramas": 0.0 }, "qa": { "pr": 141, "fecha": "…", "lineas": 0.0, "funciones": 0.0, "ramas": 0.0 } },
     "escenariosHumo": 23, "juegosPixel": 5,
     "ci": { "qa": { "pr": 141, "e2e": "success", "sonar": "success", "fecha": "…" }, "main": { "pr": 142, "e2e": "success", "sonar": "success", "fecha": "…" } }
   },

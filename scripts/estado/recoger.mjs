@@ -1,0 +1,209 @@
+// Spec 29: lee los cinco bloques del panel de estado. Cada lector devuelve los
+// datos del bloque o lanza un error; `main.mjs` decide qué hacer si falla.
+// Sin dependencias: `fetch` nativo de Node y `unzip` del sistema.
+import { execFileSync } from "node:child_process";
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const REPO = process.env.GITHUB_REPOSITORY ?? "p8751771-hue/arcade-vault";
+const GITHUB_API = process.env.GITHUB_API_URL ?? "https://api.github.com";
+// La URL de SonarCloud se puede cambiar para probar el estado «SIN CONEXIÓN».
+const SONAR_URL = process.env.ESTADO_SONAR_URL ?? "https://sonarcloud.io";
+const SONAR_PROYECTO = "p8751771-hue_arcade-vault";
+
+async function github(ruta, { crudo = false } = {}) {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) throw new Error("falta GITHUB_TOKEN");
+  const url = ruta.startsWith("http") ? ruta : `${GITHUB_API}${ruta}`;
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "arcade-vault-panel-estado",
+    },
+  });
+  if (!res.ok) throw new Error(`GitHub ${res.status} en ${ruta}`);
+  return crudo ? Buffer.from(await res.arrayBuffer()) : res.json();
+}
+
+async function sonar(ruta) {
+  const res = await fetch(`${SONAR_URL}${ruta}`, {
+    headers: { "User-Agent": "arcade-vault-panel-estado" },
+  });
+  if (!res.ok) throw new Error(`SonarCloud ${res.status} en ${ruta}`);
+  return res.json();
+}
+
+/** Tipo de un issue según sus etiquetas, con precedencia (spec 29). */
+export function tipoDeIssue(etiquetas) {
+  if (etiquetas.includes("sonarqube")) return "sonar";
+  if (etiquetas.includes("bug")) return "defectos";
+  if (etiquetas.includes("enhancement")) return "mejoras";
+  return "otros";
+}
+
+export async function leerIssues() {
+  const cuenta = { defectos: 0, mejoras: 0, sonar: 0, otros: 0 };
+  for (let pagina = 1; pagina <= 10; pagina++) {
+    const lote = await github(
+      `/repos/${REPO}/issues?state=open&per_page=100&page=${pagina}`,
+    );
+    for (const issue of lote) {
+      if (issue.pull_request) continue; // la API mezcla los PR
+      cuenta[tipoDeIssue(issue.labels.map((l) => l.name))]++;
+    }
+    if (lote.length < 100) break;
+  }
+  return cuenta;
+}
+
+export async function leerSonar() {
+  const estado = await sonar(
+    `/api/qualitygates/project_status?projectKey=${SONAR_PROYECTO}`,
+  );
+  const medidas = await sonar(
+    `/api/measures/component?component=${SONAR_PROYECTO}&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,duplicated_lines_density`,
+  );
+  const valor = (clave) =>
+    Number(
+      medidas.component.measures.find((m) => m.metric === clave)?.value ?? 0,
+    );
+  return {
+    gate: estado.projectStatus.status,
+    bugs: valor("bugs"),
+    vulnerabilidades: valor("vulnerabilities"),
+    codeSmells: valor("code_smells"),
+    hotspots: valor("security_hotspots"),
+    duplicacion: valor("duplicated_lines_density"),
+  };
+}
+
+/** Pruebas que lista Playwright para un proyecto, sin ejecutarlas. */
+function contarPruebas(proyecto) {
+  try {
+    const salida = execFileSync(
+      "npx",
+      ["playwright", "test", "--list", `--project=${proyecto}`],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    );
+    const total = /Total: (\d+) tests?/.exec(salida);
+    return total ? Number(total[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Último PR hacia `base` y la conclusión de sus checks `e2e` y `SonarCloud`. */
+async function ultimoPr(base) {
+  const [pr] = await github(
+    `/repos/${REPO}/pulls?state=all&base=${base}&sort=updated&direction=desc&per_page=1`,
+  );
+  if (!pr) return null;
+  const { check_runs: checks } = await github(
+    `/repos/${REPO}/commits/${pr.head.sha}/check-runs?per_page=100`,
+  );
+  const conclusion = (nombre) => {
+    const check = checks.find((c) => c.name === nombre);
+    if (!check) return null;
+    return check.conclusion ?? check.status; // en curso: queued / in_progress
+  };
+  return {
+    pr: pr.number,
+    e2e: conclusion("e2e"),
+    sonar: conclusion("SonarCloud"),
+    fecha: pr.updated_at,
+  };
+}
+
+/** `resumen.json` del último `e2e` correcto de un PR a `base`, o null. */
+async function coberturaDe(base, ejecuciones) {
+  const ejecucion = ejecuciones.find(
+    (e) => e.pull_requests?.[0]?.base?.ref === base,
+  );
+  if (!ejecucion) return null;
+  const { artifacts } = await github(
+    `/repos/${REPO}/actions/runs/${ejecucion.id}/artifacts`,
+  );
+  const artefacto = artifacts.find(
+    (a) => a.name === "e2e-cobertura" && !a.expired,
+  );
+  if (!artefacto) return null;
+  const zip = await github(artefacto.archive_download_url, { crudo: true });
+  const carpeta = mkdtempSync(join(tmpdir(), "estado-cobertura-"));
+  try {
+    writeFileSync(join(carpeta, "c.zip"), zip);
+    const resumen = JSON.parse(
+      execFileSync("unzip", ["-p", join(carpeta, "c.zip"), "resumen.json"], {
+        encoding: "utf8",
+      }),
+    );
+    return {
+      pr: ejecucion.pull_requests[0].number,
+      fecha: ejecucion.updated_at,
+      lineas: resumen.lineas?.pct ?? null,
+      funciones: resumen.funciones?.pct ?? null,
+      ramas: resumen.ramas?.pct ?? null,
+    };
+  } finally {
+    rmSync(carpeta, { recursive: true, force: true });
+  }
+}
+
+export async function leerPruebas() {
+  const { workflow_runs: ejecuciones } = await github(
+    `/repos/${REPO}/actions/workflows/e2e.yml/runs?status=success&event=pull_request&per_page=50`,
+  );
+  return {
+    cobertura: {
+      main: await coberturaDe("main", ejecuciones),
+      qa: await coberturaDe("qa", ejecuciones),
+    },
+    escenariosHumo: contarPruebas("humo"),
+    juegosPixel: contarPruebas("pixel"),
+    ci: { qa: await ultimoPr("qa"), main: await ultimoPr("main") },
+  };
+}
+
+const ESTADOS = ["Implementado", "Aprobado", "Borrador"];
+
+export function leerSpecs(raiz = ".") {
+  const cuenta = { Implementado: 0, Aprobado: 0, Borrador: 0, otros: 0 };
+  const pendientes = [];
+  const archivos = readdirSync(join(raiz, "specs"))
+    .filter((f) => /^\d{2}-.+\.md$/.test(f))
+    .sort();
+  for (const archivo of archivos) {
+    const texto = readFileSync(join(raiz, "specs", archivo), "utf8");
+    const estado = /^> \*\*Estado:\*\*\s*([^\s.(]+)/m.exec(texto)?.[1] ?? "";
+    cuenta[ESTADOS.includes(estado) ? estado : "otros"]++;
+    if (estado !== "Implementado")
+      pendientes.push(archivo.replace(/\.md$/, ""));
+  }
+  return { ...cuenta, pendientes };
+}
+
+export function leerRendimiento(raiz = ".") {
+  const carpeta = join(raiz, "specs/perf/informes");
+  const informes = readdirSync(carpeta)
+    .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
+    .sort()
+    .map((f) => {
+      const datos = JSON.parse(readFileSync(join(carpeta, f), "utf8"));
+      if (
+        !datos.fecha ||
+        !datos.medicion ||
+        typeof datos.contenedor !== "object"
+      )
+        throw new Error(`${f}: formato no válido`);
+      return datos;
+    });
+  return { informes };
+}
