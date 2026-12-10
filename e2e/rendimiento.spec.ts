@@ -11,7 +11,7 @@
 //   docker compose --profile e2e run --rm e2e npx playwright test --project=rendimiento
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { chromium, devices, expect, test, type Page } from "@playwright/test";
 import { ARCADE_GAMES, TOUCH_PADS } from "@/lib/arcade";
 import type { GameId } from "@/lib/games";
 
@@ -214,6 +214,16 @@ async function medir(page: Page, id: GameId, vista: Vista): Promise<void> {
     .toBeGreaterThan(1);
   await page.waitForTimeout(500);
 
+  if (vista === "3d") {
+    // Spec 16: la tecla V cambia a la vista 3D (antes del primer punto, así que
+    // no pide reiniciar). Se espera a que la escena esté activa.
+    await page.keyboard.press("v");
+    await expect(
+      page.getByRole("button", { name: "VISTA 3D", pressed: true }).first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(1500);
+  }
+
   const teclas = teclasDe(id);
   const rnd = azar(id.length * 7919 + (vista === "3d" ? 1 : 0));
   const todos: number[] = [];
@@ -301,3 +311,22 @@ for (const id of JUEGOS) {
     await medir(page, id, "2d");
   });
 }
+
+// Sin GPU en el contenedor, WebGL necesita SwiftShader (render por software):
+// el 3D se registra sin umbral y se compara solo consigo mismo. Lanza su propio
+// Chromium para que esos argumentos no cambien la medición de los 2D.
+test(`culebra 3d: FPS con CPU ×${CPU_X}`, async ({ browserName, baseURL }) => {
+  test.skip(browserName !== "chromium", "CDP y SwiftShader solo en Chromium");
+  const navegador = await chromium.launch({
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+  });
+  try {
+    const contexto = await navegador.newContext({
+      ...devices["Desktop Chrome"],
+      baseURL,
+    });
+    await medir(await contexto.newPage(), "culebra", "3d");
+  } finally {
+    await navegador.close();
+  }
+});
