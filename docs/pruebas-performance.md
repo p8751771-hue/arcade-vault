@@ -60,7 +60,7 @@ Desde el spec 28 mide a 1920 × 1080 con `deviceScaleFactor: 2` (`e2e/pantalla.t
 
 - **Variantes de Cruce:** `larga` (3 min de partida, para el calentamiento) y `sin-crt` (las capas CRT de `app/globals.css` se ocultan con `addStyleTag` solo en esa página; el spec 04 no cambia). La diferencia con la `normal` es lo que cuestan las capas.
 - **LoAF:** `PerformanceObserver` con `long-animation-frame` (cuenta y ms). `null` si el navegador no lo da.
-- **Renders de la cabina:** un `<Profiler>` de React en `components/play-screen.tsx` cuenta sus commits con `?fps=1`. Se descartan 2,5 s tras cada fin de partida y reinicio. En producción solo funciona en la imagen construida con `NEXT_PUBLIC_FPS_OVERLAY=1`, que activa `reactProductionProfiling`.
+- **Renders de la cabina:** un `<Profiler>` de React en `components/play-screen.tsx` cuenta sus commits con `?fps=1`. Se descartan el segundo del fin de partida y los 5 s siguientes (carga, arranque y cierre de la modalidad a los 3 s, spec 19). En producción solo funciona en la imagen construida con `NEXT_PUBLIC_FPS_OVERLAY=1`, que activa `reactProductionProfiling`.
 
 Salida: una muestra por segundo en InfluxDB (base `arcade`, medidas `frame`, `loaf`, `vitals` y `resumen`, etiquetas `juego`, `vista` y `variante`) y el resumen en `e2e/resultados/rendimiento.json`.
 

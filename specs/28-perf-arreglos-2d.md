@@ -184,6 +184,20 @@ Convenciones de la prueba de píxel:
   - Una mejora relativa: no dice si el juego va bien.
 - **Sí:** las capas CRT se ocultan solo en la pasada `sin-crt`, para medirlas. **No:** tocarlas (decisión cerrada del spec 04).
 - **Sí (lo pidió la persona):** `useState` al mínimo y `useRef` siempre que se pueda, para evitar renders mientras se juega. Lo que cambia sin parar y solo es texto se escribe en el DOM desde una ref. **No:** pasar a ref el estado que decide qué se muestra (fases, modales, menús), porque entonces la pantalla no se actualizaría.
+- **Resultado del paso 7:**
+  - **Pasan a ref:** los marcadores (`hud`: puntuación, vidas y nivel), que se escriben en el `textContent` de sus cuatro nodos: las tres cajas del HUD y la línea de la consola. Al montarse un nodo, por ejemplo al salir de pantalla completa, se rellena con el valor actual. También pasa a ref la lectura del contador `?fps=1`.
+  - **Se quedan en `useState`**, porque cambian lo que se muestra:
+    - `field`: el tamaño del contenedor en pantalla completa.
+    - `phase`.
+    - `saveState`, `typed` y `nameInput`: el modal de guardar.
+    - `running` y `runGen`: la vista 3D se crea para cada partida.
+    - `saved`: el monumento.
+    - `finalScore`: el modal.
+    - `runMode` y `graceOver`: la placa de modalidad y los sectores con borde discontinuo.
+    - `magnet`, `usesPointer`, `helpOpen`, `modeChange` y `radial`: diálogos, capas y menús.
+  - **Resultado:** los renders por segundo bajan de unos 2,3 a entre 0,04 y 0,15.
+  - **En la medición** se descartan el segundo en que se detecta un fin de partida y los 5 s siguientes: la carga, el arranque y el cierre de la modalidad a los 3 s (spec 19) son cambios del árbol, no marcadores.
+- **Comparación A/B del paso 7:** el FPS absoluto del contenedor varía mucho entre ejecuciones según la carga de la máquina (la línea base dio unos 35 FPS por la mañana y unos 28 por la tarde). Por eso el criterio de no regresión se mide con el código de la línea base y el nuevo uno detrás de otro, en las mismas condiciones. Así medidos, el código de los pasos 3 a 6 dio de 33,7 a 35,7 FPS y la línea base de 27 a 32,8.
 - **Sí:** medir los renders con `<Profiler>` solo con `?fps=1`. **No:** React DevTools: no sirve dentro del contenedor ni con la build de producción.
 - **No:** el trazado de CDP. LoAF da script frente a renderizado con mucho menos código; queda para un spec futuro si hace falta.
 - **No:** `pixel` en el CI. Cada cambio de aspecto intencionado obligaría a regrabar las huellas en el mismo PR. Se ejecuta en `/perf` y en local.

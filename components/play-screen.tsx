@@ -85,6 +85,11 @@ type SaveState = "idle" | "saving" | "typing" | "done" | "error";
 // juego (Canvas → React); con un placeholder se quedan así.
 const INITIAL_HUD = { score: 0, lives: 3, level: 1 };
 
+/** Línea de marcadores de la cabecera de la consola (spec 20). */
+function consoleHudText(h: typeof INITIAL_HUD): string {
+  return `${formatScore(h.score)} · VIDAS ${h.lives} · NIVEL ${h.level}`;
+}
+
 // Puntuación del "SIMULAR FIN DE PARTIDA" (solo juegos sin motor). Desde el
 // spec 11 el catálogo ya no trae `baseScore`.
 const SIMULATED_SCORE = 2500;
@@ -173,10 +178,13 @@ function PixelSpinner({
 function HudBox({
   label,
   value,
+  valueRef,
   className = "",
 }: {
   label: string;
   value: string;
+  /** Spec 28: la cabina escribe aquí el valor sin volver a renderizar. */
+  valueRef?: (el: HTMLDivElement | null) => void;
   className?: string;
 }) {
   return (
@@ -184,7 +192,9 @@ function HudBox({
       className={`min-w-0 border-2 border-crt-ink bg-crt-surface px-3 py-[9px] ${className}`}
     >
       <div className="mb-2 font-pixel text-[7px] text-crt-ink-2">{label}</div>
-      <div className="font-pixel text-sm text-crt-ink">{value}</div>
+      <div ref={valueRef} className="font-pixel text-sm text-crt-ink">
+        {value}
+      </div>
     </div>
   );
 }
@@ -243,7 +253,55 @@ export function PlayScreen({ game }: { game: Game }) {
   const [runGen, setRunGen] = useState(0);
   // Puntuación guardada con éxito en esta partida: el monumento la destaca.
   const [saved, setSaved] = useState<SavedScore | null>(null);
-  const [hud, setHud] = useState(INITIAL_HUD);
+  // Spec 28: los marcadores cambian mientras se juega y solo son texto: viven
+  // en una ref y se escriben directamente en sus nodos, así un punto, una vida
+  // o un nivel no vuelven a renderizar la cabina. El JSX lleva los valores
+  // iniciales (React no los vuelve a tocar porque no cambian) y cada nodo,
+  // al montarse (por ejemplo, al salir de pantalla completa), se rellena con
+  // el valor actual.
+  const hudRef = useRef({ ...INITIAL_HUD });
+  const hudNodes = useRef<{
+    score?: HTMLElement | null;
+    lives?: HTMLElement | null;
+    level?: HTMLElement | null;
+    consola?: HTMLElement | null;
+  }>({});
+  const paintHud = useCallback(() => {
+    const h = hudRef.current;
+    const n = hudNodes.current;
+    if (n.score) n.score.textContent = formatScore(h.score);
+    if (n.lives) n.lives.textContent = String(h.lives);
+    if (n.level) n.level.textContent = String(h.level);
+    if (n.consola) n.consola.textContent = consoleHudText(h);
+  }, []);
+  const scoreNode = useCallback(
+    (el: HTMLElement | null) => {
+      hudNodes.current.score = el;
+      paintHud();
+    },
+    [paintHud],
+  );
+  const livesNode = useCallback(
+    (el: HTMLElement | null) => {
+      hudNodes.current.lives = el;
+      paintHud();
+    },
+    [paintHud],
+  );
+  const levelNode = useCallback(
+    (el: HTMLElement | null) => {
+      hudNodes.current.level = el;
+      paintHud();
+    },
+    [paintHud],
+  );
+  const consoleNode = useCallback(
+    (el: HTMLElement | null) => {
+      hudNodes.current.consola = el;
+      paintHud();
+    },
+    [paintHud],
+  );
   const [finalScore, setFinalScore] = useState(0);
 
   // Spec 19: modalidad de la partida: la de la vista y la cámara de juego. Se
@@ -326,11 +384,18 @@ export function PlayScreen({ game }: { game: Game }) {
     if (!loaded || !factory || !canvas) return;
     const running = startGame(factory, canvas, {
       score: (value) => {
-        setHud((h) => ({ ...h, score: value }));
+        hudRef.current.score = value;
+        paintHud();
         if (value > 0) setGraceOver(true); // spec 19: el primer punto cierra la modalidad
       },
-      lives: (value) => setHud((h) => ({ ...h, lives: value })),
-      level: (value) => setHud((h) => ({ ...h, level: value })),
+      lives: (value) => {
+        hudRef.current.lives = value;
+        paintHud();
+      },
+      level: (value) => {
+        hudRef.current.level = value;
+        paintHud();
+      },
       over: (value) => {
         setFinalScore(value);
         setPhase("over");
@@ -352,7 +417,7 @@ export function PlayScreen({ game }: { game: Game }) {
       runningRef.current = null;
       setRunning(null);
     };
-  }, [loaded, factory]);
+  }, [loaded, factory, paintHud]);
 
   // Spec 16: vista 3D. Solo con una escena en el registro (o la de prueba) y
   // con un juego real; la escena se carga con `import()` al activar la vista.
@@ -728,7 +793,8 @@ export function PlayScreen({ game }: { game: Game }) {
     setSaveState("idle");
     setNameInput(null); // la próxima vez vuelve a rellenarse con el nombre recordado
     setTyped("");
-    setHud(INITIAL_HUD);
+    hudRef.current = { ...INITIAL_HUD };
+    paintHud();
     setSaved(null);
     setMagnet("idle");
     setHelpOpen(false);
@@ -874,17 +940,20 @@ export function PlayScreen({ game }: { game: Game }) {
             >
               <HudBox
                 label="PUNTUACIÓN"
-                value={formatScore(hud.score)}
+                value={formatScore(INITIAL_HUD.score)}
+                valueRef={scoreNode}
                 className="flex-[2_1_120px]"
               />
               <HudBox
                 label="VIDAS"
-                value={String(hud.lives)}
+                value={String(INITIAL_HUD.lives)}
+                valueRef={livesNode}
                 className="flex-[1_1_60px]"
               />
               <HudBox
                 label="NIVEL"
-                value={String(hud.level)}
+                value={String(INITIAL_HUD.level)}
+                valueRef={levelNode}
                 className="flex-[1_1_60px]"
               />
               <div className="min-w-0 flex-[2_1_110px] border-2 border-crt-line bg-crt-surface px-3 py-[9px]">
@@ -996,7 +1065,7 @@ export function PlayScreen({ game }: { game: Game }) {
               </span>
             </div>
             <div className="truncate text-center font-pixel text-[7px] leading-[1.6] text-crt-ink-2">
-              {formatScore(hud.score)} · VIDAS {hud.lives} · NIVEL {hud.level}
+              <span ref={consoleNode}>{consoleHudText(INITIAL_HUD)}</span>
               {factory ? ` · ${runModeInfo.name}` : ""}
             </div>
           </div>

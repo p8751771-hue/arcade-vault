@@ -263,8 +263,12 @@ async function seguirJugando(page: Page): Promise<boolean> {
   return true;
 }
 
-/** Segundos que se descartan de los renders tras un fin de partida. */
-const MARGEN_REINICIO_MS = 2500;
+/**
+ * Tiempo que se descarta de los renders tras un fin de partida: la carga
+ * simulada (1,1 s), el arranque del motor y el cierre de la modalidad a los
+ * 3 s (spec 19), que cambian el árbol de verdad y no son marcadores.
+ */
+const MARGEN_REINICIO_MS = 5000;
 
 async function medir(
   page: Page,
@@ -336,6 +340,11 @@ async function medir(
     );
 
     if (Date.now() - ultimoSegundo >= 1000) {
+      // El fin de partida se detecta antes de leer: su commit (el modal) cae
+      // en este mismo tramo, que tampoco cuenta para los renders.
+      if (await seguirJugando(page)) {
+        ignorarHasta = Date.now() + MARGEN_REINICIO_MS;
+      }
       const ahora = Date.now();
       const tramo = ahora - ultimoSegundo;
       ultimoSegundo = ahora;
@@ -345,7 +354,7 @@ async function medir(
       let rendersTramo: number | null = null;
       if (renders !== null && rendersPrevios !== null) {
         rendersTramo = renders - rendersPrevios;
-        if (ahora >= ignorarHasta) {
+        if (ahora > ignorarHasta) {
           rendersContados += rendersTramo;
           msContados += tramo;
         }
@@ -383,9 +392,6 @@ async function medir(
         );
       }
       await aInflux(lineas);
-      if (await seguirJugando(page)) {
-        ignorarHasta = Date.now() + MARGEN_REINICIO_MS;
-      }
     }
   }
   const final = await leer(page);
