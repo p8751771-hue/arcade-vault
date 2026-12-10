@@ -117,7 +117,7 @@ rm -rf e2e/resultados                        # borra los resultados
   - `build`: `next build`.
   - `runner`: solo `.next/standalone`, `.next/static` y `public/`, como usuario `node`.
   - `e2e`: la imagen oficial de Playwright, como usuario `pwuser`.
-- Cada `FROM` va fijado por tag y digest. Node es el de `.nvmrc` (`26.13.1`). La imagen de Playwright trae su propio Node (`26.14.0`), que solo ejecuta las pruebas.
+- Cada `FROM` va fijado por tag y digest. Node es el de `.nvmrc` (`26.15.0`, LTS desde el spec 26). La imagen de Playwright trae su propio Node (`26.14.0`), que solo ejecuta las pruebas.
 - La versión de la imagen de Playwright tiene que ser la de `@playwright/test` en `package.json`. Si subes una, sube la otra.
 - La red por defecto se llama `arcade-vault-red` (spec 26): el stack de medición de `perf/docker-compose.yml` se une a ella como red externa. Si `perf/` está levantado, para primero ese compose y después este.
 

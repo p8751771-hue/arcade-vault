@@ -25,6 +25,8 @@ El resultado es **`specs/perf/informes/<AAAA-MM-DD>.html`**, un archivo que se a
 | `grafana`  | `perf/docker-compose.yml` (Grafana OSS)  | `http://127.0.0.1:3002` |
 | `k6`       | `perf/docker-compose.yml`, perfil `k6`   | —                       |
 
+Las tres piezas de `perf/` se construyen desde `perf/imagenes/<pieza>.Dockerfile`: la última estable fijada por tag y digest (InfluxDB 1.13.2, k6 2.4.0 y Grafana OSS 13.4.0, de `grafana/grafana`), más los paquetes del sistema al día, porque las imágenes oficiales traían vulnerabilidades CRITICAL/HIGH ya arregladas en Debian y Alpine.
+
 Los dos compose comparten la red `arcade-vault-red` (la crea el del spec 25), así k6 llega a `http://web:3000` y el contenedor `e2e` a `http://influxdb:8086`. Todos los puertos se publican solo en `127.0.0.1` y ninguno usa `network_mode: host`. Cada compose tiene tres servicios, sin réplicas: no se escalan.
 
 ## A mano, en orden

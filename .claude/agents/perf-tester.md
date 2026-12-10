@@ -59,7 +59,7 @@ Antes de cualquier otro paso:
 Comprueba que `.env` tiene las dos `NEXT_PUBLIC_SUPABASE_*` (ver Límites). Después, esperando a que cada pieza responda antes de la siguiente:
 
 1. `NEXT_PUBLIC_FPS_OVERLAY=1 docker compose build --no-cache --pull web` y `docker compose up -d web`; espera hasta que `curl -fsS -o /dev/null http://localhost:3000/` responda (máx. 2 min). Esto crea la red `arcade-vault-red`.
-2. `docker compose -f perf/docker-compose.yml up -d influxdb grafana`; espera a `curl -fsS http://127.0.0.1:8086/ping` y a `curl -fsS http://127.0.0.1:3002/api/health`.
+2. `docker compose -f perf/docker-compose.yml --profile k6 build --no-cache --pull` (las tres imágenes derivadas de `perf/imagenes/`) y `docker compose -f perf/docker-compose.yml up -d influxdb grafana`; espera a `curl -fsS http://127.0.0.1:8086/ping` y a `curl -fsS http://127.0.0.1:3002/api/health`.
 3. `docker compose --profile e2e build --no-cache --pull e2e`.
 
 Anota en el informe el commit (`git rev-parse --short HEAD`), la rama, la fecha, la máquina (`nproc`, `free -h`, `uname -r`) y `docker version --format '{{.Server.Version}}'`.
@@ -68,17 +68,17 @@ Anota en el informe el commit (`git rev-parse --short HEAD`), la rama, la fecha,
 
 **Estable** = la versión o el tag no contiene `latest`, `rc`, `beta`, `alpha`, `canary`, `nightly` ni `next`. Para cada pieza anota: versión fijada, última estable publicada, ¿estable?, ¿al día?
 
-- **Imágenes** (tag y digest en `Dockerfile` y `perf/docker-compose.yml`, y la de Trivy de este archivo):
-  - Node: `curl -s https://nodejs.org/dist/index.json | jq -r '.[0].version'` (la más nueva) y la última de la misma mayor que `.nvmrc`.
+- **Imágenes** (tag y digest en los `FROM` del `Dockerfile` y de `perf/imagenes/*.Dockerfile`, y la de Trivy de este archivo):
+  - Node: la última **LTS** (`curl -s https://nodejs.org/dist/index.json | jq -r '[.[] | select(.lts != false)][0].version'`) frente a `.nvmrc`. Una versión sin LTS cuenta como no al día.
   - Playwright: `curl -s https://mcr.microsoft.com/v2/playwright/tags/list | jq -r '.tags[]' | grep -E '^v[0-9.]+-noble$' | sort -V | tail -1`. Debe coincidir con `@playwright/test` de `package.json`.
-  - k6, InfluxDB 1.x, Grafana OSS y Trivy: `curl -s "https://hub.docker.com/v2/repositories/<repo>/tags?page_size=100&ordering=last_updated" | jq -r '.results[].name'`, quedándote con `^v?[0-9]+\.[0-9]+\.[0-9]+$` (InfluxDB: solo `1.x`; la 2.x no la soporta k6 sin xk6). Repos: `grafana/k6`, `library/influxdb`, `grafana/grafana-oss`, `aquasec/trivy`.
+  - k6, InfluxDB 1.x, Grafana OSS y Trivy: `curl -s "https://hub.docker.com/v2/repositories/<repo>/tags?page_size=100&ordering=last_updated" | jq -r '.results[].name'`, quedándote con `^v?[0-9]+\.[0-9]+\.[0-9]+$` (InfluxDB: solo `1.x`; la 2.x no la soporta k6 sin xk6). Repos: `grafana/k6`, `library/influxdb`, `grafana/grafana`, `aquasec/trivy`. Grafana OSS es `grafana/grafana` (la documentación oficial la da como imagen de la edición Open Source); `grafana/grafana-oss` se quedó en la 13.0.2. Nunca fijes `latest`: fija la versión numerada a la que apunta.
   - Digest de un tag: `docker buildx imagetools inspect <imagen>:<tag> --format '{{json .Manifest}}' | jq -r .digest`.
 - **npm:** todas las `dependencies` y `devDependencies` de `package.json`: `npm view <paquete> version` (el dist-tag `latest`, que en npm es la estable) frente a lo fijado. Las subidas de npm **solo se informan**.
 - Si un registro no responde, la pieza queda **"sin comprobar"**, nunca "al día".
 
 ## Paso 3: vulnerabilidades
 
-Trivy sobre cada imagen fijada (Node, Playwright, k6, InfluxDB, Grafana) y las dos construidas (`05-arcade-vault-web`, `05-arcade-vault-e2e`):
+Trivy sobre las imágenes base fijadas (Node, Playwright), las tres derivadas del stack (`arcade-vault-perf/influxdb:…-parcheada`, `…/k6:…`, `…/grafana:…`: las que de verdad corren) y las dos construidas (`05-arcade-vault-web`, `05-arcade-vault-e2e`). Las derivadas actualizan los paquetes del sistema de la última estable; lo que quede (por ejemplo, los binarios Go de Grafana) solo lo arregla el proveedor y va al informe con esa nota:
 
 ```bash
 docker run --rm \

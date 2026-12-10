@@ -5,14 +5,14 @@
 # Cada FROM va fijado por tag y digest. Node es el de `.nvmrc`.
 
 # ── deps: dependencias completas (también las de desarrollo, para el build) ──
-FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS deps
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Sin scripts de instalación: ninguna dependencia del build los necesita.
 RUN npm ci --ignore-scripts
 
 # ── build: next build con output "standalone" ────────────────────────────────
-FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS build
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 # Las dos únicas variables que llegan a la imagen. Son públicas por diseño
@@ -32,7 +32,7 @@ COPY public ./public
 RUN npx next build
 
 # ── runner: solo el servidor standalone, sin root ────────────────────────────
-FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS runner
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

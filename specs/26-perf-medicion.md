@@ -53,6 +53,10 @@ La persona trajo un ejemplo de k6 escrito para otro producto: QuickPizza, con lo
   - `Dockerfile`: `ARG NEXT_PUBLIC_FPS_OVERLAY` opcional en la etapa `build`. La etapa `e2e` copia también `e2e/rendimiento.spec.ts` (ya lo hace con `COPY e2e`) y su `CMD` pasa a `npx playwright test --project=humo`.
   - `playwright.config.ts`: dos proyectos, `humo` (`testMatch: humo.spec.ts`) y `rendimiento` (`testMatch: rendimiento.spec.ts`). Así `docker compose --profile e2e run --rm e2e` sigue ejecutando solo el humo, que dura segundos, y la medición, que dura minutos, se lanza aparte.
   - **Vídeo** (decisión de la persona, 2026-12-09, tras el spec 27): `humo` conserva el parámetro `VIDEO` del spec 27 (por defecto `on`), y `rendimiento` va siempre con `video: "off"`, sea cual sea `VIDEO`. Un jugador real no graba su pantalla, y grabar el `.webm` gasta CPU y bajaría los FPS medidos, sobre todo con CPU ×4.
+- **Versiones LTS/estables e imágenes parcheadas** (petición de la persona durante la implementación, 2026-12-09):
+  - **Node 26.15.0 LTS** («Lithium») en lugar de 26.13.1: `.nvmrc`, `engines` de `package.json`, las tres etapas Node del `Dockerfile` (tag y digest), `CLAUDE.md` y `docs/entorno-docker.md`.
+  - **Grafana:** `grafana/grafana:13.4.0` en lugar de `grafana/grafana-oss:13.0.2`. `grafana-oss` no pasa de la 13.0.2, y la documentación oficial da `grafana/grafana` como la imagen de la edición Open Source.
+  - **Imágenes derivadas parcheadas:** la última estable de InfluxDB 1.x, k6 y Grafana trae CRITICAL/HIGH con arreglo en sus paquetes del sistema. Cada una se construye desde `perf/imagenes/<pieza>.Dockerfile`: `FROM` la imagen fijada por tag y digest, más la actualización de paquetes del sistema (`apt-get upgrade` o `apk upgrade`). Siguen siendo tres servicios. Lo que solo arregla el proveedor (los binarios Go de Grafana) queda en el informe.
 - **Grafana por provisioning** (`perf/grafana/provisioning/` y `perf/grafana/dashboards/arcade-vault.json`), dashboard `Arcade Vault — rendimiento`. Paneles:
   - FPS medio y p95 de `frame_ms` por juego y vista.
   - Cuadros largos (> 50 ms).
@@ -164,7 +168,8 @@ Documentos del agente, en `specs/perf/`:
 7. **Culebra 3D.** Se añade al spec de Playwright con `vista: "3d"`. Prueba: aparece la serie `culebra / 3d`.
 8. **Agente y skill.** `.claude/agents/perf-tester.md` con el ciclo de ocho pasos (0 a 7), sus límites, la definición de versión estable y la plantilla del informe HTML, y `.claude/skills/perf/SKILL.md` con los tres modos.
 9. **Documentación.** `docs/pruebas-performance.md`, `docs/entorno-docker.md` (red, proyectos y build arg) y `CLAUDE.md`.
-10. **Línea base.** Ejecutar `/perf` una vez: deja `specs/perf/informes/2026-12-…html` y las propuestas 2D y 3D. Las subidas de versión que proponga se presentan a la persona y no se aplican sin aprobación.
+10. **Versiones LTS/estables e imágenes parcheadas.** Node 26.15.0 LTS, `grafana/grafana:13.4.0` y `perf/imagenes/{influxdb,k6,grafana}.Dockerfile`. Prueba: `tsc`, el build de `web` y el humo pasan con Node 26.15.0, y Trivy sobre las tres imágenes derivadas no da CRITICAL/HIGH de paquetes del sistema.
+11. **Línea base.** Ejecutar `/perf` una vez: deja `specs/perf/informes/2026-12-…html` y las propuestas 2D y 3D. Las subidas de versión que proponga se presentan a la persona y no se aplican sin aprobación.
 
 ---
 
@@ -172,7 +177,7 @@ Documentos del agente, en `specs/perf/`:
 
 - [ ] `/juegos/cruce/jugar?fps=1` muestra FPS y p95 en `next dev` y en la imagen `web` construida con `NEXT_PUBLIC_FPS_OVERLAY=1`. En la imagen sin el arg y sin `?fps=1`, el overlay no está en el DOM.
 - [ ] Ningún archivo de `lib/arcade/` cambia en este spec.
-- [ ] `perf/docker-compose.yml` tiene exactamente tres servicios (`k6`, `influxdb`, `grafana`), sin `replicas` ni `scale`. Cada `image:` lleva un tag sin `latest`, `rc`, `beta`, `alpha`, `canary`, `nightly` ni `next`, y un `@sha256:`.
+- [ ] `perf/docker-compose.yml` tiene exactamente tres servicios (`k6`, `influxdb`, `grafana`), sin `replicas` ni `scale`. Cada imagen base (el `FROM` de `perf/imagenes/*.Dockerfile`, paso 10) lleva un tag sin `latest`, `rc`, `beta`, `alpha`, `canary`, `nightly` ni `next`, y un `@sha256:`.
 - [ ] Ningún puerto del stack se publica fuera de `127.0.0.1`, y ningún servicio de los dos compose usa `network_mode: host`.
 - [ ] Los dos compose comparten la red `arcade-vault-red`: k6 llega a `http://web:3000` y el contenedor `e2e` a `http://influxdb:8086`.
 - [ ] `docker compose --profile e2e run --rm e2e` ejecuta solo el proyecto `humo`, sin lanzar la medición.
@@ -182,6 +187,7 @@ Documentos del agente, en `specs/perf/`:
 - [ ] Tras las pruebas, `scores` en el Supabase actual no tiene filas nuevas.
 - [ ] `/perf` deja `specs/perf/informes/<fecha>.html`, que se abre sin red y contiene todas las secciones de "Alcance", paso 5, con todos los números dentro del HTML (legible con Grafana y el informe de Playwright ya parados).
 - [ ] Un PR de subida de versiones del agente va a `qa`, nunca a `main`.
+- [ ] Node es la 26.15.0 LTS en `.nvmrc`, `engines` y el `Dockerfile`; Grafana es `grafana/grafana:13.4.0`; y las imágenes derivadas de InfluxDB, k6 y Grafana no tienen CRITICAL/HIGH con arreglo en paquetes del sistema.
 - [ ] La sección de versiones del informe cubre las imágenes y todas las dependencias de `package.json`, y marca cada una como estable o no y al día o no.
 - [ ] La sección de vulnerabilidades muestra el resultado de Trivy (CRITICAL/HIGH con arreglo) para cada imagen, y ninguna imagen fijada en `perf/docker-compose.yml` ni en el `Dockerfile` queda BLOQUEADA.
 - [ ] Existen `specs/perf/<slug>/propuesta.md` para los arreglos 2D y para la vista 3D, con números del informe.
@@ -217,6 +223,7 @@ Documentos del agente, en `specs/perf/`:
 - **No:** tocar `MAX_DT` ni los efectos CRT del spec 04 (decisiones cerradas por la persona).
 - **Sí:** una red con nombre, `arcade-vault-red`, compartida por los dos compose (corrección del 2026-12-09). **No:** `network_mode: host`, que en Docker Desktop no funciona sin "Enable host networking"; el spec 25 ya lo había descartado para `web`. **No:** meter k6, InfluxDB y Grafana en el compose del spec 25, que mezclaría el entorno de pruebas con el de medición.
 - **Sí:** proyectos `humo` y `rendimiento` en Playwright, y el humo por defecto en la imagen `e2e`. **No:** etiquetas `@rendimiento` con `--grep`, que dejarían que un `npx playwright test` sin filtro lanzara la medición.
+- **Sí:** Node 26.15.0 LTS y la última estable de cada imagen, y para lo que la última estable no arregla, imágenes derivadas que actualizan los paquetes del sistema (persona, 2026-12-09). **No:** la variante Alpine de InfluxDB, que tiene más hallazgos (25 contra 16). **No:** aceptar sin más las imágenes BLOQUEADAS. **No:** cambiar de stack. **No:** el tag `latest`; se fija la versión numerada a la que apunta.
 - **Sí:** la medición sin vídeo y el humo con vídeo (persona, 2026-12-09). La medición tiene que ser realista, como la partida de un jugador, que no graba su pantalla. **No:** grabar también la medición, porque el coste del `.webm` falsearía los FPS.
 - **Sí:** el PR de subida de versiones va a `qa` (spec 27: a `main` solo se llega desde `qa`).
 

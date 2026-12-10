@@ -8,13 +8,15 @@
 #   docker compose -f perf/docker-compose.yml run --rm k6 run /perf/k6/arcade.js
 #   docker compose -f perf/docker-compose.yml down -v --remove-orphans
 #
-# Cada imagen va por tag estable y digest. Trivy no es un servicio: se ejecuta
-# con `docker run --rm` (ver .claude/agents/perf-tester.md).
+# Cada servicio se construye desde perf/imagenes/<pieza>.Dockerfile: `FROM` la
+# última estable por tag y digest, más los paquetes del sistema al día. Trivy no
+# es un servicio: se ejecuta con `docker run --rm` (ver .claude/agents/perf-tester.md).
 name: arcade-vault-perf
 
 services:
   k6:
-    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    build: { context: ., dockerfile: imagenes/k6.Dockerfile }
+    image: arcade-vault-perf/k6:2.4.0-parcheada
     # Solo con `run`: no arranca con `up`.
     profiles: ["k6"]
     environment:
@@ -26,7 +28,8 @@ services:
     depends_on: [influxdb]
 
   influxdb:
-    image: influxdb:1.13.2@sha256:1af977b298d63558897aeab3533e4f4e4d31dc9755da0b9b625fb3a4e56da332
+    build: { context: ., dockerfile: imagenes/influxdb.Dockerfile }
+    image: arcade-vault-perf/influxdb:1.13.2-parcheada
     environment:
       INFLUXDB_DB: k6
       INFLUXDB_HTTP_AUTH_ENABLED: "false"
@@ -39,7 +42,8 @@ services:
       - ./influxdb/init.iql:/docker-entrypoint-initdb.d/init.iql:ro
 
   grafana:
-    image: grafana/grafana-oss:13.0.2@sha256:5dad0df181cb644a14e13617b913b261a54f7d4fd4510721dba420929f35bea2
+    build: { context: ., dockerfile: imagenes/grafana.Dockerfile }
+    image: arcade-vault-perf/grafana:13.4.0-parcheada
     environment:
       # Solo en 127.0.0.1: lectura anónima, sin login, para ver la medición.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
