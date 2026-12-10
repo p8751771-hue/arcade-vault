@@ -20,6 +20,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # entra (`.dockerignore`).
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+# Spec 26: opcional. Con "1", `?fps=1` muestra el contador de FPS en el build de
+# producción (solo cuando @perf-tester construye la imagen para medir).
+ARG NEXT_PUBLIC_FPS_OVERLAY
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json next.config.ts tsconfig.json proxy.ts ./
 COPY app ./app
