@@ -201,7 +201,7 @@ Documentos del agente, en `specs/perf/`:
 - [x] Si el 3000 está ocupado por un `next dev`, `/perf` se para con un aviso y no lo cierra.
 - [x] Al terminar `/perf`, `docker ps -a` no muestra contenedores ni `docker volume ls` volúmenes del proyecto.
 - [x] `.claude/agents/perf-tester.md` dice que el agente no escala contenedores, no escribe en el Supabase actual (solo lee), no aprueba specs, no implementa propuestas y no mergea.
-- [ ] `npx tsc --noEmit` pasa, y el PR pasa la quality gate de SonarCloud.
+- [x] `npx tsc --noEmit` pasa, y el PR pasa la quality gate de SonarCloud.
 
 ---
 
