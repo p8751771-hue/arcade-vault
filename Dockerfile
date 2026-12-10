@@ -60,4 +60,6 @@ COPY --chown=pwuser:pwuser lib ./lib
 COPY --chown=pwuser:pwuser e2e ./e2e
 RUN mkdir -p e2e/resultados && chown pwuser:pwuser e2e/resultados
 USER pwuser
-CMD ["npx", "playwright", "test"]
+# Spec 26: por defecto solo el humo. La medición se lanza aparte:
+#   docker compose --profile e2e run --rm e2e npx playwright test --project=rendimiento
+CMD ["npx", "playwright", "test", "--project=humo"]
