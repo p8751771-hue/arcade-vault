@@ -3,6 +3,7 @@
 // Se juega con teclado y con ratón: el motor lee el ratón sobre el canvas
 // (`usesPointer`) y el juego solo consulta `g.pointer`.
 import type { GameFactory } from "./engine";
+import { crearPuntosTexto } from "./puntos-texto";
 
 const INK = "#000000"; // pala, bola, ladrillos de arriba, texto del HUD
 const LINE = "#2f3b34"; // crt-line: ladrillos de las filas 3 y 4
@@ -65,6 +66,7 @@ export const ladrillos: GameFactory = (g) => {
 
   let px = g.W / 2; // centro de la pala
   let score = 0;
+  const puntosTexto = crearPuntosTexto(); // spec 28
   let lives = START_LIVES;
   let level = 1;
   let stuck = true; // bola pegada a la pala
@@ -236,7 +238,7 @@ export const ladrillos: GameFactory = (g) => {
       ctx.font = `${HUD.fontPx}px ${g.font}`;
       ctx.textBaseline = "alphabetic";
       ctx.textAlign = "left";
-      ctx.fillText(score.toLocaleString("de-DE"), HUD.margin, HUD.textY);
+      ctx.fillText(puntosTexto(score), HUD.margin, HUD.textY);
       ctx.textAlign = "right";
       ctx.fillText(`NIVEL ${level}`, g.W - HUD.margin, HUD.textY);
       for (let i = 0; i < lives; i++)

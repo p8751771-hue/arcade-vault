@@ -11,6 +11,7 @@ import {
   type FoodType,
 } from "./culebra-comidas";
 import type { GameFactory, KeyCode } from "./engine";
+import { crearPuntosTexto } from "./puntos-texto";
 
 const INK = "#000000"; // cabeza, texto del HUD
 const LINE = "#2f3b34"; // crt-line: cuerpo
@@ -129,6 +130,7 @@ export const culebra: GameFactory = (g) => {
   let acc = 0;
   let clock = 0; // reloj de las animaciones: solo avanza en `update`
   let score = 0;
+  const puntosTexto = crearPuntosTexto(); // spec 28
   let lives = START_LIVES;
   let level = 1;
   let bites = 0;
@@ -353,7 +355,7 @@ export const culebra: GameFactory = (g) => {
       ctx.strokeStyle = SCREEN;
       ctx.fillStyle = INK;
       ctx.textAlign = "left";
-      const scoreText = score.toLocaleString("de-DE");
+      const scoreText = puntosTexto(score);
       ctx.strokeText(scoreText, HUD.margin, HUD.textY);
       ctx.fillText(scoreText, HUD.margin, HUD.textY);
       ctx.textAlign = "right";

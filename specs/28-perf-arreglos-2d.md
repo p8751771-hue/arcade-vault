@@ -62,7 +62,8 @@ Sin una medición que muestre el problema, ningún arreglo se puede validar. Por
 **Fuera de alcance (para specs futuros):**
 
 - Cambiar `MAX_DT` en `lib/arcade/engine.ts`, el bucle del motor o cualquier regla, velocidad o puntuación de un juego.
-- Tocar las capas CRT, el ruido SVG o la banda de refresco del spec 04 (decisión cerrada: solo se mide lo que pesan).
+- Tocar las capas CRT, el ruido SVG o la banda de refresco del spec 04 (decisión cerrada: solo se mide lo que pesan). Que cuesten menos sin cambiar su aspecto va en un spec propio, porque la línea base del paso 1 las señala como la causa principal.
+- Un panel de estado del proyecto en el README, con issues, quality gate, cobertura y rendimiento en gráficos que se actualicen solos. Lo pidió la persona durante este spec y va en uno propio.
 - Optimizar Asteroides, Bloques y Ladrillos más allá del texto de la puntuación.
 - La vista 3D (`specs/perf/vista-3d/propuesta.md`) y el arranque en frío HTTP (`specs/perf/http-calentamiento/propuesta.md`).
 - El trazado de CDP (`Tracing.start`) para separar script, raster y compositor: LoAF ya da el dato principal.
@@ -154,7 +155,7 @@ Convenciones de la prueba de píxel:
 - [ ] Con la partida en marcha y sin abrir modales ni menús, la cabina no hace commits de React cuando cambian la puntuación, las vidas, el nivel o la lectura del contador. Se comprueba con `renders.porSegundo` ≤ 0,2 en la variante `normal` de los cinco juegos.
 - [ ] Las cifras del HUD siguen siendo texto real del DOM y el humo pasa sin cambios en sus aserciones.
 - [ ] `MAX_DT`, `lib/arcade/engine.ts`, las reglas, las velocidades y las puntuaciones de los cinco juegos no cambian.
-- [ ] En el informe de `/perf` del paso 8, los cinco juegos 2D dan ≥ 58 FPS y p95 ≤ 20 ms en la variante `normal`.
+- [ ] En el informe de `/perf` del paso 8, ningún juego 2D empeora frente a la línea base del paso 1 en la variante `normal`: el FPS medio no baja más de 1 FPS y el p95 no sube más de 1 ms. (Criterio cambiado tras el paso 2, ver Decisiones.)
 - [ ] En `/perf medir` con emulador del paso 8, Cruce da ≥ 50 FPS en el overlay `?fps=1`.
 - [ ] El informe HTML muestra las variantes de Cruce, los LoAF, el resultado de `pixel`, las llamadas por cuadro y los renders por segundo, y su sección de comparación las enfrenta a la línea base del paso 2.
 - [ ] El CI sigue ejecutando solo el humo (`e2e.yml` sin cambios de proyecto).
@@ -175,6 +176,7 @@ Convenciones de la prueba de píxel:
 - **Sí (paso 1):** en el guion de Cruce no entra `↑`. Subiendo al azar, la partida acaba antes del cuadro 600 y el resto de huellas eran la misma; sin `↑` el erizo salta por la acera, pierde vidas por tiempo y salen sus carteles, así que los 8 cuadros de control son distintos.
 - **Sí (paso 1):** `reactProductionProfiling` en `next.config.ts` solo cuando `NEXT_PUBLIC_FPS_OVERLAY=1`. Sin la build de perfilado, `<Profiler>` no llama a `onRender` en producción. La imagen `web` normal y Vercel no cambian.
 - **Sí:** la identidad al píxel manda sobre la optimización. Un texto en caché que no da la misma huella vuelve a dibujarse directamente.
+- **Sí (cambio aprobado por la persona tras el paso 2):** en el contenedor, el criterio de FPS pasa de «≥ 58 FPS y p95 ≤ 20 ms» a «sin regresión frente a la línea base del paso 1». A 1920 × 1080 con DPR 2 los cinco juegos dan unos 35 FPS con un p95 de 33,4 ms. Cruce sin capas CRT da 51,8 FPS, y los juegos caen igual con 123 o con 1427 llamadas de canvas por cuadro. Con las capas CRT fuera de alcance, el umbral absoluto no se puede cumplir. Los pasos 3 a 7 siguen, porque reducen el trabajo del juego y los renders.
 - **Sí:** el umbral de cierre combina el contenedor sin regresiones con Cruce ≥ 50 FPS en el emulador. **No:**
   - Solo el contenedor: hoy no reproduce el problema.
   - Una mejora relativa: no dice si el juego va bien.

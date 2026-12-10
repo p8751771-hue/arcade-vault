@@ -14,6 +14,7 @@ import {
   SPR,
 } from "./cruce-datos";
 import type { GameFactory, KeyCode } from "./engine";
+import { crearPuntosTexto } from "./puntos-texto";
 
 // Paleta del lienzo (spec 04).
 const SCREEN = "#6e8677";
@@ -390,6 +391,7 @@ export const cruce: GameFactory = (g) => {
   const refugios = [false, false, false, false, false];
   let reloj = 0;
   let score = 0;
+  const puntosTexto = crearPuntosTexto(); // spec 28
   let lives = VIDAS;
   let level = 1;
   let ended = false;
@@ -727,7 +729,7 @@ export const cruce: GameFactory = (g) => {
         texto(ctx, g.font, cartel, g.W / 2, 250, 16, 6, "center");
 
       // HUD del canvas, lo último.
-      texto(ctx, g.font, score.toLocaleString("de-DE"), 12, 22, 12, 0, "left");
+      texto(ctx, g.font, puntosTexto(score), 12, 22, 12, 0, "left");
       texto(ctx, g.font, `NIVEL ${level}`, g.W - 12, 22, 12, 0, "right");
       for (let i = 0; i < lives; i++)
         dibujarSprite(ctx, SPR.erizo1, 164 + 18 * i, 10, 1);
