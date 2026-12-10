@@ -15,6 +15,13 @@ import {
 } from "./cruce-datos";
 import type { GameFactory, KeyCode } from "./engine";
 import { crearPuntosTexto } from "./puntos-texto";
+import {
+  contextoDe,
+  crearLienzo,
+  dibujarSpriteListo,
+  type Contexto2D,
+  type Lienzo,
+} from "./sprites";
 
 // Paleta del lienzo (spec 04).
 const SCREEN = "#6e8677";
@@ -112,61 +119,6 @@ const COLORES: Readonly<Record<string, string>> = {
 };
 
 /** Sprite de filas de caracteres a escala `k`, esquina superior izquierda. */
-function pintarSprite(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  filas: readonly string[],
-  ox: number,
-  oy: number,
-  k: number,
-) {
-  for (let j = 0; j < filas.length; j++) {
-    const row = filas[j];
-    for (let i = 0; i < row.length; i++) {
-      const color = COLORES[row[i]];
-      if (!color) continue;
-      ctx.fillStyle = color;
-      ctx.fillRect(ox + i * k, oy + j * k, k, k);
-    }
-  }
-}
-
-// Spec 28: cada sprite, a cada escala, se pinta una sola vez con `pintarSprite`
-// en un canvas aparte y en cada cuadro se copia con un único `drawImage`: un
-// `fillRect` con su `fillStyle` por píxel costaba cerca de mil llamadas de
-// canvas por cuadro. Coordenadas enteras y sin escalar, así que el resultado es
-// idéntico al píxel (lo comprueba el proyecto Playwright `pixel`).
-type Lienzo = OffscreenCanvas | HTMLCanvasElement;
-const spritesListos = new WeakMap<readonly string[], Map<number, Lienzo>>();
-
-function lienzoDe(ancho: number, alto: number): Lienzo {
-  if (typeof OffscreenCanvas !== "undefined") {
-    return new OffscreenCanvas(ancho, alto);
-  }
-  const lienzo = document.createElement("canvas");
-  lienzo.width = ancho;
-  lienzo.height = alto;
-  return lienzo;
-}
-
-function spriteListo(filas: readonly string[], k: number): Lienzo | null {
-  let escalas = spritesListos.get(filas);
-  if (!escalas) {
-    escalas = new Map();
-    spritesListos.set(filas, escalas);
-  }
-  const hecho = escalas.get(k);
-  if (hecho) return hecho;
-  const ancho = Math.max(...filas.map((f) => f.length)) * k;
-  const lienzo = lienzoDe(ancho, filas.length * k);
-  const ctx = lienzo.getContext("2d") as
-    CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
-  if (!ctx) return null;
-  pintarSprite(ctx, filas, 0, 0, k);
-  escalas.set(k, lienzo);
-  return lienzo;
-}
-
-/** Sprite de filas de caracteres a escala `k`, esquina superior izquierda. */
 function dibujarSprite(
   ctx: CanvasRenderingContext2D,
   filas: readonly string[],
@@ -174,16 +126,8 @@ function dibujarSprite(
   py: number,
   k: number,
 ) {
-  const ox = Math.round(px);
-  const oy = Math.round(py);
-  const lienzo = spriteListo(filas, k);
-  if (!lienzo) {
-    pintarSprite(ctx, filas, ox, oy, k);
-    return;
-  }
-  // Sin escalar no interpola, pero así queda garantizado aunque cambie.
-  if (ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(lienzo, ox, oy);
+  // Spec 28: precalculado, un `drawImage` por sprite (lib/arcade/sprites.ts).
+  dibujarSpriteListo(ctx, filas, COLORES, Math.round(px), Math.round(py), k);
 }
 
 /** Erizo de 12 × 11 a escala `k`, centrado en `cx`, con su borde de arriba en `top`. */
@@ -236,10 +180,7 @@ function texto(
 }
 
 /** Lo fijo de las zonas: bandas del HUD, hierba y carretera. */
-function pintarZonasFijas(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  W: number,
-) {
+function pintarZonasFijas(ctx: Contexto2D, W: number) {
   ctx.fillStyle = LINE;
   ctx.fillRect(0, 30, W, 2); // banda 0
   ctx.fillRect(0, 448, W, 2); // banda 14
@@ -269,9 +210,8 @@ const zonasListas = new Map<number, Lienzo>();
 function zonasFijasListas(W: number): Lienzo | null {
   const hecho = zonasListas.get(W);
   if (hecho) return hecho;
-  const lienzo = lienzoDe(W, 480);
-  const ctx = lienzo.getContext("2d") as
-    CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  const lienzo = crearLienzo(W, 480);
+  const ctx = contextoDe(lienzo);
   if (!ctx) return null;
   pintarZonasFijas(ctx, W);
   zonasListas.set(W, lienzo);

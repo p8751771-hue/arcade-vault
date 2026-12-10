@@ -12,6 +12,13 @@ import {
 } from "./culebra-comidas";
 import type { GameFactory, KeyCode } from "./engine";
 import { crearPuntosTexto } from "./puntos-texto";
+import {
+  contextoDe,
+  crearLienzo,
+  dibujarSpriteListo,
+  type Contexto2D,
+  type Lienzo,
+} from "./sprites";
 
 const INK = "#000000"; // cabeza, texto del HUD
 const LINE = "#2f3b34"; // crt-line: cuerpo
@@ -32,6 +39,32 @@ const SPRITE_COLORS: Readonly<Record<string, string>> = {
   "+": LINE,
   o: SCREEN,
 };
+
+/** Fondo de la pantalla y rejilla: un punto de 2×2 en cada cruce interior, como en BLOQUES. */
+function pintarFondo(ctx: Contexto2D, W: number, H: number) {
+  ctx.fillStyle = SCREEN;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = LINE;
+  for (let i = 1; i < N; i++)
+    for (let j = 1; j < N; j++) ctx.fillRect(i * S - 1, j * S - 1, 2, 2);
+}
+
+// Spec 28: el fondo no cambia nunca (unas 360 llamadas de canvas por cuadro):
+// se pinta una vez por tamaño y se copia con un `drawImage`. Es opaco y en
+// coordenadas enteras, así que el resultado es idéntico al píxel.
+const fondosListos = new Map<string, Lienzo>();
+
+function fondoListo(W: number, H: number): Lienzo | null {
+  const clave = `${W}x${H}`;
+  const hecho = fondosListos.get(clave);
+  if (hecho) return hecho;
+  const lienzo = crearLienzo(W, H);
+  const ctx = contextoDe(lienzo);
+  if (!ctx) return null;
+  pintarFondo(ctx, W, H);
+  fondosListos.set(clave, lienzo);
+  return lienzo;
+}
 
 // Animaciones (propuesta aprobada): la de siempre sube y baja 2 px; la extra
 // parpadea 0,2 s visible / 0,2 s oculta en sus últimos 2 s.
@@ -137,18 +170,16 @@ export const culebra: GameFactory = (g) => {
   let ended = false;
 
   // Sprite de 10×10 a ×2 (20×20) dentro de su casilla, con 2 px de margen.
+  // Spec 28: precalculado, un `drawImage` por sprite (lib/arcade/sprites.ts).
   const drawSprite = (sprite: readonly string[], cell: Cell, dy: number) => {
-    const ox = cell[0] * S + 2;
-    const oy = cell[1] * S + 2 + dy;
-    for (let j = 0; j < sprite.length; j++) {
-      const row = sprite[j];
-      for (let i = 0; i < row.length; i++) {
-        const color = SPRITE_COLORS[row[i]];
-        if (!color) continue;
-        ctx.fillStyle = color;
-        ctx.fillRect(ox + i * 2, oy + j * 2, 2, 2);
-      }
-    }
+    dibujarSpriteListo(
+      ctx,
+      sprite,
+      SPRITE_COLORS,
+      cell[0] * S + 2,
+      cell[1] * S + 2 + dy,
+      2,
+    );
   };
 
   // Casilla libre al azar (ni culebra ni otra comida), o null si no queda ninguna.
@@ -320,13 +351,14 @@ export const culebra: GameFactory = (g) => {
     },
 
     draw() {
-      ctx.fillStyle = SCREEN;
-      ctx.fillRect(0, 0, g.W, g.H);
-
-      // Rejilla: un punto de 2×2 en cada cruce interior, como en BLOQUES.
-      ctx.fillStyle = LINE;
-      for (let i = 1; i < N; i++)
-        for (let j = 1; j < N; j++) ctx.fillRect(i * S - 1, j * S - 1, 2, 2);
+      // Spec 28: fondo y rejilla precalculados, un `drawImage` por cuadro.
+      const fondo = fondoListo(g.W, g.H);
+      if (fondo) {
+        if (ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(fondo, 0, 0);
+      } else {
+        pintarFondo(ctx, g.W, g.H);
+      }
 
       // Comidas: la de siempre flota; la extra parpadea en sus últimos segundos.
       if (main) {
