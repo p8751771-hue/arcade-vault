@@ -1,0 +1,17 @@
+{
+  "fecha": "2026-12-10",
+  "medicion": { "viewport": "1920x1080", "dpr": 2, "cpu": 4 },
+  "contenedor": {
+    "asteroides": { "fps": 35.4, "p95": 33.4 },
+    "bloques": { "fps": 34.9, "p95": 33.4 },
+    "ladrillos": { "fps": 34.1, "p95": 33.4 },
+    "culebra": { "fps": 35.8, "p95": 33.4 },
+    "cruce": { "fps": 34.4, "p95": 33.4 },
+    "cruce-sin-crt": { "fps": 51.3, "p95": 33.4 },
+    "culebra-3d": { "fps": 8.4, "p95": 266.7 }
+  },
+  "emulador": { "cruce": 59.6, "culebra": 59.8 },
+  "http": { "p95": 438.8, "errores": 0 },
+  "trivy": { "critical": 0, "high": 0 },
+  "pixel": { "coinciden": true }
+}

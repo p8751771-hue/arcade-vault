@@ -12,7 +12,7 @@ Spec 26. Cómo medir el rendimiento de Arcade Vault: FPS de los juegos, Web Vita
 
 El agente `@perf-tester` siempre empieza borrando contenedores, imágenes propias, caché de build, volúmenes, `e2e/resultados/` y `.next/`, y siempre termina sin dejar nada en Docker. Si el puerto 3000 lo ocupa un `next dev`, se para y avisa: ciérralo antes.
 
-El resultado es **`specs/perf/informes/<AAAA-MM-DD>.html`**, un archivo que se abre sin red y lleva todos los números dentro. Las mejoras que detecta quedan en `specs/perf/<slug>/propuesta.md`; se convierten en specs con `/spec`. Las subidas de versión de imágenes, si las apruebas, llegan como PR a `qa`.
+El resultado es **`specs/perf/informes/<AAAA-MM-DD>.html`**, un archivo que se abre sin red y lleva todos los números dentro, y su resumen **`<AAAA-MM-DD>.json`** (spec 29), que el panel de estado del README dibuja como evolución por fecha (formato en `.claude/agents/perf-tester.md`). Las mejoras que detecta quedan en `specs/perf/<slug>/propuesta.md`; se convierten en specs con `/spec`. Las subidas de versión de imágenes, si las apruebas, llegan como PR a `qa`.
 
 ## Piezas
 
@@ -96,7 +96,7 @@ Un cuadro largo es uno de más de 50 ms: es el tirón que se nota.
 
 `http://127.0.0.1:3002` abre directamente el dashboard **Arcade Vault — rendimiento**, sin login (solo lectura). Paneles: FPS y p95 de `frame_ms` por juego, vista y variante, cuadros largos, LCP y CLS por juego, LoAF y renders de la cabina por segundo, p95 HTTP por página y errores HTTP. Se refresca cada 5 s, así que se ve la medición en curso.
 
-Grafana no guarda histórico: sus volúmenes se borran al empezar y al terminar cada `/perf`. El histórico son los informes HTML de `specs/perf/informes/`, en git.
+Grafana no guarda histórico: sus volúmenes se borran al empezar y al terminar cada `/perf`. El histórico son los informes HTML de `specs/perf/informes/` y sus resúmenes JSON, en git.
 
 ## El contador `?fps=1`
 
