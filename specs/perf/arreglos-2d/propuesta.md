@@ -19,7 +19,17 @@ Chromium headless del contenedor `e2e`, CPU ×4 por CDP, 30 s de partida:
 | culebra    |      59,7 |     16,7 |               1 |               57,6 |
 | cruce      |      59,9 |     16,7 |               0 |               58,1 |
 
-Los cinco cumplen el umbral (≥ 58 FPS, p95 ≤ 20 ms). En pruebas previas con este mismo entorno ya salieron 58–60 FPS y un p95 de unos 16,8 ms. **El entorno no reproduce los tirones**, y eso también es un dato: lo que falta está en fases que este entorno no mide.
+Segunda ejecución del mismo día (commit `435744a`, tras el paso 12 del spec 26, sin cambios en los juegos):
+
+| Juego      | FPS medio | p95 (ms) | Cuadros > 50 ms | Peor segundo (FPS) |
+| ---------- | --------: | -------: | --------------: | -----------------: |
+| asteroides |      60,0 |     16,7 |               0 |               60,0 |
+| bloques    |      59,9 |     16,7 |               0 |               58,4 |
+| ladrillos  |      59,9 |     16,8 |               0 |               59,1 |
+| culebra    |      59,6 |     16,8 |               0 |               58,3 |
+| cruce      |      59,9 |     16,7 |               0 |               59,0 |
+
+Los cinco cumplen el umbral (≥ 58 FPS, p95 ≤ 20 ms) en las dos ejecuciones, con diferencias de ±0,1 FPS: el contenedor da una medida muy repetible, pero no la del problema. En pruebas previas con este mismo entorno ya salieron 58–60 FPS y un p95 de unos 16,8 ms. **El entorno no reproduce los tirones**, y eso también es un dato: lo que falta está en fases que este entorno no mide.
 
 ## Por qué el contenedor no lo reproduce
 

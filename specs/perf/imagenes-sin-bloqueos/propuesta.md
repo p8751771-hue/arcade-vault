@@ -1,7 +1,27 @@
 # Propuesta perf: desbloquear las imágenes `web` y `e2e` (y vigilar Grafana)
 
 > **Autor:** `@perf-tester` · **Fecha:** 2026-12-09 · **Informe:** [`specs/perf/informes/2026-12-09.html`](../informes/2026-12-09.html)
-> **Estado:** propuesta. Cambia el `Dockerfile` del spec 25, así que va por `/spec` → `/spec-impl` (no es una simple subida de tag).
+> **Estado:** **resuelta** (2026-12-09, `/perf` completo sobre el commit `435744a`, `spec-26-step-12`). Se conserva como registro y para vigilar Grafana/Tempo; no hace falta spec nuevo.
+
+## Resolución (2026-12-09, segunda ejecución de `/perf`)
+
+El paso 12 del spec 26 aplicó los puntos 1–4 de abajo: `runner` y `e2e` con `apt-get upgrade` y sin npm/npx, `cross-spawn` 7.1.2 por `overrides`, Grafana sin `plugins-bundled/tempo`, y los comandos del contenedor `e2e` como `playwright …`. Trivy 0.77.0 sobre las cinco imágenes que se ejecutan:
+
+| Imagen                                        | CRITICAL | HIGH | Antes  |
+| --------------------------------------------- | -------: | ---: | ------ |
+| `05-arcade-vault-web`                         |        0 |    0 | 0 / 25 |
+| `05-arcade-vault-e2e`                         |        0 |    0 | 1 / 33 |
+| `arcade-vault-perf/influxdb:1.13.2-parcheada` |        0 |    0 | 0 / 0  |
+| `arcade-vault-perf/k6:2.4.0-parcheada`        |        0 |    0 | 0 / 0  |
+| `arcade-vault-perf/grafana:13.4.0-parcheada`  |        0 |    0 | 0 / 2  |
+
+Comprobado dentro de las imágenes: `web` sin `npm`/`npx`; `e2e` sin `npm`/`npx`, con `/app/node_modules/.bin/playwright` y `cross-spawn` 7.1.2. El humo sigue en verde (23/23) y los FPS 2D no cambian (59,6–60 FPS, p95 16,7–16,8 ms). Las bases fijadas siguen marcadas (Node 25 HIGH, Playwright 31, InfluxDB 16, k6 10, Grafana 9) y se informan como «base, se corrige en la derivada»: ningún hallazgo sobrevive en su derivada.
+
+**Qué sigue vigilando `/perf versiones`:** que salga una `grafana/grafana` cuyo plugin Tempo no traiga CVE (entonces se puede dejar de borrarlo) y que los `apt-get upgrade` / `apk upgrade` sigan bastando cuando la base de datos de Trivy añada CVE nuevas.
+
+---
+
+_Texto original de la propuesta (línea base del 2026-12-09):_
 
 ## Problema
 

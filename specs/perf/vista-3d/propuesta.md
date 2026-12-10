@@ -19,6 +19,8 @@ Chromium del contenedor con `--use-angle=swiftshader` (WebGL por software, sin G
 | Peor segundo            |  11,7 FPS · p95 de 300 ms |              57,6 FPS |
 | LCP                     |         2592 ms |                   2264 ms |
 
+**Segunda ejecución del mismo día** (commit `435744a`, sin cambios en la vista 3D ni en el kit): 26,8 FPS de media, p95 de 83,4 ms, 128 cuadros largos, peor segundo de 15,6 FPS con un p95 de 116,7 ms, LCP de 1636 ms y CLS de 0,015. Es un 29 % más de FPS sin tocar código: con SwiftShader en una CPU compartida, la medida 3D tiene mucho ruido (la RAM disponible y la carga de la máquina cambian entre ejecuciones, y el monitor de rebajas puede llegar a un escalón u otro). Para comparar un arreglo hará falta repetir la prueba 3D varias veces (por ejemplo, 3 pasadas y la mediana) y registrar el escalón final, punto 4 del arreglo.
+
 **El 3D no tiene umbral** (spec 26): SwiftShader pinta todo en la CPU, y encima con la CPU ×4, así que estos números no dicen cuánto va en una GPU real. Sirven para comparar consigo mismos tras un cambio. Lo que sí indican es que el monitor de rebajas del kit (`lib/arcade/3d/kit/perf.ts`: baja un escalón si la media de 2 s cae de 30 FPS, hasta 4) habrá llegado a su último escalón en esta pasada. Aun así, seguimos lejos de 30.
 
 ## Qué vigilar y por qué el entorno puede no reproducir el problema

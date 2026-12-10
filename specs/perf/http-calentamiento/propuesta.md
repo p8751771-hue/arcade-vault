@@ -19,6 +19,18 @@ El umbral `http_req_duration p(95) < 800` se cumple con solo 11 ms de margen, y 
 
 p95 global en ventanas de 15 s: **1468,4 → 813,5 → 479,7 → 455,8 → 451,4 ms**. Las seis peticiones más lentas a `/` llegaron en el mismo medio segundo, al principio.
 
+### Segunda ejecución (2026-12-09, commit `435744a`, 299 peticiones, 0 errores)
+
+| Página              | p95 (ms) | Mediana (ms) | Máx. (ms) | TTFB mediana (ms) |
+| ------------------- | -------: | -----------: | --------: | ----------------: |
+| `/`                 |    672,0 |        186,5 |    1449,5 |               4,6 |
+| `/biblioteca`       |    640,7 |        387,8 |    1187,1 |               4,5 |
+| `/juegos/cruce`     |    597,2 |        357,5 |    1008,5 |               6,6 |
+| `/salon-de-la-fama` |    732,8 |        407,4 |    1136,7 |               4,7 |
+| Global              |    710,5 |        375,3 |    1449,5 |                 — |
+
+p95 global en ventanas de 15 s: **1187,1 → 444,3 → 440,8 → 452,4 → 442,3 ms**. Sin cambios en la app, el p95 global baja 78 ms y cambia qué páginas salen peor (`/juegos/cruce` +156 ms, `/salon-de-la-fama` +147 ms; `/` −194 ms, `/biblioteca` −188 ms). Eso confirma el diagnóstico: el régimen es estable (≈ 445 ms en las dos ejecuciones) y lo que se mueve es dónde cae el arranque en frío. Hoy el umbral pasa con 90 ms de margen, pero con otra ejecución podría volver a rozarlo.
+
 ## Causa sospechosa
 
 - **Arranque en frío del servidor standalone** (`node server.js` en `web`): primera compilación JIT de las rutas, primeras conexiones TLS al Supabase actual y el caché de `use cache` vacío. El paso 0 reconstruye todo sin caché, así que cada `/perf` empieza en frío.
@@ -33,4 +45,4 @@ p95 global en ventanas de 15 s: **1468,4 → 813,5 → 479,7 → 455,8 → 451,4
 
 ## Cómo se verificaría con `/perf`
 
-`/perf medir`: el p95 en régimen debe quedar estable entre ejecuciones (hoy, ~450–480 ms) y el p95 en frío aparte. Los umbrales de k6 deben evaluarse sobre la fase de medición, con un margen real frente a 800 ms.
+`/perf medir`: el p95 en régimen debe quedar estable entre ejecuciones (hoy, ~440–480 ms en las dos del 2026-12-09) y el p95 en frío aparte. Los umbrales de k6 deben evaluarse sobre la fase de medición, con un margen real frente a 800 ms.

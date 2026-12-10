@@ -1,6 +1,6 @@
 # SPEC 26 — Rendimiento: medición, Grafana, informe HTML y el agente @perf-tester
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 16, SPEC 20, SPEC 23, SPEC 24, SPEC 25
 > **Fecha:** 2026-12-09
 > **Objetivo:** Que un agente `@perf-tester` levante el entorno local completo del spec 25, mida los FPS de los cinco juegos y la respuesta de las páginas, compruebe que cada versión usada es estable y sin vulnerabilidades graves, y deje un informe HTML completo de la situación actual del sitio.
@@ -181,26 +181,26 @@ Documentos del agente, en `specs/perf/`:
 
 ## Criterios de aceptación
 
-- [ ] `/juegos/cruce/jugar?fps=1` muestra FPS y p95 en `next dev` y en la imagen `web` construida con `NEXT_PUBLIC_FPS_OVERLAY=1`. En la imagen sin el arg y sin `?fps=1`, el overlay no está en el DOM.
-- [ ] Ningún archivo de `lib/arcade/` cambia en este spec.
-- [ ] `perf/docker-compose.yml` tiene exactamente tres servicios (`k6`, `influxdb`, `grafana`), sin `replicas` ni `scale`. Cada imagen base (el `FROM` de `perf/imagenes/*.Dockerfile`, paso 10) lleva un tag sin `latest`, `rc`, `beta`, `alpha`, `canary`, `nightly` ni `next`, y un `@sha256:`.
-- [ ] Ningún puerto del stack se publica fuera de `127.0.0.1`, y ningún servicio de los dos compose usa `network_mode: host`.
-- [ ] Los dos compose comparten la red `arcade-vault-red`: k6 llega a `http://web:3000` y el contenedor `e2e` a `http://influxdb:8086`.
-- [ ] `docker compose --profile e2e run --rm e2e` ejecuta solo el proyecto `humo`, sin lanzar la medición.
-- [ ] El proyecto `rendimiento` no graba vídeo aunque `VIDEO=on`; el humo sí lo graba.
-- [ ] `perf/k6/arcade.js` no contiene `quickpizza`, `/admin`, `tempo`, `pyroscope`, `k6/browser` ni credenciales.
-- [ ] Con el entorno del spec 25 en marcha, el proyecto `rendimiento` y k6 terminan, y el dashboard muestra datos de los cinco juegos en `2d`, de `culebra` en `3d` y de las cuatro páginas.
-- [ ] Tras las pruebas, `scores` en el Supabase actual no tiene filas nuevas.
-- [ ] `/perf` deja `specs/perf/informes/<fecha>.html`, que se abre sin red y contiene todas las secciones de "Alcance", paso 5, con todos los números dentro del HTML (legible con Grafana y el informe de Playwright ya parados).
-- [ ] Un PR de subida de versiones del agente va a `qa`, nunca a `main`.
-- [ ] Node es la 26.15.0 LTS en `.nvmrc`, `engines` y el `Dockerfile`; Grafana es `grafana/grafana:13.4.0`; y las imágenes derivadas de InfluxDB, k6 y Grafana no tienen CRITICAL/HIGH con arreglo en paquetes del sistema.
-- [ ] La sección de versiones del informe cubre las imágenes y todas las dependencias de `package.json`, y marca cada una como estable o no y al día o no.
-- [ ] La sección de vulnerabilidades muestra el resultado de Trivy (CRITICAL/HIGH con arreglo) para cada imagen, y ninguna imagen que se ejecuta (`web`, `e2e` y las tres de `perf/`, paso 12) queda BLOQUEADA. Las bases fijadas se informan aparte.
-- [ ] Existen `specs/perf/<slug>/propuesta.md` para los arreglos 2D y para la vista 3D, con números del informe.
-- [ ] Al empezar `/perf`, en cualquier modo, el agente borra contenedores, imágenes propias, caché de build, volúmenes, `e2e/resultados/` y `.next/`, y reconstruye con `--no-cache --pull`. Su archivo no tiene `memory:`.
-- [ ] Si el 3000 está ocupado por un `next dev`, `/perf` se para con un aviso y no lo cierra.
-- [ ] Al terminar `/perf`, `docker ps -a` no muestra contenedores ni `docker volume ls` volúmenes del proyecto.
-- [ ] `.claude/agents/perf-tester.md` dice que el agente no escala contenedores, no escribe en el Supabase actual (solo lee), no aprueba specs, no implementa propuestas y no mergea.
+- [x] `/juegos/cruce/jugar?fps=1` muestra FPS y p95 en `next dev` y en la imagen `web` construida con `NEXT_PUBLIC_FPS_OVERLAY=1`. En la imagen sin el arg y sin `?fps=1`, el overlay no está en el DOM.
+- [x] Ningún archivo de `lib/arcade/` cambia en este spec.
+- [x] `perf/docker-compose.yml` tiene exactamente tres servicios (`k6`, `influxdb`, `grafana`), sin `replicas` ni `scale`. Cada imagen base (el `FROM` de `perf/imagenes/*.Dockerfile`, paso 10) lleva un tag sin `latest`, `rc`, `beta`, `alpha`, `canary`, `nightly` ni `next`, y un `@sha256:`.
+- [x] Ningún puerto del stack se publica fuera de `127.0.0.1`, y ningún servicio de los dos compose usa `network_mode: host`.
+- [x] Los dos compose comparten la red `arcade-vault-red`: k6 llega a `http://web:3000` y el contenedor `e2e` a `http://influxdb:8086`.
+- [x] `docker compose --profile e2e run --rm e2e` ejecuta solo el proyecto `humo`, sin lanzar la medición.
+- [x] El proyecto `rendimiento` no graba vídeo aunque `VIDEO=on`; el humo sí lo graba.
+- [x] `perf/k6/arcade.js` no contiene `quickpizza`, `/admin`, `tempo`, `pyroscope`, `k6/browser` ni credenciales.
+- [x] Con el entorno del spec 25 en marcha, el proyecto `rendimiento` y k6 terminan, y el dashboard muestra datos de los cinco juegos en `2d`, de `culebra` en `3d` y de las cuatro páginas.
+- [x] Tras las pruebas, `scores` en el Supabase actual no tiene filas nuevas.
+- [x] `/perf` deja `specs/perf/informes/<fecha>.html`, que se abre sin red y contiene todas las secciones de "Alcance", paso 5, con todos los números dentro del HTML (legible con Grafana y el informe de Playwright ya parados).
+- [x] Un PR de subida de versiones del agente va a `qa`, nunca a `main`.
+- [x] Node es la 26.15.0 LTS en `.nvmrc`, `engines` y el `Dockerfile`; Grafana es `grafana/grafana:13.4.0`; y las imágenes derivadas de InfluxDB, k6 y Grafana no tienen CRITICAL/HIGH con arreglo en paquetes del sistema.
+- [x] La sección de versiones del informe cubre las imágenes y todas las dependencias de `package.json`, y marca cada una como estable o no y al día o no.
+- [x] La sección de vulnerabilidades muestra el resultado de Trivy (CRITICAL/HIGH con arreglo) para cada imagen, y ninguna imagen que se ejecuta (`web`, `e2e` y las tres de `perf/`, paso 12) queda BLOQUEADA. Las bases fijadas se informan aparte.
+- [x] Existen `specs/perf/<slug>/propuesta.md` para los arreglos 2D y para la vista 3D, con números del informe.
+- [x] Al empezar `/perf`, en cualquier modo, el agente borra contenedores, imágenes propias, caché de build, volúmenes, `e2e/resultados/` y `.next/`, y reconstruye con `--no-cache --pull`. Su archivo no tiene `memory:`.
+- [x] Si el 3000 está ocupado por un `next dev`, `/perf` se para con un aviso y no lo cierra.
+- [x] Al terminar `/perf`, `docker ps -a` no muestra contenedores ni `docker volume ls` volúmenes del proyecto.
+- [x] `.claude/agents/perf-tester.md` dice que el agente no escala contenedores, no escribe en el Supabase actual (solo lee), no aprueba specs, no implementa propuestas y no mergea.
 - [ ] `npx tsc --noEmit` pasa, y el PR pasa la quality gate de SonarCloud.
 
 ---
