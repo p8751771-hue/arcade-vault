@@ -1,0 +1,23 @@
+# Spec 26: las dos bases de InfluxDB 1.x del stack de medición.
+#   k6      → carga HTTP (`--out influxdb`)
+#   arcade  → FPS y Web Vitals que escribe `e2e/rendimiento.spec.ts`
+apiVersion: 1
+
+datasources:
+  - name: InfluxDB k6
+    uid: influx-k6
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    isDefault: true
+    jsonData:
+      dbName: k6
+      httpMode: GET
+  - name: InfluxDB arcade
+    uid: influx-arcade
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    jsonData:
+      dbName: arcade
+      httpMode: GET

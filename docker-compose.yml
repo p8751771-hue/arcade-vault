@@ -10,6 +10,9 @@ services:
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?falta en .env}
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:?falta en .env}
+        # Spec 26: vacío por defecto. `NEXT_PUBLIC_FPS_OVERLAY=1 docker compose
+        # build web` activa el contador `?fps=1` para medir.
+        NEXT_PUBLIC_FPS_OVERLAY: ${NEXT_PUBLIC_FPS_OVERLAY:-}
     environment:
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
@@ -40,8 +43,9 @@ services:
       context: .
       target: e2e
     profiles: ["e2e"]
+    # Sin npx: la imagen `e2e` no lleva npm (spec 26) y tiene
+    # node_modules/.bin en el PATH.
     command:
-      - npx
       - playwright
       - show-report
       - e2e/resultados/informe
@@ -53,3 +57,9 @@ services:
       - "127.0.0.1:3001:3001"
     volumes:
       - ./e2e/resultados:/app/e2e/resultados:ro
+
+# Spec 26: red con nombre para que el stack de medición (`perf/docker-compose.yml`)
+# se una a ella y k6 llegue a `http://web:3000`. Sin `network_mode: host`.
+networks:
+  default:
+    name: arcade-vault-red
