@@ -13,6 +13,8 @@ services:
         # Spec 26: vacío por defecto. `NEXT_PUBLIC_FPS_OVERLAY=1 docker compose
         # build web` activa el contador `?fps=1` para medir.
         NEXT_PUBLIC_FPS_OVERLAY: ${NEXT_PUBLIC_FPS_OVERLAY:-}
+        # Spec 29: vacío por defecto. Con "1", source maps para la cobertura.
+        E2E_COBERTURA: ${E2E_COBERTURA:-}
     environment:
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
@@ -33,6 +35,8 @@ services:
       BASE_URL: "http://web:3000"
       # Spec 27: vídeo de cada escenario (on | retain-on-failure | off).
       VIDEO: ${VIDEO:-on}
+      # Spec 29: con "1", el humo recoge la cobertura del navegador.
+      E2E_COBERTURA: ${E2E_COBERTURA:-}
     volumes:
       - ./e2e/resultados:/app/e2e/resultados
 

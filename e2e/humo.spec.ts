@@ -1,6 +1,8 @@
 // Spec 25: prueba de humo del entorno local. Solo lee: nunca abre el
 // formulario de guardar puntuación, así que no escribe en `scores`.
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+// Spec 29: `test` con la cobertura opcional del navegador (`E2E_COBERTURA=1`).
+import { expect, test } from "./cobertura";
 import { ARCADE_GAMES } from "@/lib/arcade";
 
 // Los juegos jugables salen del registro: un juego nuevo entra solo en el humo.

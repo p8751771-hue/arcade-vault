@@ -29,6 +29,9 @@ export default defineConfig({
     ["html", { outputFolder: `${RESULTADOS}/informe`, open: "never" }],
     ["json", { outputFile: `${RESULTADOS}/resultados.json` }],
   ],
+  // Spec 29: con `E2E_COBERTURA=1`, vaciar y generar la cobertura del humo.
+  globalSetup: "./e2e/cobertura-inicio.ts",
+  globalTeardown: "./e2e/cobertura-informe.ts",
   use: {
     baseURL: process.env.BASE_URL ?? "http://localhost:3000",
   },

@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   // la build de perfilado de React. Solo en la imagen de medición (la que se
   // construye con NEXT_PUBLIC_FPS_OVERLAY=1); la normal no cambia.
   reactProductionProfiling: process.env.NEXT_PUBLIC_FPS_OVERLAY === "1",
+  // Spec 29: source maps del navegador solo en la imagen del CI que mide la
+  // cobertura del humo (E2E_COBERTURA=1). La normal y producción no los sirven.
+  productionBrowserSourceMaps: process.env.E2E_COBERTURA === "1",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
