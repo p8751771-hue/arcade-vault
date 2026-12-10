@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { dibujarTodo } from "./dibujar.mjs";
 import { anotarDia, historiaVacia } from "./historia.mjs";
 import {
   leerIssues,
@@ -75,6 +76,10 @@ writeFileSync(
   join(args.salida, "historia.json"),
   `${JSON.stringify(historia, null, 2)}\n`,
 );
+
+for (const [nombre, svg] of Object.entries(dibujarTodo(datos, historia))) {
+  writeFileSync(join(args.salida, nombre), svg);
+}
 
 const fallos = Object.entries(datos)
   .filter(([, b]) => b && typeof b === "object" && b.error)
