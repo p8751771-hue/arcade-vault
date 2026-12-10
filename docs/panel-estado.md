@@ -55,12 +55,13 @@ El rendimiento no entra en `historia.json`: su historia son los JSON versionados
 
 ```bash
 source ~/.nvm/nvm.sh && nvm use >/dev/null
-GITHUB_TOKEN=$(gh auth token) node scripts/estado/main.mjs --salida estado-salida
+GITHUB_TOKEN=$(gh auth token) node scripts/estado/main.mjs
 ```
 
 - **Salida:** deja `datos.json`, `historia.json` y los SVG en `estado-salida/`, que git ignora.
-- **`--anterior <carpeta>`:** parte de una publicación anterior. Se baja con `scripts/estado/rama.sh bajar <carpeta> origin estado`.
-- **`ESTADO_SONAR_URL=http://127.0.0.1:9`:** simula que SonarCloud no responde.
+- **Carpetas fijas:** se ejecuta desde la raíz del repo y no acepta rutas como argumento (SonarCloud, spec 29). Si existe `estado-anterior/` (también ignorada), parte de esa publicación; se baja con `scripts/estado/rama.sh bajar estado-anterior origin estado`.
+- **`ESTADO_SIN_SONAR=1`:** simula que SonarCloud no responde.
+- **Fuentes fijas:** el repositorio, la API de GitHub y SonarCloud están escritos en el script. Solo acepta URLs de `https://api.github.com`, y llama a Playwright y a `unzip` por su ruta absoluta.
 
 Nunca ejecutes `rama.sh subir` contra `origin` a mano: esa rama solo la escribe el workflow.
 

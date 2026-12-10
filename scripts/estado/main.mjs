@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Spec 29: genera el panel de estado del README.
-//   GITHUB_TOKEN=$(gh auth token) node scripts/estado/main.mjs --salida estado-salida
-// `--anterior <dir>` (por defecto la propia salida) es donde está la última
-// publicación de la rama `estado`: de ahí salen la historia y el último dato
-// de cada bloque, que se conserva si una fuente falla.
+// Spec 29: genera el panel de estado del README, desde la raíz del repo:
+//   GITHUB_TOKEN=$(gh auth token) node scripts/estado/main.mjs
+// Lee la última publicación de la rama `estado` de `estado-anterior/` (si no
+// existe, usa la propia salida): de ahí salen la historia y el último dato de
+// cada bloque, que se conserva si una fuente falla. Escribe en `estado-salida/`.
+// Carpetas fijas y sin argumentos: el script no acepta rutas de fuera.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
 import { dibujarTodo } from "./dibujar.mjs";
 import { anotarDia, historiaVacia } from "./historia.mjs";
 import {
@@ -17,14 +17,8 @@ import {
   leerSpecs,
 } from "./recoger.mjs";
 
-const { values: args } = parseArgs({
-  options: {
-    salida: { type: "string", default: "estado-salida" },
-    anterior: { type: "string" },
-    raiz: { type: "string", default: "." },
-  },
-});
-const anterior = args.anterior ?? args.salida;
+const SALIDA = "estado-salida";
+const anterior = existsSync("estado-anterior") ? "estado-anterior" : SALIDA;
 
 function leerJson(ruta, porDefecto) {
   return existsSync(ruta) ? JSON.parse(readFileSync(ruta, "utf8")) : porDefecto;
@@ -38,7 +32,10 @@ async function bloque(nombre, leer) {
   try {
     return { leido: ahora, error: null, ...(await leer()) };
   } catch (error) {
-    const mensaje = error instanceof Error ? error.message : String(error);
+    // Una sola línea, sin saltos que pudieran falsear el registro.
+    const mensaje = String(error instanceof Error ? error.message : error)
+      .replace(/[\r\n]+/g, " ")
+      .slice(0, 200);
     console.warn(`estado: ${nombre} no se pudo leer: ${mensaje}`);
     return { ...(previo[nombre] ?? { leido: null }), error: mensaje };
   }
@@ -49,8 +46,8 @@ const datos = {
   issues: await bloque("issues", leerIssues),
   sonar: await bloque("sonar", leerSonar),
   pruebas: await bloque("pruebas", leerPruebas),
-  specs: await bloque("specs", () => leerSpecs(args.raiz)),
-  rendimiento: await bloque("rendimiento", () => leerRendimiento(args.raiz)),
+  specs: await bloque("specs", () => leerSpecs()),
+  rendimiento: await bloque("rendimiento", () => leerRendimiento()),
 };
 
 // Si el artefacto de cobertura caducó, se queda la última cobertura conocida
@@ -67,23 +64,23 @@ const historia = anotarDia(
   datos,
 );
 
-mkdirSync(args.salida, { recursive: true });
+mkdirSync(SALIDA, { recursive: true });
 writeFileSync(
-  join(args.salida, "datos.json"),
+  join(SALIDA, "datos.json"),
   `${JSON.stringify(datos, null, 2)}\n`,
 );
 writeFileSync(
-  join(args.salida, "historia.json"),
+  join(SALIDA, "historia.json"),
   `${JSON.stringify(historia, null, 2)}\n`,
 );
 
 for (const [nombre, svg] of Object.entries(dibujarTodo(datos, historia))) {
-  writeFileSync(join(args.salida, nombre), svg);
+  writeFileSync(join(SALIDA, nombre), svg);
 }
 
 const fallos = Object.entries(datos)
   .filter(([, b]) => b && typeof b === "object" && b.error)
   .map(([nombre]) => nombre);
 console.log(
-  `estado: ${args.salida}/ escrito${fallos.length ? `; sin conexión: ${fallos.join(", ")}` : ""}`,
+  `estado: ${SALIDA}/ escrito${fallos.length ? `; sin conexión: ${fallos.join(", ")}` : ""}`,
 );

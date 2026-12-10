@@ -87,7 +87,7 @@ Ninguno se ve desde la portada del repo. Dos condiciones marcan la solución:
   - series diferenciadas solo con tonos de la paleta y con relleno o trazo distintos (liso, rayado, punteado), nunca con colores neón;
   - sin `text-shadow` ni brillos, y con un `<title>` y una `<desc>` en cada SVG que resumen las cifras para lectores de pantalla.
 - **Estados degradados:** si una fuente falla, su bloque se dibuja con la última lectura y el sello «SIN CONEXIÓN · DATO DEL <fecha>». Si nunca hubo lectura, pone «SIN DATOS». El workflow solo falla si no puede escribir la rama `estado`.
-- **Documentación:** `docs/panel-estado.md` explica los datos, la precedencia de etiquetas, cómo ejecutar el script en local (`GITHUB_TOKEN=$(gh auth token) node scripts/estado/main.mjs --salida /tmp/estado`) y los límites del cron. También se actualizan `CLAUDE.md`, `.claude/agents/perf-tester.md`, `.claude/skills/perf/SKILL.md` y `docs/pruebas-performance.md`, por el JSON de `/perf`.
+- **Documentación:** `docs/panel-estado.md` explica los datos, la precedencia de etiquetas, cómo ejecutar el script en local (`GITHUB_TOKEN=$(gh auth token) node scripts/estado/main.mjs`) y los límites del cron. También se actualizan `CLAUDE.md`, `.claude/agents/perf-tester.md`, `.claude/skills/perf/SKILL.md` y `docs/pruebas-performance.md`, por el JSON de `/perf`.
 
 **Fuera:**
 
@@ -172,7 +172,7 @@ Ninguno se ve desde la portada del repo. Dos condiciones marcan la solución:
    - **Prueba en local:** `E2E_COBERTURA=1 docker compose --profile e2e build web e2e` y el humo dejan `e2e/resultados/cobertura/resumen.json`, con archivos de `components/` y `lib/` mapeados a su fuente. Sin la variable, el humo pasa igual y no deja cobertura.
 3. **Cobertura en CI.** `e2e.yml` construye con `E2E_COBERTURA=1` y sube el artefacto `e2e-cobertura` (90 días). **Prueba:** el PR de este spec a `qa` muestra el artefacto con `resumen.json`, y el humo sigue verde.
 4. **Script del panel: recogida e historia.**
-   - `scripts/estado/recoger.mjs`, `historia.mjs` y `main.mjs` con `--salida <dir>` (por defecto `./estado-salida/`, que se añade a `.gitignore`).
+   - `scripts/estado/recoger.mjs`, `historia.mjs` y `main.mjs` con carpetas fijas, `estado-salida/` y `estado-anterior/`, que se añaden a `.gitignore` (sin argumentos de ruta, por SonarCloud: ver Decisiones).
    - **Prueba en local con `gh auth token`:** `datos.json` tiene los cinco bloques. Con la red cortada a SonarCloud (URL falsa por variable de entorno), el bloque `sonar` lleva `error` y conserva la lectura anterior.
 5. **Script del panel: dibujo.**
    - `scripts/estado/dibujar.mjs` con los cinco SVG, la paleta del spec 04, `<title>`/`<desc>`, los sellos «SIN CONEXIÓN» / «SIN DATOS» y la marca «CAMBIO DE MEDICIÓN».
@@ -226,6 +226,13 @@ Ninguno se ve desde la portada del repo. Dos condiciones marcan la solución:
 - **Sí: una precedencia de etiquetas para que cada issue cuente una sola vez.** Un hallazgo de Sonar puede llevar también `bug`; cuenta como Sonar, porque tiene su propio flujo (`/scan-sonarqube`).
 - **Sí: SonarCloud sin token.** El proyecto es público y sus APIs de medidas y de insignias responden sin autenticación. Así `SONAR_TOKEN` no entra en este workflow.
 - **Sí: identidad por trama, trazo y marcador, no solo por tono.** El validador de paletas (skill `dataviz`) da, para los tonos del spec 04 (`#000000`, `#2f3b34`, `#6e8677`), FALLA de croma y de banda de luminosidad: son grises verdosos sin color, a propósito. Pasa la separación con y sin daltonismo (ΔE 25,8). Por eso cada serie lleva además trama (liso, rayado, punteado), trazo (liso, discontinuo, punteado), forma de marcador y leyenda. La tabla de datos es `datos.json`. Las imágenes del README no tienen interacción, así que no hay tooltips: las cifras van escritas en cada gráfico y en el `<desc>`.
+- **Sí (tras la quality gate del PR #143): el script no acepta rutas ni URLs de fuera.** SonarCloud marcó como riesgo de seguridad:
+  - las rutas que llegaban por argumentos (`--salida`, `--anterior`, `--raiz`);
+  - las URL del repositorio y de las API tomadas del entorno;
+  - `npx` y `unzip` buscados en el `PATH`;
+  - un mensaje de error escrito en el registro tal cual.
+
+  Ahora las carpetas son fijas (`estado-salida/`, `estado-anterior/`) y el repositorio y los servicios están escritos en el código. `github()` rechaza cualquier URL que no sea de `https://api.github.com`, Playwright y `unzip` se llaman por ruta absoluta, y el error se escribe en una sola línea. La prueba de «SIN CONEXIÓN» pasa a `ESTADO_SIN_SONAR=1`.
 - **Sí: fondo opaco en los SVG.** El README se ve con el tema claro y el oscuro de GitHub; con fondo propio, la paleta del spec 04 y el contraste del texto negro no dependen del tema.
 
 ---

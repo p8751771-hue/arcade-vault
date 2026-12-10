@@ -54,3 +54,4 @@ next-env.d.ts
 
 # Salida local del panel de estado (spec 29)
 /estado-salida/
+/estado-anterior/

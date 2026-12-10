@@ -54,12 +54,12 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Publicación anterior
-        run: scripts/estado/rama.sh bajar anterior "$REMOTO" "$RAMA"
+        run: scripts/estado/rama.sh bajar estado-anterior "$REMOTO" "$RAMA"
 
       - name: Generar el panel
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/estado/main.mjs --anterior anterior --salida salida
+        run: node scripts/estado/main.mjs
 
       - name: Publicar en la rama estado
-        run: scripts/estado/rama.sh subir salida "$REMOTO" "$RAMA"
+        run: scripts/estado/rama.sh subir estado-salida "$REMOTO" "$RAMA"

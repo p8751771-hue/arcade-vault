@@ -9,19 +9,32 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const REPO = process.env.GITHUB_REPOSITORY ?? "p8751771-hue/arcade-vault";
-const GITHUB_API = process.env.GITHUB_API_URL ?? "https://api.github.com";
-// La URL de SonarCloud se puede cambiar para probar el estado «SIN CONEXIÓN».
-const SONAR_URL = process.env.ESTADO_SONAR_URL ?? "https://sonarcloud.io";
+// Rutas absolutas: nada se busca en el PATH.
+const PLAYWRIGHT = createRequire(import.meta.url).resolve(
+  "@playwright/test/cli",
+);
+const UNZIP = "/usr/bin/unzip";
+
+// Repositorio y servicios fijos: el panel es de este proyecto.
+const REPO = "p8751771-hue/arcade-vault";
+const GITHUB_API = "https://api.github.com";
+const SONAR_URL = "https://sonarcloud.io";
+// Con `ESTADO_SIN_SONAR=1`, SonarCloud «no responde»: prueba el sello
+// «SIN CONEXIÓN» en local.
+const SIN_SONAR = process.env.ESTADO_SIN_SONAR === "1";
 const SONAR_PROYECTO = "p8751771-hue_arcade-vault";
 
 async function github(ruta, { crudo = false } = {}) {
   const token = process.env.GITHUB_TOKEN;
   if (!token) throw new Error("falta GITHUB_TOKEN");
-  const url = ruta.startsWith("http") ? ruta : `${GITHUB_API}${ruta}`;
+  // Solo la API de GitHub (las descargas de artefactos también empiezan ahí).
+  const url = new URL(ruta, GITHUB_API);
+  if (url.origin !== GITHUB_API)
+    throw new Error(`URL fuera de la API: ${url.origin}`);
   const res = await fetch(url, {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -35,6 +48,7 @@ async function github(ruta, { crudo = false } = {}) {
 }
 
 async function sonar(ruta) {
+  if (SIN_SONAR) throw new Error("SonarCloud desactivado (ESTADO_SIN_SONAR=1)");
   const res = await fetch(`${SONAR_URL}${ruta}`, {
     headers: { "User-Agent": "arcade-vault-panel-estado" },
   });
@@ -90,8 +104,8 @@ export async function leerSonar() {
 function contarPruebas(proyecto) {
   try {
     const salida = execFileSync(
-      "npx",
-      ["playwright", "test", "--list", `--project=${proyecto}`],
+      process.execPath,
+      [PLAYWRIGHT, "test", "--list", `--project=${proyecto}`],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     );
     const total = /Total: (\d+) tests?/.exec(salida);
@@ -141,7 +155,7 @@ async function coberturaDe(base, ejecuciones) {
   try {
     writeFileSync(join(carpeta, "c.zip"), zip);
     const resumen = JSON.parse(
-      execFileSync("unzip", ["-p", join(carpeta, "c.zip"), "resumen.json"], {
+      execFileSync(UNZIP, ["-p", join(carpeta, "c.zip"), "resumen.json"], {
         encoding: "utf8",
       }),
     );
@@ -174,14 +188,14 @@ export async function leerPruebas() {
 
 const ESTADOS = ["Implementado", "Aprobado", "Borrador"];
 
-export function leerSpecs(raiz = ".") {
+export function leerSpecs() {
   const cuenta = { Implementado: 0, Aprobado: 0, Borrador: 0, otros: 0 };
   const pendientes = [];
-  const archivos = readdirSync(join(raiz, "specs"))
+  const archivos = readdirSync("specs")
     .filter((f) => /^\d{2}-.+\.md$/.test(f))
     .sort();
   for (const archivo of archivos) {
-    const texto = readFileSync(join(raiz, "specs", archivo), "utf8");
+    const texto = readFileSync(join("specs", archivo), "utf8");
     const estado = /^> \*\*Estado:\*\*\s*([^\s.(]+)/m.exec(texto)?.[1] ?? "";
     cuenta[ESTADOS.includes(estado) ? estado : "otros"]++;
     if (estado !== "Implementado")
@@ -190,8 +204,8 @@ export function leerSpecs(raiz = ".") {
   return { ...cuenta, pendientes };
 }
 
-export function leerRendimiento(raiz = ".") {
-  const carpeta = join(raiz, "specs/perf/informes");
+export function leerRendimiento() {
+  const carpeta = "specs/perf/informes";
   const informes = readdirSync(carpeta)
     .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
     .sort()
