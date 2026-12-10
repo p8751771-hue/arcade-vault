@@ -15,13 +15,6 @@ import {
 } from "./cruce-datos";
 import type { GameFactory, KeyCode } from "./engine";
 import { crearPuntosTexto } from "./puntos-texto";
-import {
-  contextoDe,
-  crearLienzo,
-  dibujarSpriteListo,
-  type Contexto2D,
-  type Lienzo,
-} from "./sprites";
 
 // Paleta del lienzo (spec 04).
 const SCREEN = "#6e8677";
@@ -126,8 +119,17 @@ function dibujarSprite(
   py: number,
   k: number,
 ) {
-  // Spec 28: precalculado, un `drawImage` por sprite (lib/arcade/sprites.ts).
-  dibujarSpriteListo(ctx, filas, COLORES, Math.round(px), Math.round(py), k);
+  const ox = Math.round(px);
+  const oy = Math.round(py);
+  for (let j = 0; j < filas.length; j++) {
+    const row = filas[j];
+    for (let i = 0; i < row.length; i++) {
+      const color = COLORES[row[i]];
+      if (!color) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(ox + i * k, oy + j * k, k, k);
+    }
+  }
 }
 
 /** Erizo de 12 × 11 a escala `k`, centrado en `cx`, con su borde de arriba en `top`. */
@@ -163,10 +165,7 @@ function texto(
   contorno: number,
   align: CanvasTextAlign,
 ) {
-  // Spec 28: el contorno sigue dibujándose directo. En caché (canvas aparte
-  // + `drawImage`) los bordes suavizados cambiaban algún byte (spec 28,
-  // Decisiones).
-  fijarFuente(ctx, `${px}px ${font}`);
+  fijarFuente(ctx, `${px}px ${font}`); // spec 28
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
   if (contorno > 0) {
@@ -179,11 +178,22 @@ function texto(
   ctx.fillText(s, x, y);
 }
 
-/** Lo fijo de las zonas: bandas del HUD, hierba y carretera. */
-function pintarZonasFijas(ctx: Contexto2D, W: number) {
+/** Río con rayitas que se mueven, hierba, carretera y bandas del HUD. */
+function dibujarZonas(ctx: CanvasRenderingContext2D, W: number, reloj: number) {
   ctx.fillStyle = LINE;
   ctx.fillRect(0, 30, W, 2); // banda 0
   ctx.fillRect(0, 448, W, 2); // banda 14
+
+  // Río: rayitas de 14 × 2 cada 96 px, a 12 px/s en el sentido del carril.
+  for (const c of CARRILES) {
+    if (!esRio(c.fila)) continue;
+    const y0 = c.fila * CELDA;
+    const off = mod(c.dir * 12 * reloj, 96);
+    for (let x = off - 96; x < W; x += 96) {
+      ctx.fillRect(Math.round(x), y0 + 7, 14, 2);
+      ctx.fillRect(Math.round(x + 48), y0 + 23, 14, 2);
+    }
+  }
 
   // Mediana y salida: hierba.
   for (const f of [7, FILA_SALIDA]) {
@@ -200,45 +210,6 @@ function pintarZonasFijas(ctx: Contexto2D, W: number) {
   ctx.fillStyle = INK;
   ctx.fillRect(0, 256, W, 2);
   ctx.fillRect(0, 414, W, 2);
-}
-
-// Spec 28: lo fijo de las zonas (unas 180 llamadas de canvas) se pinta una vez
-// por ancho y se copia con un `drawImage`, como los sprites. No se solapa con
-// las rayitas del río, así que el orden no cambia el resultado.
-const zonasListas = new Map<number, Lienzo>();
-
-function zonasFijasListas(W: number): Lienzo | null {
-  const hecho = zonasListas.get(W);
-  if (hecho) return hecho;
-  const lienzo = crearLienzo(W, 480);
-  const ctx = contextoDe(lienzo);
-  if (!ctx) return null;
-  pintarZonasFijas(ctx, W);
-  zonasListas.set(W, lienzo);
-  return lienzo;
-}
-
-/** Río con rayitas que se mueven, hierba, carretera y bandas del HUD. */
-function dibujarZonas(ctx: CanvasRenderingContext2D, W: number, reloj: number) {
-  const fijas = zonasFijasListas(W);
-  if (fijas) {
-    if (ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(fijas, 0, 0);
-  } else {
-    pintarZonasFijas(ctx, W);
-  }
-
-  // Río: rayitas de 14 × 2 cada 96 px, a 12 px/s en el sentido del carril.
-  ctx.fillStyle = LINE;
-  for (const c of CARRILES) {
-    if (!esRio(c.fila)) continue;
-    const y0 = c.fila * CELDA;
-    const off = mod(c.dir * 12 * reloj, 96);
-    for (let x = off - 96; x < W; x += 96) {
-      ctx.fillRect(Math.round(x), y0 + 7, 14, 2);
-      ctx.fillRect(Math.round(x + 48), y0 + 23, 14, 2);
-    }
-  }
 }
 
 /** Muro de la fila 1 con sus juntas y los 5 refugios (el erizo en los llenos). */

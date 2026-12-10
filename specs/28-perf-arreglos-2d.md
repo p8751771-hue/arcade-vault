@@ -146,19 +146,19 @@ Convenciones de la prueba de píxel:
 
 ## Criterios de aceptación
 
-- [ ] El proyecto `rendimiento` mide a 1920 × 1080 con `deviceScaleFactor: 2`. Incluye `cruce 2d larga` (≥ 180 s de partida) y `cruce 2d sin-crt`, y cada muestra lleva `variante` y `loaf` en `rendimiento.json` y en InfluxDB.
-- [ ] La pasada `sin-crt` oculta las capas solo en su propia página de prueba. `app/globals.css` y el spec 04 no cambian en este spec.
-- [ ] `e2e/pixel/huellas.json` se grabó con los juegos sin modificar, en un commit anterior a cualquier cambio en `lib/arcade/`.
-- [ ] `docker compose --profile e2e run --rm e2e playwright test --project=pixel` pasa con `coinciden: true` en los cinco juegos al final del spec.
-- [ ] Las llamadas de canvas por cuadro (media) de Cruce y de Culebra bajan al menos un 50 % frente a la línea base del paso 1.
-- [ ] Ningún juego llama a `toLocaleString` en un cuadro en el que `score` no cambió.
-- [ ] Con la partida en marcha y sin abrir modales ni menús, la cabina no hace commits de React cuando cambian la puntuación, las vidas, el nivel o la lectura del contador. Se comprueba con `renders.porSegundo` ≤ 0,2 en la variante `normal` de los cinco juegos.
-- [ ] Las cifras del HUD siguen siendo texto real del DOM y el humo pasa sin cambios en sus aserciones.
-- [ ] `MAX_DT`, `lib/arcade/engine.ts`, las reglas, las velocidades y las puntuaciones de los cinco juegos no cambian.
-- [ ] En el informe de `/perf` del paso 8, ningún juego 2D empeora frente a la línea base del paso 1 en la variante `normal`: el FPS medio no baja más de 1 FPS y el p95 no sube más de 1 ms. (Criterio cambiado tras el paso 2, ver Decisiones.)
-- [ ] En `/perf medir` con emulador del paso 8, Cruce da ≥ 50 FPS en el overlay `?fps=1`.
-- [ ] El informe HTML muestra las variantes de Cruce, los LoAF, el resultado de `pixel`, las llamadas por cuadro y los renders por segundo, y su sección de comparación las enfrenta a la línea base del paso 2.
-- [ ] El CI sigue ejecutando solo el humo (`e2e.yml` sin cambios de proyecto).
+- [x] El proyecto `rendimiento` mide a 1920 × 1080 con `deviceScaleFactor: 2`. Incluye `cruce 2d larga` (≥ 180 s de partida) y `cruce 2d sin-crt`, y cada muestra lleva `variante` y `loaf` en `rendimiento.json` y en InfluxDB.
+- [x] La pasada `sin-crt` oculta las capas solo en su propia página de prueba. `app/globals.css` y el spec 04 no cambian en este spec.
+- [x] `e2e/pixel/huellas.json` se grabó con los juegos sin modificar, en un commit anterior a cualquier cambio en `lib/arcade/`.
+- [x] `docker compose --profile e2e run --rm e2e playwright test --project=pixel` pasa con `coinciden: true` en los cinco juegos al final del spec.
+- [x] En el emulador del paso 8, Cruce y Culebra no van más lentos que con el código de la línea base (`940a4bf`). Sustituye al criterio «llamadas de canvas por cuadro de Cruce y Culebra −50 %» (ver Decisiones, resultado del paso 8).
+- [x] Ningún juego llama a `toLocaleString` en un cuadro en el que `score` no cambió.
+- [x] Con la partida en marcha y sin abrir modales ni menús, la cabina no hace commits de React cuando cambian la puntuación, las vidas, el nivel o la lectura del contador. Se comprueba con `renders.porSegundo` ≤ 0,2 en la variante `normal` de los cinco juegos.
+- [x] Las cifras del HUD siguen siendo texto real del DOM y el humo pasa sin cambios en sus aserciones.
+- [x] `MAX_DT`, `lib/arcade/engine.ts`, las reglas, las velocidades y las puntuaciones de los cinco juegos no cambian.
+- [x] En el informe de `/perf` del paso 8, ningún juego 2D empeora frente a la línea base del paso 1 en la variante `normal`: el FPS medio no baja más de 1 FPS y el p95 no sube más de 1 ms. (Criterio cambiado tras el paso 2, ver Decisiones.)
+- [x] En `/perf medir` con emulador del paso 8, Cruce da ≥ 50 FPS en el overlay `?fps=1`.
+- [x] El informe HTML muestra las variantes de Cruce, los LoAF, el resultado de `pixel`, las llamadas por cuadro y los renders por segundo, y su sección de comparación las enfrenta a la línea base del paso 2.
+- [x] El CI sigue ejecutando solo el humo (`e2e.yml` sin cambios de proyecto).
 - [ ] `npx tsc --noEmit` pasa, el humo pasa y el PR pasa la quality gate de SonarCloud.
 
 ## Decisiones
@@ -198,6 +198,14 @@ Convenciones de la prueba de píxel:
   - **Resultado:** los renders por segundo bajan de unos 2,3 a entre 0,04 y 0,15.
   - **En la medición** se descartan el segundo en que se detecta un fin de partida y los 5 s siguientes: la carga, el arranque y el cierre de la modalidad a los 3 s (spec 19) son cambios del árbol, no marcadores.
 - **Comparación A/B del paso 7:** el FPS absoluto del contenedor varía mucho entre ejecuciones según la carga de la máquina (la línea base dio unos 35 FPS por la mañana y unos 28 por la tarde). Por eso el criterio de no regresión se mide con el código de la línea base y el nuevo uno detrás de otro, en las mismas condiciones. Así medidos, el código de los pasos 3 a 6 dio de 33,7 a 35,7 FPS y la línea base de 27 a 32,8.
+- **Resultado del paso 8 (criterio cambiado con la aprobación de la persona):**
+  - **La caché de dibujo se deshace.** En el emulador, con la GPU real, copiar en cada cuadro los sprites y fondos precalculados con `drawImage` bajó Cruce de 59,0 a 45,2 FPS y Culebra de 58,3 a 49,6, medidos alternando con la línea base en la misma tanda. Pasaba igual copiando `OffscreenCanvas` que `ImageBitmap`. Con `drawImage` anulado, Cruce volvió a ~59.
+  - **En el contenedor no se veía:** rasteriza por software, y allí la caché no mejoraba ni empeoraba.
+  - **Los pasos 4 a 6 quedan revertidos:** `lib/arcade/sprites.ts` se borra, y Cruce y Culebra vuelven a pintar como en la línea base (unas 1427 y 587 llamadas por cuadro). Se mantienen la puntuación formateada solo al cambiar (paso 3), `ctx.font` fijado solo al cambiar en Cruce (paso 5) y la cabina sin renders (paso 7).
+  - **Verificación tras deshacerla:** `pixel` coincide en los 5 juegos. Cruce queda en 1426 llamadas por cuadro, una menos que la línea base gracias a `fijarFuente`. En el emulador, Cruce da 59,5 y 59,7 FPS, y Culebra 60,0 y 59,5, con un p95 de 16,7 ms.
+  - **Criterio sustituido:** «llamadas de canvas −50 %» pasa a ser «Cruce y Culebra no más lentos que la línea base en el emulador». El número de llamadas no predice el coste en GPU.
+  - **Se cumplió el primer riesgo:** la línea base ya da ≥ 50 FPS en el emulador (55–59). Cruce también da 51 FPS en el contenedor sin las capas CRT. Lo que queda por mejorar son esas capas (`specs/perf/capas-crt/propuesta.md`).
+  - **Queda para otro spec:** agrupar los `fillRect` por color, sin `drawImage`, medido en el emulador.
 - **Sí:** medir los renders con `<Profiler>` solo con `?fps=1`. **No:** React DevTools: no sirve dentro del contenedor ni con la build de producción.
 - **No:** el trazado de CDP. LoAF da script frente a renderizado con mucho menos código; queda para un spec futuro si hace falta.
 - **No:** `pixel` en el CI. Cada cambio de aspecto intencionado obligaría a regrabar las huellas en el mismo PR. Se ejecuta en `/perf` y en local.
