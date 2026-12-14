@@ -17,6 +17,7 @@ Gráficos generados cada hora y en cada merge por [`estado.yml`](https://github.
 ![Pruebas y CI: cobertura del humo, escenarios y último PR a qa y a main](https://raw.githubusercontent.com/p8751771-hue/arcade-vault/estado/pruebas.svg)
 ![Estado del proyecto: specs por estado](https://raw.githubusercontent.com/p8751771-hue/arcade-vault/estado/specs.svg)
 ![Rendimiento: FPS por juego y HTTP p95 de cada /perf](https://raw.githubusercontent.com/p8751771-hue/arcade-vault/estado/rendimiento.svg)
+![Errores de rendimiento por juego: cuadros largos, LoAF, peor segundo y errores del último /perf](https://raw.githubusercontent.com/p8751771-hue/arcade-vault/estado/errores.svg)
 
 ## Usa Spec Driven Design
 

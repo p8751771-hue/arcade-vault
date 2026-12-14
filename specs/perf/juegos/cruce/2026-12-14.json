@@ -1,0 +1,76 @@
+{
+  "juego": "cruce",
+  "fecha": "2026-12-14",
+  "commit": "4fe2aaa",
+  "medicion": { "viewport": "1920x1080", "dpr": 2, "cpu": 4 },
+  "pixel": {
+    "coinciden": true,
+    "distintos": [],
+    "llamadasPorCuadro": { "media": 1426.0, "max": 1476 }
+  },
+  "variantes": {
+    "normal": {
+      "fps": 40.3,
+      "p95": 33.4,
+      "cuadrosLargos": 4,
+      "peorSegundo": 33.8,
+      "loaf": { "cuenta": 7, "ms": 413 },
+      "renders": 0.04
+    },
+    "larga": {
+      "fps": 39.9,
+      "p95": 33.4,
+      "cuadrosLargos": 29,
+      "peorSegundo": 31.5,
+      "loaf": { "cuenta": 24, "ms": 1326 },
+      "renders": 0.02
+    },
+    "sin-crt": {
+      "fps": 57.6,
+      "p95": 16.8,
+      "cuadrosLargos": 2,
+      "peorSegundo": 50.0,
+      "loaf": { "cuenta": 2, "ms": 108 },
+      "renders": 0.04
+    }
+  },
+  "vitals": { "lcp": 1772, "cls": 0.011 },
+  "errores": [
+    {
+      "momento": "2026-12-14T06:52:28Z",
+      "tipo": "cuadro-largo",
+      "detalle": "4 cuadros de más de 50 ms en la variante normal (2d); el primero a las 06:52:28, los demás a las 06:52:30 y 06:52:36"
+    },
+    {
+      "momento": "2026-12-14T06:52:43Z",
+      "tipo": "cuadro-largo",
+      "detalle": "29 cuadros de más de 50 ms en la variante larga (2d, 3 min), repartidos por toda la partida (06:52:43–06:55:37), sin un tramo que se concentre"
+    },
+    {
+      "momento": "2026-12-14T06:56:05Z",
+      "tipo": "cuadro-largo",
+      "detalle": "2 cuadros de más de 50 ms en la variante sin-crt (2d), a las 06:56:05 y 06:56:08"
+    },
+    {
+      "momento": "2026-12-14T06:52:04Z",
+      "tipo": "loaf",
+      "detalle": "LoAF de 413 ms en total (7 entradas) en la variante normal (2d)"
+    },
+    {
+      "momento": "2026-12-14T06:52:38Z",
+      "tipo": "loaf",
+      "detalle": "LoAF de 1326 ms en total (24 entradas) en la variante larga (2d)"
+    },
+    {
+      "momento": "2026-12-14T06:52:04Z",
+      "tipo": "umbral",
+      "detalle": "2D normal: FPS medio 40.3 (< 58) y p95 33.4 ms (> 20); sin capas CRT sube a 57.6 FPS y p95 16.8 ms"
+    },
+    {
+      "momento": "2026-12-14T06:55:42Z",
+      "tipo": "umbral",
+      "detalle": "LCP de 2732 ms (≥ 2500) en la variante sin-crt (2d); en normal fue 1772 y en larga 1652"
+    }
+  ],
+  "turno": { "esperaMs": 27, "candadoRoto": false }
+}

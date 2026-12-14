@@ -1,6 +1,6 @@
 # Panel de estado del README (spec 29)
 
-El README muestra al principio el estado del proyecto: insignias en vivo de SonarCloud y cinco gráficos SVG que dibuja `.github/workflows/estado.yml`.
+El README muestra al principio el estado del proyecto: insignias en vivo de SonarCloud y seis gráficos SVG que dibuja `.github/workflows/estado.yml`.
 
 ## Cómo funciona
 
@@ -13,15 +13,16 @@ El README muestra al principio el estado del proyecto: insignias en vivo de Sona
 
 > **`estado` es una rama generada:** no la protejas ni commitees en ella. El siguiente workflow la sobrescribe, y si está protegida el workflow falla.
 
-## Los cinco bloques
+## Los seis bloques
 
-| SVG | Datos | Fuente |
-| --- | --- | --- |
-| `issues.svg` | Issues abiertos por tipo y evolución de 180 días | API de GitHub (los PR no cuentan) |
-| `sonar.svg` | Quality gate de `main`, bugs, vulnerabilidades, code smells, hotspots, % de duplicación y evolución | API pública de SonarCloud, sin token |
-| `pruebas.svg` | Cobertura del humo (líneas, funciones, ramas) de `main` y `qa`, escenarios del humo, juegos en `pixel` y checks del último PR a `qa` y a `main` | Artefacto `e2e-cobertura`, `playwright test --list` y checks del PR |
-| `specs.svg` | Specs por estado y lista de los no implementados | Línea `> **Estado:**` de `specs/NN-*.md` en `main` |
-| `rendimiento.svg` | FPS 2D por juego en el contenedor, FPS en el emulador y HTTP p95 de cada `/perf` | `specs/perf/informes/<fecha>.json` |
+| SVG               | Datos                                                                                                                                                                        | Fuente                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `issues.svg`      | Issues abiertos por tipo y evolución de 180 días                                                                                                                             | API de GitHub (los PR no cuentan)                                   |
+| `sonar.svg`       | Quality gate de `main`, bugs, vulnerabilidades, code smells, hotspots, % de duplicación y evolución                                                                          | API pública de SonarCloud, sin token                                |
+| `pruebas.svg`     | Cobertura del humo (líneas, funciones, ramas) de `main` y `qa`, escenarios del humo, juegos en `pixel` y checks del último PR a `qa` y a `main`                              | Artefacto `e2e-cobertura`, `playwright test --list` y checks del PR |
+| `specs.svg`       | Specs por estado y lista de los no implementados                                                                                                                             | Línea `> **Estado:**` de `specs/NN-*.md` en `main`                  |
+| `rendimiento.svg` | FPS 2D por juego en el contenedor, FPS en el emulador y HTTP p95 de cada `/perf`                                                                                             | `specs/perf/informes/<fecha>.json`                                  |
+| `errores.svg`     | Spec 30: por juego, del último `/perf`, cuadros largos y LoAF (suma de sus variantes), peor segundo (solo 2D) y número de errores; evolución de los cuadros largos por fecha | `specs/perf/juegos/<id>/<fecha>.json`                               |
 
 **Tipo de cada issue:** cuenta una sola vez, por este orden de precedencia:
 
@@ -45,7 +46,7 @@ La rama `estado` guarda tres cosas:
 
 - `datos.json`: la última lectura de cada bloque, con su hora (`leido`) y su `error`.
 - `historia.json`: un punto por día (UTC), los últimos 180 días. Cada ejecución sobrescribe el de su día.
-- Los cinco SVG.
+- Los seis SVG.
 
 El rendimiento no entra en `historia.json`: su historia son los JSON versionados en `specs/perf/informes/`, que escribe `@perf-tester` en cada `/perf`.
 
@@ -69,5 +70,5 @@ Nunca ejecutes `rama.sh subir` contra `origin` a mano: esa rama solo la escribe 
 
 - GitHub solo ejecuta `schedule` y `workflow_dispatch` desde la rama por defecto (`main`).
 - En horas de mucha carga las ejecuciones programadas se retrasan, a veces varios minutos.
-- **En un repo público, GitHub desactiva el cron tras 60 días sin actividad.** Para reactivarlo: *Actions → estado → Enable workflow*, o `gh workflow enable estado.yml`. Mientras esté desactivado, el README muestra el último dato, y la fecha del pie de cada gráfico lo delata.
+- **En un repo público, GitHub desactiva el cron tras 60 días sin actividad.** Para reactivarlo: _Actions → estado → Enable workflow_, o `gh workflow enable estado.yml`. Mientras esté desactivado, el README muestra el último dato, y la fecha del pie de cada gráfico lo delata.
 - GitHub sirve las imágenes del README a través de su proxy, y `raw.githubusercontent.com` las cachea 5 minutos (`max-age=300`). Un cambio puede tardar unos minutos en verse.

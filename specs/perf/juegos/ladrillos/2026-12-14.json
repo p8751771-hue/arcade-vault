@@ -1,0 +1,40 @@
+{
+  "juego": "ladrillos",
+  "fecha": "2026-12-14",
+  "commit": "4fe2aaa",
+  "medicion": { "viewport": "1920x1080", "dpr": 2, "cpu": 4 },
+  "pixel": {
+    "coinciden": true,
+    "distintos": [],
+    "llamadasPorCuadro": { "media": 130.0, "max": 140 }
+  },
+  "variantes": {
+    "normal": {
+      "fps": 35.6,
+      "p95": 33.4,
+      "cuadrosLargos": 16,
+      "peorSegundo": 27.8,
+      "loaf": { "cuenta": 22, "ms": 1248 },
+      "renders": 0.06
+    }
+  },
+  "vitals": { "lcp": 1728, "cls": 0.011 },
+  "errores": [
+    {
+      "momento": "2026-12-14T07:00:07Z",
+      "tipo": "cuadro-largo",
+      "detalle": "16 cuadros > 50 ms en 2d normal, repartidos entre 07:00:04Z y 07:00:30Z (peor segundo 27,8 FPS con 3)"
+    },
+    {
+      "momento": "2026-12-14T06:59:57Z",
+      "tipo": "loaf",
+      "detalle": "2d normal: 22 LoAF, 1248 ms en total (> 200 ms)"
+    },
+    {
+      "momento": "2026-12-14T06:59:57Z",
+      "tipo": "umbral",
+      "detalle": "2d normal: FPS medio 35,6 < 58 y p95 33,4 ms > 20 ms (igual que la línea base del spec 28, 34,7 FPS; la causa son las capas CRT, no el juego)"
+    }
+  ],
+  "turno": { "esperaMs": 474036, "candadoRoto": false }
+}

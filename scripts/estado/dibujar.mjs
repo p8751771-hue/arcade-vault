@@ -558,7 +558,81 @@ ${ultimo ? texto(20, 306, `ÚLTIMO /perf ${fecha(`${ultimo.fecha}T00:00:00Z`, { 
   });
 }
 
-/** Los cinco SVG, por nombre de archivo. */
+/**
+ * Spec 30: errores de rendimiento por juego, del último registro de cada
+ * `@perf-juego`, y la evolución de los cuadros largos por fecha.
+ */
+export function svgErrores(datos) {
+  const b = datos.errores ?? { leido: null };
+  const juegos = Object.keys(b.juegos ?? {});
+  const evolucion = b.evolucion ?? [];
+  const cols = [
+    { x: 20, rotulo: "JUEGO" },
+    { x: 150, rotulo: "C. LARGOS" },
+    { x: 240, rotulo: "LOAF MS" },
+    { x: 320, rotulo: "PEOR SEG." },
+    { x: 410, rotulo: "ERRORES" },
+  ];
+  const filas = juegos
+    .map((id, i) => {
+      const j = b.juegos[id];
+      const y = 112 + i * 28;
+      const fondo =
+        i % 2 === 0
+          ? `<rect x="16" y="${y - 18}" width="460" height="26" fill="${POZO}"/>`
+          : "";
+      const peor = j.peorSegundo === null ? "—" : `${num(j.peorSegundo)} FPS`;
+      return `${fondo}
+${texto(cols[0].x, y, id.toUpperCase(), { tam: 13, peso: "bold" })}
+${texto(cols[1].x, y, num(j.cuadrosLargos, 0), { tam: 13 })}
+${texto(cols[2].x, y, num(j.loafMs, 0), { tam: 13 })}
+${texto(cols[3].x, y, peor, { tam: 13 })}
+${texto(cols[4].x, y, num(j.errores, 0), { tam: 13, peso: "bold" })}`;
+    })
+    .join("\n");
+  const cabecera = cols
+    .map((c) => texto(c.x, 84, c.rotulo, { tam: 11, color: TINTA_2 }))
+    .join("\n");
+  const n = evolucion.length;
+  const cuerpo = `${texto(20, 64, "ÚLTIMO /perf POR JUEGO", { tam: 13, peso: "bold" })}
+${cabecera}
+${filas}
+${texto(500, 64, "CUADROS LARGOS (> 50 MS)", { tam: 13, peso: "bold" })}
+${lineas({
+  x: 490,
+  y: 84,
+  ancho: 330,
+  alto: 140,
+  n,
+  etiquetasX: evolucion.map(
+    (e) => `${e.fecha.slice(8, 10)}/${e.fecha.slice(5, 7)}`,
+  ),
+  series: juegos.map((id) => ({
+    nombre: id.toUpperCase(),
+    puntos: evolucion.map((e, i) => ({ i, v: e.juegos[id] ?? null })),
+  })),
+})}
+${texto(20, 256, "C. LARGOS Y LOAF: SUMA DE TODAS LAS VARIANTES.", { tam: 11, color: TINTA_2 })}
+${texto(20, 272, "PEOR SEG.: SOLO VARIANTES 2D (EL 3D VA SIN GPU).", { tam: 11, color: TINTA_2 })}`;
+  const resumen = juegos.length
+    ? `Errores de rendimiento del último /perf por juego: ${juegos
+        .map((id) => {
+          const j = b.juegos[id];
+          return `${id} (${j.fecha}) ${j.cuadrosLargos} cuadros largos, LoAF ${j.loafMs} ms, peor segundo ${j.peorSegundo === null ? "sin dato" : `${num(j.peorSegundo)} FPS`}, ${j.errores} errores`;
+        })
+        .join("; ")}.`
+    : "Sin registros de rendimiento por juego.";
+  return panel({
+    titulo: "Errores de rendimiento por juego",
+    alto: 330,
+    bloque: juegos.length ? b : { leido: null },
+    cuerpo,
+    pie: `REGISTROS EN specs/perf/juegos/ · ${pieActualizado(datos)}`,
+    resumen,
+  });
+}
+
+/** Los SVG del panel, por nombre de archivo. */
 export function dibujarTodo(datos, historia) {
   return {
     "issues.svg": svgIssues(datos, historia),
@@ -566,5 +640,6 @@ export function dibujarTodo(datos, historia) {
     "pruebas.svg": svgPruebas(datos, historia),
     "specs.svg": svgSpecs(datos),
     "rendimiento.svg": svgRendimiento(datos),
+    "errores.svg": svgErrores(datos),
   };
 }
