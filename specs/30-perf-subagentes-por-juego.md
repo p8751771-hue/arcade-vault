@@ -170,8 +170,9 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
 - **Sí: registros por juego versionados en `specs/perf/juegos/<id>/`,** igual que los informes. El panel los lee de `main` y el spec B escribirá al lado sus partidas.
 - **Sí: el emulador también pasa por el turno,** porque hay un solo dispositivo. Lo arranca `preparar` y lo cierra `cerrar`; los subagentes solo lo usan.
 - **Sí (al implementar): `--grep` con espacio delante, no con `^`.** Playwright compara el patrón con «proyecto, archivo y título», así que `"^cruce"` no encuentra nada. `" <id>: "` elige la prueba de píxel de un juego y `" <id> (2d|3d)"` todas sus pruebas de rendimiento (comprobado con `--list`).
+- **Sí (al implementar): cada `@perf-juego` usa `--output e2e/resultados/artefactos/<id>`.** En la primera ejecución con el reparto, Culebra perdió su `error-context.md`: Playwright vacía la carpeta de salida al empezar, y la ejecución del juego siguiente borró la suya.
 - **Sí (al implementar): el peor segundo y el momento de los cuadros largos salen de InfluxDB** (medida `frame`, una muestra por segundo), porque `rendimiento.json` solo trae el resumen y las pruebas no cambian. Los errores `consola` son lo que la prueba deja en `stderr` del informe JSON de Playwright.
-- **Sí (al implementar): en esta sesión, `@perf-juego` se lanza como agente general que sigue `.claude/agents/perf-juego.md`,** porque Claude Code carga los tipos de agente al empezar la sesión. En sesiones nuevas `/perf` usa `subagent_type: "perf-juego"`.
+- **Sí (al implementar): si el tipo `perf-juego` aún no está cargado en la sesión, `/perf` lanza un agente general que lee y sigue `.claude/agents/perf-juego.md`.** Pasó en la sesión de implementación, justo después de crear el archivo; Claude Code lo cargó minutos después. Lo normal es `subagent_type: "perf-juego"`.
 
 ---
 

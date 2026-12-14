@@ -53,15 +53,15 @@ scripts/perf/turno.sh soltar <id>
 ### 1. Píxel (con el turno)
 
 ```bash
-docker compose --profile e2e run --rm e2e playwright test --project=pixel --grep " <id>: "
+docker compose --profile e2e run --rm e2e playwright test --project=pixel --grep " <id>: " --output e2e/resultados/artefactos/<id>
 ```
 
-Playwright filtra con `--grep` contra «proyecto, archivo y título», así que el patrón empieza con un espacio y no con `^`. Lee `e2e/resultados/pixel.json` → `<id>`: `coinciden`, `distintos` y `llamadasPorCuadro` (`media`, `max`). Ese archivo lo comparten todos, pero cada prueba solo reescribe la entrada de su juego.
+`--output` deja los artefactos de tus pruebas (capturas, `error-context.md`) en tu propia carpeta: Playwright vacía la carpeta de salida al empezar cada ejecución, y con la compartida la del juego siguiente borraría la tuya. Playwright filtra con `--grep` contra «proyecto, archivo y título», así que el patrón empieza con un espacio y no con `^`. Lee `e2e/resultados/pixel.json` → `<id>`: `coinciden`, `distintos` y `llamadasPorCuadro` (`media`, `max`). Ese archivo lo comparten todos, pero cada prueba solo reescribe la entrada de su juego.
 
 ### 2. Rendimiento (con el turno)
 
 ```bash
-docker compose --profile e2e run --rm e2e playwright test --project=rendimiento --grep " <id> (2d|3d)"
+docker compose --profile e2e run --rm e2e playwright test --project=rendimiento --grep " <id> (2d|3d)" --output e2e/resultados/artefactos/<id>
 ```
 
 Ese patrón coge todas las pruebas de tu juego: la variante `normal`; en Cruce, además `larga` (3 min) y `sin-crt`; y la `3d` si tu juego tiene vista 3D. Tarda de 1 a 5 min. Lee `e2e/resultados/rendimiento.json` → las `muestras` con `juego === "<id>"`: por `vista` y `variante`, `fpsMedio`, `frameP95Ms`, `cuadrosLargos`, `loaf` (`cuenta`, `msTotal`), `renders.porSegundo`, `lcpMs` y `cls`.

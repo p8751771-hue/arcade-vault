@@ -10,9 +10,40 @@ Spec 26. Cómo medir el rendimiento de Arcade Vault: FPS de los juegos, Web Vita
 | `/perf versiones` | Solo versiones estables y vulnerabilidades, con su informe                              |
 | `/perf medir`     | Solo la medición (humo, FPS, HTTP), el informe y las propuestas                         |
 
+Desde el spec 30, `/perf` reparte el trabajo en los modos `completo` y `medir`:
+
+1. **`@perf-tester`, fase `preparar`:** limpieza, entorno, versiones, Trivy y humo (y el emulador, si lo pediste).
+2. **Un `@perf-juego` por juego de `ARCADE_GAMES`, todos a la vez:** cada uno pasa el píxel, los FPS (con su vista 3D, si la tiene) y el emulador de **su** juego, y escribe su registro.
+3. **El mismo `@perf-tester`, fase `cerrar`:** k6, el informe con los registros, las propuestas generales y la limpieza.
+
+Los `@perf-juego` trabajan en paralelo, pero **miden de uno en uno**: todo lo que mide pasa por la cola `scripts/perf/turno.sh`, con un solo turno. Si midieran a la vez compartirían la CPU y el contenedor `web`, y los FPS no se podrían comparar con la línea base. El modo `versiones` no lanza subagentes.
+
 El agente `@perf-tester` siempre empieza borrando contenedores, imágenes propias, caché de build, volúmenes, `e2e/resultados/` y `.next/`, y siempre termina sin dejar nada en Docker. Si el puerto 3000 lo ocupa un `next dev`, se para y avisa: ciérralo antes.
 
-El resultado es **`specs/perf/informes/<AAAA-MM-DD>.html`**, un archivo que se abre sin red y lleva todos los números dentro, y su resumen **`<AAAA-MM-DD>.json`** (spec 29), que el panel de estado del README dibuja como evolución por fecha (formato en `.claude/agents/perf-tester.md`). Las mejoras que detecta quedan en `specs/perf/<slug>/propuesta.md`; se convierten en specs con `/spec`. Las subidas de versión de imágenes, si las apruebas, llegan como PR a `qa`.
+El resultado es **`specs/perf/informes/<AAAA-MM-DD>.html`**, un archivo que se abre sin red y lleva todos los números dentro, y su resumen **`<AAAA-MM-DD>.json`** (spec 29), que el panel de estado del README dibuja como evolución por fecha (formato en `.claude/agents/perf-tester.md`). Cada juego deja además su registro **`specs/perf/juegos/<id>/<AAAA-MM-DD>.json`** (spec 30), con sus cifras por variante y sus **errores de rendimiento** con el momento en que pasaron; el informe los reúne en la sección «Errores de rendimiento por juego» y el panel del README en `errores.svg`. Las mejoras que detecta quedan en `specs/perf/<slug>/propuesta.md` (las de un juego las escribe su `@perf-juego`, las generales `@perf-tester`); se convierten en specs con `/spec`. Las subidas de versión de imágenes, si las apruebas, llegan como PR a `qa`.
+
+## La cola de medición
+
+```bash
+scripts/perf/turno.sh tomar <id>    # espera su turno cada 5 s, como mucho 30 min
+scripts/perf/turno.sh soltar <id>   # solo lo suelta quien lo tiene
+scripts/perf/turno.sh estado        # «libre» o quién lo tiene y desde cuándo
+```
+
+El turno es la carpeta `e2e/resultados/turno.lock/` (`mkdir` es atómico), con `quien` y `desde`. `tomar` escribe `{"esperaMs":…,"candadoRoto":…}`, que va al registro del juego, y sale con 2 si se rinde. Un candado de más de 20 min se da por abandonado y se rompe. El paso 0 de `@perf-tester` lo borra con `e2e/resultados/`.
+
+Cada `@perf-juego` filtra las pruebas de su juego con `--grep`. Playwright compara el patrón con «proyecto, archivo y título», así que empieza con un espacio, no con `^`:
+
+```bash
+docker compose --profile e2e run --rm e2e playwright test --project=pixel --grep " cruce: "
+docker compose --profile e2e run --rm e2e playwright test --project=rendimiento --grep " cruce (2d|3d)"
+```
+
+`rendimiento.json` y `pixel.json` se acumulan: cada prueba solo reescribe la entrada de su juego.
+
+## Registro por juego
+
+`specs/perf/juegos/<id>/<AAAA-MM-DD>.json`, formato completo en `.claude/agents/perf-juego.md`: commit y medición; píxel; por variante FPS, p95, cuadros largos, peor segundo (de InfluxDB), LoAF y renders; Web Vitals; emulador; `errores` (`cuadro-largo`, `loaf`, `umbral`, `consola`, `pixel`, `prueba`, `sin-turno`, `emulador`, cada uno con `momento` y `detalle`) y `turno` (espera y si rompió un candado). Se versiona como los informes.
 
 ## Piezas
 
