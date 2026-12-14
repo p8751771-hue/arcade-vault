@@ -20,6 +20,9 @@ jobs:
       # públicas por diseño; como secrets, GitHub las enmascara en los logs.
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      # Spec 29: build con source maps y humo con cobertura del navegador, solo
+      # para el panel de estado del README (no se envía a SonarCloud).
+      E2E_COBERTURA: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -51,6 +54,16 @@ jobs:
           name: e2e-resultados
           path: e2e/resultados/
           retention-days: 14
+          if-no-files-found: warn
+
+      - name: Subir cobertura
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Spec 29: lo lee .github/workflows/estado.yml (último e2e correcto).
+          name: e2e-cobertura
+          path: e2e/resultados/cobertura/
+          retention-days: 90
           if-no-files-found: warn
 
       - name: Parar el entorno

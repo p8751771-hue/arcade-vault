@@ -50,7 +50,7 @@ Argumento: `$ARGUMENTS`
 5. **Subidas de versión.** Si el informe propone subidas de imagen, muéstralas en una tabla y pregunta con AskUserQuestion (`multiSelect: true`) cuáles prepara en una rama `perf-versiones-<fecha>` con PR **a `qa`** (spec 27). Si aprueba alguna, continúa **el mismo agente** con SendMessage y pásale la lista. Las subidas de npm solo se informan.
 
 6. **Cierre.** Resume:
-   - Ruta del informe HTML y la tabla del resumen.
+   - Ruta del informe HTML y de su resumen JSON (spec 29, lo dibuja el panel del README) y la tabla del resumen.
    - Propuestas creadas en `specs/perf/` y el siguiente paso: `/spec` a partir de la propuesta 2D (spec 28) o de la 3D.
    - Ramas y PR de versiones, con enlace; pregunta si quiere mergearlos y no lo hagas sin un sí explícito.
    - Que Docker quedó limpio y `scores` sin filas nuevas.
