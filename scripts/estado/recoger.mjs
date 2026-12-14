@@ -255,16 +255,19 @@ export function leerRendimiento() {
  * peor segundo de las variantes 2D y el número de errores) y la evolución de
  * los cuadros largos por fecha.
  */
+/** Orden por texto explícito (fechas ISO e ids), no el implícito de `sort()`. */
+const porTexto = (a, b) => a.localeCompare(b);
+
 export function leerErrores() {
   const carpeta = "specs/perf/juegos";
   if (!existsSync(carpeta)) return { juegos: {}, evolucion: [] };
   const porFecha = new Map();
   const juegos = {};
-  for (const id of readdirSync(carpeta).sort()) {
+  for (const id of readdirSync(carpeta).sort(porTexto)) {
     if (!/^[a-z0-9-]+$/.test(id)) continue;
     const registros = readdirSync(join(carpeta, id))
       .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
-      .sort()
+      .sort(porTexto)
       .map((f) => resumirRegistro(id, f, join(carpeta, id, f)));
     for (const r of registros) {
       if (!porFecha.has(r.fecha)) porFecha.set(r.fecha, {});
@@ -273,7 +276,7 @@ export function leerErrores() {
     if (registros.length) juegos[id] = registros.at(-1);
   }
   const evolucion = [...porFecha.keys()]
-    .sort()
+    .sort(porTexto)
     .map((fecha) => ({ fecha, juegos: porFecha.get(fecha) }));
   return { juegos, evolucion };
 }
