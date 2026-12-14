@@ -1,8 +1,9 @@
-// Spec 29: lee los cinco bloques del panel de estado. Cada lector devuelve los
+// Spec 29: lee los bloques del panel de estado (el sexto, errores, es del spec 30). Cada lector devuelve los
 // datos del bloque o lanza un error; `main.mjs` decide qué hacer si falla.
 // Sin dependencias: `fetch` nativo de Node y `unzip` del sistema.
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -245,4 +246,55 @@ export function leerRendimiento() {
       return datos;
     });
   return { informes };
+}
+
+/**
+ * Spec 30: errores de rendimiento por juego, de los registros versionados
+ * `specs/perf/juegos/<id>/<fecha>.json` que deja cada `@perf-juego`. Por juego,
+ * el último registro (cuadros largos y LoAF sumados en todas sus variantes, el
+ * peor segundo de las variantes 2D y el número de errores) y la evolución de
+ * los cuadros largos por fecha.
+ */
+export function leerErrores() {
+  const carpeta = "specs/perf/juegos";
+  if (!existsSync(carpeta)) return { juegos: {}, evolucion: [] };
+  const porFecha = new Map();
+  const juegos = {};
+  for (const id of readdirSync(carpeta).sort()) {
+    if (!/^[a-z0-9-]+$/.test(id)) continue;
+    const registros = readdirSync(join(carpeta, id))
+      .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
+      .sort()
+      .map((f) => resumirRegistro(id, f, join(carpeta, id, f)));
+    for (const r of registros) {
+      if (!porFecha.has(r.fecha)) porFecha.set(r.fecha, {});
+      porFecha.get(r.fecha)[id] = r.cuadrosLargos;
+    }
+    if (registros.length) juegos[id] = registros.at(-1);
+  }
+  const evolucion = [...porFecha.keys()]
+    .sort()
+    .map((fecha) => ({ fecha, juegos: porFecha.get(fecha) }));
+  return { juegos, evolucion };
+}
+
+function resumirRegistro(id, archivo, ruta) {
+  const r = JSON.parse(readFileSync(ruta, "utf8"));
+  if (r.juego !== id || !r.fecha || !Array.isArray(r.errores))
+    throw new Error(`${id}/${archivo}: formato no válido`);
+  const variantes = Object.entries(r.variantes ?? {});
+  const suma = (valor) =>
+    variantes.reduce((total, [, v]) => total + (valor(v) ?? 0), 0);
+  const peores = variantes
+    .filter(
+      ([nombre, v]) => nombre !== "3d" && typeof v?.peorSegundo === "number",
+    )
+    .map(([, v]) => v.peorSegundo);
+  return {
+    fecha: r.fecha,
+    cuadrosLargos: suma((v) => v?.cuadrosLargos),
+    loafMs: Math.round(suma((v) => v?.loaf?.ms)),
+    peorSegundo: peores.length ? Math.min(...peores) : null,
+    errores: r.errores.length,
+  };
 }
