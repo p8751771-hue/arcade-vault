@@ -37,12 +37,12 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
 - **Agente nuevo `.claude/agents/perf-juego.md` (`@perf-juego`).**
   - **Herramientas:** `Read, Grep, Glob, Edit, Write, Bash`, con `model: inherit`.
   - **Encargo:** recibe el id de un juego, la fecha y las opciones del emulador, y se ocupa solo de ese juego:
-    1. **Píxel** de su juego: `playwright test --project=pixel --grep "^<id>:"`.
+    1. **Píxel** de su juego: `playwright test --project=pixel --grep " <id>: "`.
     2. **Rendimiento** de su juego:
-       - la variante `normal` (`--grep "^<id> 2d"`);
+       - todas las de su juego con `--grep " <id> (2d|3d)"`: la variante `normal`;
        - en Cruce, además `larga` y `sin-crt`;
        - si el juego tiene vista 3D en `ARCADE_SKINS_3D`, su prueba `3d`.
-    3. **Emulador**, solo si `/perf` lo pidió: el overlay `?fps=1` de su juego, con el método de `docs/pruebas-mobile-android.md`.
+    3. **Emulador**, solo si `/perf` lo pidió (ya arrancado por `preparar`): el overlay `?fps=1` de su juego, con el método de `docs/pruebas-mobile-android.md`.
     4. **Registro de su juego:** `specs/perf/juegos/<id>/<fecha>.json`, con el formato de Modelo de datos.
     5. **Propuestas de su juego:** crea o actualiza `specs/perf/<slug>/propuesta.md` solo cuando la causa está en el código de su juego, por ejemplo `lib/arcade/<id>.ts`.
   - **Límites:**
@@ -56,8 +56,8 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
   - Quien espera reintenta cada 5 s. Tras 30 min de espera, el subagente registra el error «sin turno» y termina sin medir.
   - Un candado de más de 20 min se da por abandonado y se puede romper; queda anotado en el registro.
 - **`@perf-tester` en dos fases**, cuando hay medición:
-  - **`preparar`:** paso 0 (limpieza), paso 1 (levantar el entorno), paso 2 (versiones), paso 3 (Trivy) y humo. Devuelve la lista de juegos (las claves de `ARCADE_GAMES`) y qué juegos tienen 3D.
-  - **`cerrar`:** k6, el informe HTML y `specs/perf/informes/<fecha>.json`, con lo que dejaron los registros por juego, las propuestas generales que no son de un juego (CRT, HTTP, imágenes) y el paso 7 (limpieza).
+  - **`preparar`:** paso 0 (limpieza), paso 1 (levantar el entorno), paso 2 (versiones), paso 3 (Trivy), humo y, si se pidió, el emulador arrancado con `adb reverse`. Devuelve la lista de juegos (las claves de `ARCADE_GAMES`) y qué juegos tienen 3D.
+  - **`cerrar`:** k6, el informe HTML y `specs/perf/informes/<fecha>.json`, con lo que dejaron los registros por juego, las propuestas generales que no son de un juego (CRT, HTTP, imágenes) y el paso 7 (limpieza, que cierra el emulador si lo arrancó `preparar`).
   - Para pasar de una fase a otra, `/perf` continúa **el mismo** agente con SendMessage.
 - **La skill `/perf`** hace la orquestación:
   - en `completo` y `medir`, lanza `@perf-tester` (`preparar`), después un `@perf-juego` por juego, todos a la vez (Agent, uno por juego en el mismo mensaje), y por último continúa `@perf-tester` (`cerrar`) cuando han terminado todos;
@@ -107,6 +107,7 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
 }
 ```
 
+- Cifras con un decimal, salvo `renders` y `cls`, con tres: en la prueba del paso 2, un decimal dejaba `0.04` y `0.011` en `0.0`.
 - **Tipos de error:**
   - `cuadro-largo`;
   - `loaf`;
@@ -167,7 +168,10 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
 - **Sí: la skill `/perf` lanza los subagentes,** porque un subagente de Claude Code no puede lanzar otros. `@perf-tester` queda para lo común (entorno, versiones, Trivy, humo, k6, informe y limpieza), en dos fases del mismo agente para no repetir el arranque.
 - **Sí: candado con `mkdir`,** porque es atómico en el sistema de archivos y no necesita servicios nuevos (los compose siguen con tres servicios). **No** un servicio de colas.
 - **Sí: registros por juego versionados en `specs/perf/juegos/<id>/`,** igual que los informes. El panel los lee de `main` y el spec B escribirá al lado sus partidas.
-- **Sí: el emulador también pasa por el turno,** porque hay un solo dispositivo.
+- **Sí: el emulador también pasa por el turno,** porque hay un solo dispositivo. Lo arranca `preparar` y lo cierra `cerrar`; los subagentes solo lo usan.
+- **Sí (al implementar): `--grep` con espacio delante, no con `^`.** Playwright compara el patrón con «proyecto, archivo y título», así que `"^cruce"` no encuentra nada. `" <id>: "` elige la prueba de píxel de un juego y `" <id> (2d|3d)"` todas sus pruebas de rendimiento (comprobado con `--list`).
+- **Sí (al implementar): el peor segundo y el momento de los cuadros largos salen de InfluxDB** (medida `frame`, una muestra por segundo), porque `rendimiento.json` solo trae el resumen y las pruebas no cambian. Los errores `consola` son lo que la prueba deja en `stderr` del informe JSON de Playwright.
+- **Sí (al implementar): en esta sesión, `@perf-juego` se lanza como agente general que sigue `.claude/agents/perf-juego.md`,** porque Claude Code carga los tipos de agente al empezar la sesión. En sesiones nuevas `/perf` usa `subagent_type: "perf-juego"`.
 
 ---
 
