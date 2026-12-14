@@ -138,10 +138,35 @@ async function ultimoPr(base) {
 }
 
 /** `resumen.json` del último `e2e` correcto de un PR a `base`, o null. */
-async function coberturaDe(base, ejecuciones) {
-  const ejecucion = ejecuciones.find(
-    (e) => e.pull_requests?.[0]?.base?.ref === base,
+/**
+ * Rama destino del PR de una ejecución de `e2e`. GitHub vacía `pull_requests`
+ * cuando el PR ya se mergeó, así que entonces se deduce del flujo del spec 27:
+ * desde `qa` solo se abren PR a `main`; el resto va a `qa`.
+ */
+function baseDe(ejecucion) {
+  return (
+    ejecucion.pull_requests?.[0]?.base?.ref ??
+    (ejecucion.head_branch === "qa" ? "main" : "qa")
   );
+}
+
+/** Número del PR de una ejecución, aunque el PR ya esté mergeado. */
+async function prDe(ejecucion, base) {
+  if (ejecucion.pull_requests?.[0]) return ejecucion.pull_requests[0].number;
+  const dueno = REPO.split("/")[0];
+  const cabeza = encodeURIComponent(`${dueno}:${ejecucion.head_branch}`);
+  const prs = await github(
+    `/repos/${REPO}/pulls?state=all&base=${base}&head=${cabeza}&per_page=20`,
+  );
+  return (
+    prs.find((p) => p.head.sha === ejecucion.head_sha)?.number ??
+    prs[0]?.number ??
+    null
+  );
+}
+
+async function coberturaDe(base, ejecuciones) {
+  const ejecucion = ejecuciones.find((e) => baseDe(e) === base);
   if (!ejecucion) return null;
   const { artifacts } = await github(
     `/repos/${REPO}/actions/runs/${ejecucion.id}/artifacts`,
@@ -160,7 +185,7 @@ async function coberturaDe(base, ejecuciones) {
       }),
     );
     return {
-      pr: ejecucion.pull_requests[0].number,
+      pr: await prDe(ejecucion, base),
       fecha: ejecucion.updated_at,
       lineas: resumen.lineas?.pct ?? null,
       funciones: resumen.funciones?.pct ?? null,
