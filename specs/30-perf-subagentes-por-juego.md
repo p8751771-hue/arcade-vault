@@ -149,14 +149,14 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
 
 ## Criterios de aceptación
 
-- [ ] `/perf` en los modos `completo` y `medir` lanza un `@perf-juego` por cada clave de `ARCADE_GAMES`, todos a la vez, entre las fases `preparar` y `cerrar` de un mismo `@perf-tester`. El modo `versiones` no lanza ninguno.
-- [ ] Ninguna medición de píxel, rendimiento o emulador se solapa con otra: los registros de `turno` y las horas del candado lo muestran.
-- [ ] Cada juego deja `specs/perf/juegos/<id>/<fecha>.json` con el formato de Modelo de datos, que se lee con `JSON.parse`.
-- [ ] Si un `@perf-juego` falla, el informe marca FALLA en ese juego y el resto del informe sale igual.
-- [ ] `@perf-juego` no ejecuta `docker compose build`, `up`, `down`, `rm` ni `prune`, no escribe en Supabase y no hace push. El recuento de `scores` no cambia.
-- [ ] El informe HTML tiene la sección «Errores de rendimiento por juego». `specs/perf/informes/<fecha>.json` sigue con el formato del spec 29.
+- [x] `/perf` en los modos `completo` y `medir` lanza un `@perf-juego` por cada clave de `ARCADE_GAMES`, todos a la vez, entre las fases `preparar` y `cerrar` de un mismo `@perf-tester`. El modo `versiones` no lanza ninguno.
+- [x] Ninguna medición de píxel, rendimiento o emulador se solapa con otra: los registros de `turno` y las horas del candado lo muestran.
+- [x] Cada juego deja `specs/perf/juegos/<id>/<fecha>.json` con el formato de Modelo de datos, que se lee con `JSON.parse`.
+- [x] Si un `@perf-juego` falla, el informe marca FALLA en ese juego y el resto del informe sale igual.
+- [x] `@perf-juego` no ejecuta `docker compose build`, `up`, `down`, `rm` ni `prune`, no escribe en Supabase y no hace push. El recuento de `scores` no cambia.
+- [x] El informe HTML tiene la sección «Errores de rendimiento por juego». `specs/perf/informes/<fecha>.json` sigue con el formato del spec 29.
 - [ ] El panel del README muestra `errores.svg` con los datos del último `/perf`, solo con colores de la paleta del spec 04, con `<title>` y `<desc>`.
-- [ ] En la comparación del paso 7, ningún juego 2D empeora más de 1 FPS ni más de 1 ms de p95 frente a la línea base medida en las mismas condiciones.
+- [x] En la comparación del paso 7, ningún juego 2D empeora más de 1 FPS ni más de 1 ms de p95 frente a la línea base medida en las mismas condiciones.
 - [ ] `npx tsc --noEmit` pasa, el humo pasa y el PR pasa la quality gate de SonarCloud.
 
 ---
@@ -175,6 +175,22 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
 - **Sí (al implementar): si el tipo `perf-juego` aún no está cargado en la sesión, `/perf` lanza un agente general que lee y sigue `.claude/agents/perf-juego.md`.** Pasó en la sesión de implementación, justo después de crear el archivo; Claude Code lo cargó minutos después. Lo normal es `subagent_type: "perf-juego"`.
 
 ---
+- **Verificación (2026-12-14, `/perf` completo con el reparto, commit `4fe2aaa`, sin emulador):**
+  - `preparar`: humo 23/23, Trivy sin CRITICAL/HIGH en las cinco imágenes que corren y 47 filas en `scores`. `cerrar`: 47 filas al terminar y Docker limpio.
+  - **Cola:** los cinco `@perf-juego` arrancaron a la vez y midieron por turnos: cruce 06:51:42–06:56:25, asteroides 06:56:25–06:57:15, bloques 06:57:17–06:58:08, culebra 06:58:08–06:59:38 y ladrillos 06:59:40–07:00:32. Un registro externo, segundo a segundo, nunca vio más de un contenedor `e2e` a la vez, y nadie rompió un candado. La espera más larga fue la de ladrillos, 474 s.
+  - **Paso 7, comparación con el 2026-12-10** (misma medición, 1920 × 1080 a DPR 2 con CPU ×4), variante `normal`:
+
+    | Juego | 2026-12-10 | 2026-12-14 | Δ FPS | Δ p95 |
+    | ----- | ---------- | ---------- | ----- | ----- |
+    | asteroides | 35,4 / 33,4 | 38,3 / 33,4 | +2,9 | 0 |
+    | bloques | 34,9 / 33,4 | 37,7 / 33,4 | +2,8 | 0 |
+    | ladrillos | 34,1 / 33,4 | 35,6 / 33,4 | +1,5 | 0 |
+    | culebra | 35,8 / 33,4 | 40,3 / 33,4 | +4,5 | 0 |
+    | cruce | 34,4 / 33,4 | 40,3 / 33,4 | +5,9 | 0 |
+
+    Ningún juego empeora. La mejora es ruido de máquina: medir por turnos no cambia la prueba.
+  - **`culebra 3d` falló sin medir:** es el fallo intermitente del 2026-12-10, con su propuesta en `specs/perf/vista-3d/`. El criterio del paso 7 es solo 2D. El informe lo marca FALLA y el resto salió igual, que es lo que pide el criterio de un juego fallido.
+  - **Panel:** con los cinco registros, `datos.json` trae el bloque `errores` y `errores.svg` usa solo los seis colores de la paleta, con `<title>` y `<desc>`. La captura en Chrome no muestra solapes (se corrigió la nota, que pisaba la leyenda).
 
 ## Riesgos
 
