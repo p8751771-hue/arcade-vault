@@ -1,6 +1,6 @@
 # SPEC 29 — Panel de estado del proyecto en el README
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04, SPEC 24, SPEC 25, SPEC 26, SPEC 27
 > **Fecha:** 2026-12-10
 > **Objetivo:** Que el README muestre el estado actual del proyecto (issues de defectos y mejoras, SonarCloud, pruebas y cobertura, specs y rendimiento) en gráficos SVG que un workflow de GitHub Actions regenera solo cada hora y en cada merge.
@@ -190,18 +190,18 @@ Ninguno se ve desde la portada del repo. Dos condiciones marcan la solución:
 
 ## Criterios de aceptación
 
-- [ ] `specs/perf/informes/2026-12-09.json` y `2026-12-10.json` existen, son JSON válidos y sus cifras coinciden con las de sus informes HTML. `@perf-tester` documenta el JSON como salida obligatoria de cada `/perf`.
-- [ ] Sin `E2E_COBERTURA`, la imagen `web` no sirve ningún `.map`: `curl` a un chunk `.js.map` da 404, y el humo pasa igual.
-- [ ] Con `E2E_COBERTURA=1`, el humo deja `e2e/resultados/cobertura/resumen.json`, con porcentajes de líneas, funciones y ramas calculados solo sobre `app/`, `components/` y `lib/`.
-- [ ] En un PR a `qa`, el job `e2e` sube el artefacto `e2e-cobertura`, y `sonar-project.properties` no cambia.
-- [ ] `.github/workflows/estado.yml` tiene `schedule` horario, `push` a `main` y `qa`, `workflow_run` de `e2e` y `SonarCloud`, y `workflow_dispatch`. Ningún disparador lanza el e2e.
-- [ ] La rama `estado` tiene un único commit tras dos ejecuciones seguidas, con `datos.json`, `historia.json`, `issues.svg`, `sonar.svg`, `pruebas.svg`, `specs.svg` y `rendimiento.svg`.
-- [ ] Los recuentos de `datos.json` coinciden con `gh issue list --state open` (aplicando la precedencia de etiquetas), con `api/measures/component` de SonarCloud y con las cabeceras `Estado` de `specs/` en `main`.
-- [ ] Con una fuente caída, su SVG muestra «SIN CONEXIÓN · DATO DEL <fecha>» con la lectura anterior, y el workflow termina en verde.
-- [ ] Los SVG solo usan colores de la paleta del spec 04 (ninguno de los prohibidos en `CLAUDE.md`), tienen fondo opaco y llevan `<title>` y `<desc>`.
-- [ ] El README de `main` muestra al principio las insignias en vivo de SonarCloud y los cinco SVG de la rama `estado`. Lo verifica una captura de la portada del repo.
-- [ ] `scripts/estado/` no añade dependencias a `package.json`. La única dependencia nueva del spec es `monocart-coverage-reports` (devDependency, versión exacta).
-- [ ] `npx tsc --noEmit` pasa, el humo pasa y el PR pasa la quality gate de SonarCloud.
+- [x] `specs/perf/informes/2026-12-09.json` y `2026-12-10.json` existen, son JSON válidos y sus cifras coinciden con las de sus informes HTML. `@perf-tester` documenta el JSON como salida obligatoria de cada `/perf`.
+- [x] Sin `E2E_COBERTURA`, la imagen `web` no sirve ningún `.map`: `curl` a un chunk `.js.map` da 404, y el humo pasa igual.
+- [x] Con `E2E_COBERTURA=1`, el humo deja `e2e/resultados/cobertura/resumen.json`, con porcentajes de líneas, funciones y ramas calculados solo sobre `app/`, `components/` y `lib/`.
+- [x] En un PR a `qa`, el job `e2e` sube el artefacto `e2e-cobertura`, y `sonar-project.properties` no cambia.
+- [x] `.github/workflows/estado.yml` tiene `schedule` horario, `push` a `main` y `qa`, `workflow_run` de `e2e` y `SonarCloud`, y `workflow_dispatch`. Ningún disparador lanza el e2e.
+- [x] La rama `estado` tiene un único commit tras dos ejecuciones seguidas, con `datos.json`, `historia.json`, `issues.svg`, `sonar.svg`, `pruebas.svg`, `specs.svg` y `rendimiento.svg`.
+- [x] Los recuentos de `datos.json` coinciden con `gh issue list --state open` (aplicando la precedencia de etiquetas), con `api/measures/component` de SonarCloud y con las cabeceras `Estado` de `specs/` en `main`.
+- [x] Con una fuente caída, su SVG muestra «SIN CONEXIÓN · DATO DEL <fecha>» con la lectura anterior, y el workflow termina en verde.
+- [x] Los SVG solo usan colores de la paleta del spec 04 (ninguno de los prohibidos en `CLAUDE.md`), tienen fondo opaco y llevan `<title>` y `<desc>`.
+- [x] El README de `main` muestra al principio las insignias en vivo de SonarCloud y los cinco SVG de la rama `estado`. Lo verifica una captura de la portada del repo.
+- [x] `scripts/estado/` no añade dependencias a `package.json`. La única dependencia nueva del spec es `monocart-coverage-reports` (devDependency, versión exacta).
+- [x] `npx tsc --noEmit` pasa, el humo pasa y el PR pasa la quality gate de SonarCloud.
 
 ---
 
@@ -236,6 +236,20 @@ Ninguno se ve desde la portada del repo. Dos condiciones marcan la solución:
 - **Sí: fondo opaco en los SVG.** El README se ve con el tema claro y el oscuro de GitHub; con fondo propio, la paleta del spec 04 y el contraste del texto negro no dependen del tema.
 
 ---
+- **Sí (tras el primer workflow en `main`): la rama destino de cada e2e se deduce si GitHub ya no la da.** GitHub vacía `pull_requests` de una ejecución cuando su PR se mergea, y la primera publicación salió con la cobertura vacía. Ahora, si falta, se usa la regla del spec 27: desde `qa` solo hay PR a `main` y el resto va a `qa`. El número del PR se busca por rama y commit (`pulls?head=…&base=…`).
+- **Verificación tras el merge (2026-12-14):**
+  - el push a `main` (ejecución 49218924744) y un `workflow_dispatch` (49219143200) terminaron en verde, y la rama `estado` quedó con un solo commit y sus siete archivos;
+  - los cinco SVG responden 200 como `image/svg+xml`, y la portada del repo muestra las insignias y los gráficos;
+  - el sello «SIN CONEXIÓN» se comprobó en local con `ESTADO_SIN_SONAR=1`: el script termina con código 0.
+- **Nota del primer push a `qa`:** el workflow ya estaba en `qa` pero saca `main`, que aún no tenía `scripts/estado/`, así que esa ejecución falló una vez (`rama.sh: No such file or directory`). No es un check obligatorio y no se repite.
+
+## Pendiente
+
+Lo pidió la persona tras revisar los artefactos del e2e del PR #145. Va en specs futuros:
+
+1. **Cobertura subida dos veces:** el artefacto `e2e-resultados` incluye también la carpeta `cobertura/`. Excluirla en `.github/workflows/e2e.yml`.
+2. **Dos cifras de líneas:** el panel usa la métrica de líneas de V8 de `resumen.json` (54 %, 8205 líneas), y `lcov.info` solo cuenta las líneas ejecutables (50,5 %, 1123). Decidir cuál se muestra y documentarlo.
+3. **Pruebas que jueguen una partida,** para cubrir lo que el humo no toca: `use-view-3d.ts` 23 %, `engine.ts` 48 %, `play-screen.tsx` 51 % y `cruce.ts` 55 %. Es un spec propio.
 
 ## Riesgos
 
