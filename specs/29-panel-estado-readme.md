@@ -1,6 +1,6 @@
 # SPEC 29 — Panel de estado del proyecto en el README
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04, SPEC 24, SPEC 25, SPEC 26, SPEC 27
 > **Fecha:** 2026-12-10
 > **Objetivo:** Que el README muestre el estado actual del proyecto (issues de defectos y mejoras, SonarCloud, pruebas y cobertura, specs y rendimiento) en gráficos SVG que un workflow de GitHub Actions regenera solo cada hora y en cada merge.
