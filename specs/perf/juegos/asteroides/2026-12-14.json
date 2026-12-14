@@ -1,0 +1,40 @@
+{
+  "juego": "asteroides",
+  "fecha": "2026-12-14",
+  "commit": "4fe2aaa",
+  "medicion": { "viewport": "1920x1080", "dpr": 2, "cpu": 4 },
+  "pixel": {
+    "coinciden": true,
+    "distintos": [],
+    "llamadasPorCuadro": { "media": 123.0, "max": 154 }
+  },
+  "variantes": {
+    "normal": {
+      "fps": 38.3,
+      "p95": 33.4,
+      "cuadrosLargos": 4,
+      "peorSegundo": 34.2,
+      "loaf": { "cuenta": 5, "ms": 279.0 },
+      "renders": 0.03
+    }
+  },
+  "vitals": { "lcp": 1768, "cls": 0.011 },
+  "errores": [
+    {
+      "momento": "2026-12-14T06:56:45Z",
+      "tipo": "cuadro-largo",
+      "detalle": "4 cuadros de más de 50 ms en 2d normal (segundos 06:56:45, 06:56:46, 06:56:55 y 06:57:12, uno en cada uno)"
+    },
+    {
+      "momento": "2026-12-14T06:57:14Z",
+      "tipo": "loaf",
+      "detalle": "2d normal: 5 LoAF que suman 279 ms (> 200 ms)"
+    },
+    {
+      "momento": "2026-12-14T06:57:14Z",
+      "tipo": "umbral",
+      "detalle": "2d normal: FPS medio 38,3 (< 58) y p95 33,4 ms (> 20); peor segundo 34,2 FPS a las 06:57:01. Igual que la línea base del 2026-12-10 (35,4 FPS, p95 33,4) y que los otros cuatro juegos a 1920 × 1080 DPR 2: el coste es de las capas CRT de la página, no del juego"
+    }
+  ],
+  "turno": { "esperaMs": 272276, "candadoRoto": false }
+}

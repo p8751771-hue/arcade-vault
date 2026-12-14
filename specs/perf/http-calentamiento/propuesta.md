@@ -50,3 +50,7 @@ p95 global en ventanas de 15 s: **1187,1 → 444,3 → 440,8 → 452,4 → 442,3
 ## Evidencia nueva (2026-12-10, [`informe`](../informes/2026-12-10.html))
 
 301 peticiones, 0 errores y p95 global de 438,8 ms. En ventanas de 15 s: 1041,9 → 603,4 → 388,4 → 383,9 → 407,7 ms. Esta vez el frío cayó casi todo en `/biblioteca`, con un p95 de 791,2 ms y un máximo de 1124 ms, a 9 ms del umbral, mientras las otras tres páginas quedaron entre 254 y 427 ms. Confirma que el arranque en frío decide qué página sale peor, y que puede llegar a romper el umbral sin que cambie nada en régimen (384–408 ms).
+
+## Evidencia nueva (2026-12-14, [`informe`](../informes/2026-12-14.html))
+
+299 peticiones, 0 errores y p95 global de 709,1 ms (frente a 438,8 el 2026-12-10). En ventanas de 15 s: 1690,3 (solo 7 peticiones) → 896,9 → 448,7 → 441,5 → 443,6 ms. Por página: `/` 672,4 ms (máx. 1690,3), `/biblioteca` 447,3, `/juegos/cruce` 454,2 y `/salon-de-la-fama` 896,9 ms (máx. 1653,7), por encima de 800 aunque el umbral es global. k6 descartó 2 iteraciones (`dropped_iterations`) al arrancar. En régimen el p95 se queda en 442–449 ms, como siempre. Es la tercera ejecución en la que el frío decide la peor página (`/` y `/salon-de-la-fama` hoy, `/biblioteca` el 10) y la primera en que lleva el p95 global a 709 ms: el umbral de 800 ms se está evaluando, de hecho, sobre el arranque en frío.

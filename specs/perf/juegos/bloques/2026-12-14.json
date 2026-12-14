@@ -1,0 +1,40 @@
+{
+  "juego": "bloques",
+  "fecha": "2026-12-14",
+  "commit": "4fe2aaa",
+  "medicion": { "viewport": "1920x1080", "dpr": 2, "cpu": 4 },
+  "pixel": {
+    "coinciden": true,
+    "distintos": [],
+    "llamadasPorCuadro": { "media": 295.0, "max": 367 }
+  },
+  "variantes": {
+    "normal": {
+      "fps": 37.7,
+      "p95": 33.4,
+      "cuadrosLargos": 4,
+      "peorSegundo": 31.3,
+      "loaf": { "cuenta": 8, "ms": 463 },
+      "renders": 0.04
+    }
+  },
+  "vitals": { "lcp": 1716, "cls": 0.011 },
+  "errores": [
+    {
+      "momento": "2026-12-14T06:57:32Z",
+      "tipo": "umbral",
+      "detalle": "2D normal: FPS medio 37.7 < 58 y p95 33.4 ms > 20 ms (peor segundo 31.3 FPS a las 06:57:48Z). Igual que el resto de juegos a DPR 2 con CRT; Cruce sin-crt da 57.6 en la misma tanda: causa general (capas CRT), no de Bloques."
+    },
+    {
+      "momento": "2026-12-14T06:57:48Z",
+      "tipo": "cuadro-largo",
+      "detalle": "4 cuadros > 50 ms en 2d normal (1 a las 06:57:48Z, 2 a las 06:57:49Z, 1 a las 06:58:02Z)"
+    },
+    {
+      "momento": "2026-12-14T06:57:32Z",
+      "tipo": "loaf",
+      "detalle": "2d normal: 8 LoAF con 463 ms en total (> 200 ms)"
+    }
+  ],
+  "turno": { "esperaMs": 332812, "candadoRoto": false }
+}
