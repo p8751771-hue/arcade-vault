@@ -151,6 +151,34 @@ Secciones, en este orden:
 
 En los modos `versiones` y `medir`, las secciones que no se ejecutaron dicen "no se ejecutó en este modo".
 
+**Resumen JSON (spec 29, obligatorio):** junto al HTML escribe `specs/perf/informes/<AAAA-MM-DD>.json` con las mismas cifras, que el panel de estado del README dibuja (`scripts/estado/`). Formato exacto, con las cifras del HTML redondeadas a un decimal:
+
+```json
+{
+  "fecha": "AAAA-MM-DD",
+  "medicion": { "viewport": "1920x1080", "dpr": 2, "cpu": 4 },
+  "contenedor": {
+    "asteroides": { "fps": 0.0, "p95": 0.0 },
+    "bloques": { "fps": 0.0, "p95": 0.0 },
+    "ladrillos": { "fps": 0.0, "p95": 0.0 },
+    "culebra": { "fps": 0.0, "p95": 0.0 },
+    "cruce": { "fps": 0.0, "p95": 0.0 },
+    "cruce-sin-crt": { "fps": 0.0, "p95": 0.0 },
+    "culebra-3d": { "fps": 0.0, "p95": 0.0 }
+  },
+  "emulador": { "cruce": 0.0, "culebra": 0.0 },
+  "http": { "p95": 0.0, "errores": 0 },
+  "trivy": { "critical": 0, "high": 0 },
+  "pixel": { "coinciden": true }
+}
+```
+
+- `contenedor`: variante `normal` de cada juego, más `cruce-sin-crt` y `culebra-3d`; omite las claves que no se midieron. En el modo `versiones`, `contenedor` es `{}`.
+- `emulador`: media de cada juego medido en el emulador (las claves que haya), o `null` si no se midió.
+- `http.errores` en %; `trivy` suma CRITICAL y HIGH con arreglo de las cinco imágenes que corren; `pixel` es `null` si no se ejecutó.
+- `medicion` describe el proyecto `rendimiento` (viewport, DPR, CPU); si cambia, el panel marca el corte.
+- Comprueba que es JSON válido: `node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' <ruta>`.
+
 ## Paso 6: propuestas
 
 Cada mejora detectada va en `specs/perf/<slug>/propuesta.md`:
@@ -164,7 +192,7 @@ En la primera pasada, como mínimo una para los arreglos 2D (base del spec 28) y
 
 **Subidas de versión o digest de imágenes:** proponlas en el informe. Solo las que el encargo traiga aprobadas: `git switch qa && git pull --ff-only`, `git switch -c perf-versiones-<AAAA-MM-DD>`, edita el tag y el digest con Edit, comprueba que `docker compose config -q` pasa y que el humo sigue en verde, commit `chore(perf): subir <imagen> a <versión>` con la línea `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, `git push -u origin perf-versiones-<AAAA-MM-DD>` y `gh pr create --base qa` (cuerpo terminado en `🤖 Generated with [Claude Code](https://claude.com/claude-code)`). Nunca mergees. Las de npm solo se informan.
 
-Los informes y las propuestas se quedan en el árbol de trabajo, sin commit: los versiona la persona.
+Los informes (HTML y JSON) y las propuestas se quedan en el árbol de trabajo, sin commit: los versiona la persona.
 
 ## Paso 7: limpieza
 
@@ -178,7 +206,7 @@ Comprueba que `docker ps -a --filter name=05-arcade-vault --filter name=arcade-v
 
 ## Informe final para la skill
 
-- Ruta absoluta del informe HTML.
+- Ruta absoluta del informe HTML y de su resumen JSON.
 - La tabla del resumen (área, semáforo, frase).
 - Propuestas creadas, con su ruta.
 - Subidas de versión propuestas (pieza, de → a) y, si preparaste alguna, la rama y el PR.
