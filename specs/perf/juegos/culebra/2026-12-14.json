@@ -1,0 +1,45 @@
+{
+  "juego": "culebra",
+  "fecha": "2026-12-14",
+  "commit": "4fe2aaa",
+  "medicion": { "viewport": "1920x1080", "dpr": 2, "cpu": 4 },
+  "pixel": {
+    "coinciden": true,
+    "distintos": [],
+    "llamadasPorCuadro": { "media": 587.0, "max": 638 }
+  },
+  "variantes": {
+    "normal": {
+      "fps": 40.3,
+      "p95": 33.4,
+      "cuadrosLargos": 6,
+      "peorSegundo": 33.7,
+      "loaf": { "cuenta": 9, "ms": 498 },
+      "renders": 0.22
+    }
+  },
+  "vitals": { "lcp": 2208, "cls": 0.003 },
+  "errores": [
+    {
+      "momento": "2026-12-14T06:58:23Z",
+      "tipo": "umbral",
+      "detalle": "2d normal: FPS medio 40,3 < 58 y p95 33,4 ms > 20 ms (peor segundo 33,7 FPS a las 06:58:40Z)"
+    },
+    {
+      "momento": "2026-12-14T06:58:34Z",
+      "tipo": "cuadro-largo",
+      "detalle": "2d normal: 6 cuadros > 50 ms (InfluxDB: 2 a las 06:58:34Z, 1 a las 06:58:37Z, 2 a las 06:58:40Z, 1 a las 06:58:45Z)"
+    },
+    {
+      "momento": "2026-12-14T06:58:23Z",
+      "tipo": "loaf",
+      "detalle": "2d normal: 9 LoAF con 498 ms en total (> 200 ms)"
+    },
+    {
+      "momento": "2026-12-14T06:58:59Z",
+      "tipo": "prueba",
+      "detalle": "culebra 3d: FPS con CPU ×4 falló sin medir: expect(getByRole('button', { name: 'VISTA 3D', pressed: true })).toBeVisible() agotó 20000 ms tras pulsar V (e2e/rendimiento.spec.ts:313). Mismo fallo intermitente que el 2026-12-10 (diálogo «CAMBIAR A 3D …» tras la gracia de MODE_GRACE_MS); el error-context ya lo había borrado otra ejecución, así que la causa no se pudo confirmar"
+    }
+  ],
+  "turno": { "esperaMs": 378164, "candadoRoto": false }
+}

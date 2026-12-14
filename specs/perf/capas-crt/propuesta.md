@@ -54,3 +54,7 @@ El aspecto debe quedar igual: mismos colores, opacidades, tamaños y orden de ap
 - **Aspecto:** capturas de `/juegos/cruce/jugar` y de la landing con la animación de la banda pausada (`animation-play-state: paused` solo en la prueba) en el mismo instante, comparadas byte a byte con las de antes. El proyecto `pixel` no sirve aquí: solo mira el canvas.
 - **Emulador:** con las animaciones de Android a 1 (banda visible) y a 0, Cruce `normal` frente a `sin-crt`. Hoy solo se ha medido con 0. Hay que volver a dejar el AVD como estaba.
 - **Qué vigilar:** si el escritorio de la persona tiene GPU, el coste de las capas puede ser mucho menor que en el contenedor. Entonces este arreglo ayudaría sobre todo a equipos sin aceleración y a pantallas 4K.
+
+## Evidencia nueva (2026-12-14, [`informe`](../informes/2026-12-14.html), registros en `specs/perf/juegos/<id>/2026-12-14.json`)
+
+Primera ejecución con un `@perf-juego` por juego (spec 30), commit `4fe2aaa`. Los cinco juegos en `normal` vuelven a quedar por debajo de 58 FPS con el mismo p95 de 33,4 ms: Asteroides 38,3, Bloques 37,7, Ladrillos 35,6, Culebra 40,3 y Cruce 40,3. Cruce `sin-crt`, en el mismo turno, da **57,6 FPS con p95 de 16,8 ms** (2 cuadros largos, 2 LoAF / 108 ms) frente a 40,3 / 33,4 ms (4 cuadros largos, 7 LoAF / 413 ms) en `normal`: +17,3 FPS (+43 %) al quitar las capas, y es la primera vez que `sin-crt` cumple casi el umbral de p95. Los cinco subagentes atribuyen su fallo de umbral a esta causa. Sigue siendo la propuesta con más efecto medible en el contenedor.

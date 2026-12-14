@@ -65,3 +65,7 @@ Desde el spec 28 se mide a 1920 × 1080 con DPR 2, así que no se compara con lo
 - **Causa:** con 1080p, DPR 2 y CPU ×4, la página tarda tanto en dibujar el campo que la gracia de 3 s de la modalidad (spec 19, `MODE_GRACE_MS` en `components/play-screen.tsx`) ya ha terminado. La prueba asume que no («antes del primer punto, así que no pide reiniciar»).
 - **No es un cambio de la app:** la lógica de la gracia es la misma en `940a4bf` y en `d06b9ef`, y las otras dos pasadas pasaron.
 - **Arreglo propuesto para `e2e/rendimiento.spec.ts`**, sin tocar la app: tras pulsar V, si aparece el diálogo «CAMBIAR A 3D …», pulsar «CAMBIAR Y REINICIAR» (la partida se reinicia sin guardar nada) y seguir esperando a `VISTA 3D` pulsado. Así la prueba deja de depender del tiempo de carga.
+
+## Evidencia nueva (2026-12-14, `@perf-juego` de Culebra, registro [`juegos/culebra/2026-12-14.json`](../juegos/culebra/2026-12-14.json))
+
+Commit `4fe2aaa`. `culebra 3d` **volvió a fallar sin medir**, con el mismo síntoma: tras pulsar V, el botón `VISTA 3D` pulsado no apareció en 20 s (`e2e/rendimiento.spec.ts:313`). Esta vez no hay cifras 3D. Los cinco juegos medían en la misma cola y otra ejecución borró el `error-context.md` antes de que se pudiera leer, así que no se ha podido confirmar que fuera el diálogo «CAMBIAR A 3D …». Si es la misma causa, deja de ser un fallo esporádico: el arreglo de la prueba descrito arriba se vuelve necesario para tener una línea base 3D. La 2D de la misma pasada sí midió: 40,3 FPS, p95 de 33,4 ms, 6 cuadros largos, LCP de 2208 ms.

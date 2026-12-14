@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { dibujarTodo } from "./dibujar.mjs";
 import { anotarDia, historiaVacia } from "./historia.mjs";
 import {
+  leerErrores,
   leerIssues,
   leerPruebas,
   leerRendimiento,
@@ -48,6 +49,7 @@ const datos = {
   pruebas: await bloque("pruebas", leerPruebas),
   specs: await bloque("specs", () => leerSpecs()),
   rendimiento: await bloque("rendimiento", () => leerRendimiento()),
+  errores: await bloque("errores", () => leerErrores()),
 };
 
 // Si el artefacto de cobertura caducó, se queda la última cobertura conocida
