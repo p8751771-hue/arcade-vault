@@ -1,6 +1,6 @@
 # SPEC 30 — `/perf` reparte el trabajo en un subagente por juego
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 25, SPEC 26, SPEC 28, SPEC 29
 > **Fecha:** 2026-12-14
 > **Objetivo:** Que `/perf` lance un subagente `@perf-juego` por cada juego de `ARCADE_GAMES`, que trabajan en paralelo pero miden en una cola de uno en uno. Cada subagente deja los registros de FPS y de errores de rendimiento de su juego, y esos registros los recogen el informe de `/perf` y el panel del README.
