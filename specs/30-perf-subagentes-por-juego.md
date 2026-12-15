@@ -1,6 +1,6 @@
 # SPEC 30 — `/perf` reparte el trabajo en un subagente por juego
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 25, SPEC 26, SPEC 28, SPEC 29
 > **Fecha:** 2026-12-14
 > **Objetivo:** Que `/perf` lance un subagente `@perf-juego` por cada juego de `ARCADE_GAMES`, que trabajan en paralelo pero miden en una cola de uno en uno. Cada subagente deja los registros de FPS y de errores de rendimiento de su juego, y esos registros los recogen el informe de `/perf` y el panel del README.
@@ -155,9 +155,9 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
 - [x] Si un `@perf-juego` falla, el informe marca FALLA en ese juego y el resto del informe sale igual.
 - [x] `@perf-juego` no ejecuta `docker compose build`, `up`, `down`, `rm` ni `prune`, no escribe en Supabase y no hace push. El recuento de `scores` no cambia.
 - [x] El informe HTML tiene la sección «Errores de rendimiento por juego». `specs/perf/informes/<fecha>.json` sigue con el formato del spec 29.
-- [ ] El panel del README muestra `errores.svg` con los datos del último `/perf`, solo con colores de la paleta del spec 04, con `<title>` y `<desc>`.
+- [x] El panel del README muestra `errores.svg` con los datos del último `/perf`, solo con colores de la paleta del spec 04, con `<title>` y `<desc>`.
 - [x] En la comparación del paso 7, ningún juego 2D empeora más de 1 FPS ni más de 1 ms de p95 frente a la línea base medida en las mismas condiciones.
-- [ ] `npx tsc --noEmit` pasa, el humo pasa y el PR pasa la quality gate de SonarCloud.
+- [x] `npx tsc --noEmit` pasa, el humo pasa y el PR pasa la quality gate de SonarCloud.
 
 ---
 
@@ -191,6 +191,8 @@ Con cada juego nuevo, ese contexto crece y el análisis de cada juego queda más
     Ningún juego empeora. La mejora es ruido de máquina: medir por turnos no cambia la prueba.
   - **`culebra 3d` falló sin medir:** es el fallo intermitente del 2026-12-10, con su propuesta en `specs/perf/vista-3d/`. El criterio del paso 7 es solo 2D. El informe lo marca FALLA y el resto salió igual, que es lo que pide el criterio de un juego fallido.
   - **Panel:** con los cinco registros, `datos.json` trae el bloque `errores` y `errores.svg` usa solo los seis colores de la paleta, con `<title>` y `<desc>`. La captura en Chrome no muestra solapes (se corrigió la nota, que pisaba la leyenda).
+- **PR #148 a `qa`:** la primera quality gate falló por S2871, un `.sort()` sin comparador en `leerErrores`. Se arregló con un orden explícito por texto, y después pasaron SonarCloud y el e2e.
+- **Tras el merge a `main` (PR #149, 2026-12-14):** el workflow `estado` salió en verde. La rama `estado` sigue con un solo commit, y ahora con `errores.svg`. Esa URL directa dio 404 durante un minuto por la caché de GitHub y después 200. La portada del repo muestra el gráfico con los cinco juegos, y `rendimiento.svg` ya cuenta 3 mediciones.
 
 ## Riesgos
 
