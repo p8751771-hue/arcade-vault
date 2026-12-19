@@ -22,7 +22,10 @@ export async function conectar(): Promise<Movil> {
   const [dispositivo] = await android.devices();
   if (!dispositivo) throw new Error("No hay ningún emulador en `adb devices`.");
   await dispositivo.shell("am force-stop com.android.chrome");
-  const contexto = await dispositivo.launchBrowser();
+  // El multitáctil virtual del emulador se anuncia como TOUCHSCREEN | STYLUS y
+  // Chrome lo toma por puntero fino (`pointer: fine`): sin gamepad (spec 20).
+  // `hasTouch` activa la emulación táctil de Chrome, como el dedo de un móvil.
+  const contexto = await dispositivo.launchBrowser({ hasTouch: true });
   return { dispositivo, contexto };
 }
 
