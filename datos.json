@@ -1,0 +1,270 @@
+{
+  "generado": "2026-12-19T14:11:19.400Z",
+  "issues": {
+    "leido": "2026-12-19T14:11:19.400Z",
+    "error": null,
+    "defectos": 0,
+    "mejoras": 0,
+    "sonar": 0,
+    "otros": 1
+  },
+  "sonar": {
+    "leido": "2026-12-19T14:11:19.400Z",
+    "error": null,
+    "gate": "OK",
+    "bugs": 0,
+    "vulnerabilidades": 0,
+    "codeSmells": 0,
+    "hotspots": 0,
+    "duplicacion": 0.7
+  },
+  "pruebas": {
+    "leido": "2026-12-19T14:11:19.400Z",
+    "error": null,
+    "cobertura": {
+      "main": {
+        "pr": 153,
+        "fecha": "2026-12-19T02:39:57Z",
+        "lineas": 54,
+        "funciones": 43.8,
+        "ramas": 36.4
+      },
+      "qa": {
+        "pr": 152,
+        "fecha": "2026-12-19T02:36:33Z",
+        "lineas": 54,
+        "funciones": 43.8,
+        "ramas": 36.5
+      }
+    },
+    "escenariosHumo": 23,
+    "juegosPixel": 5,
+    "ci": {
+      "qa": {
+        "pr": 152,
+        "e2e": "success",
+        "sonar": "success",
+        "fecha": "2026-12-19T02:36:49Z"
+      },
+      "main": {
+        "pr": 153,
+        "e2e": "success",
+        "sonar": "success",
+        "fecha": "2026-12-19T02:40:15Z"
+      }
+    }
+  },
+  "specs": {
+    "leido": "2026-12-19T14:11:19.400Z",
+    "error": null,
+    "Implementado": 30,
+    "Aprobado": 0,
+    "Borrador": 1,
+    "otros": 0,
+    "pendientes": [
+      "15-juego-pasillos"
+    ]
+  },
+  "rendimiento": {
+    "leido": "2026-12-19T14:11:19.400Z",
+    "error": null,
+    "informes": [
+      {
+        "fecha": "2026-12-09",
+        "medicion": {
+          "viewport": "1280x720",
+          "dpr": 1,
+          "cpu": 4
+        },
+        "contenedor": {
+          "asteroides": {
+            "fps": 60,
+            "p95": 16.7
+          },
+          "bloques": {
+            "fps": 59.9,
+            "p95": 16.7
+          },
+          "ladrillos": {
+            "fps": 59.9,
+            "p95": 16.8
+          },
+          "culebra": {
+            "fps": 59.6,
+            "p95": 16.8
+          },
+          "cruce": {
+            "fps": 59.9,
+            "p95": 16.7
+          },
+          "culebra-3d": {
+            "fps": 26.8,
+            "p95": 83.4
+          }
+        },
+        "emulador": null,
+        "http": {
+          "p95": 710.5,
+          "errores": 0
+        },
+        "trivy": {
+          "critical": 0,
+          "high": 0
+        },
+        "pixel": null
+      },
+      {
+        "fecha": "2026-12-10",
+        "medicion": {
+          "viewport": "1920x1080",
+          "dpr": 2,
+          "cpu": 4
+        },
+        "contenedor": {
+          "asteroides": {
+            "fps": 35.4,
+            "p95": 33.4
+          },
+          "bloques": {
+            "fps": 34.9,
+            "p95": 33.4
+          },
+          "ladrillos": {
+            "fps": 34.1,
+            "p95": 33.4
+          },
+          "culebra": {
+            "fps": 35.8,
+            "p95": 33.4
+          },
+          "cruce": {
+            "fps": 34.4,
+            "p95": 33.4
+          },
+          "cruce-sin-crt": {
+            "fps": 51.3,
+            "p95": 33.4
+          },
+          "culebra-3d": {
+            "fps": 8.4,
+            "p95": 266.7
+          }
+        },
+        "emulador": {
+          "cruce": 59.6,
+          "culebra": 59.8
+        },
+        "http": {
+          "p95": 438.8,
+          "errores": 0
+        },
+        "trivy": {
+          "critical": 0,
+          "high": 0
+        },
+        "pixel": {
+          "coinciden": true
+        }
+      },
+      {
+        "fecha": "2026-12-14",
+        "medicion": {
+          "viewport": "1920x1080",
+          "dpr": 2,
+          "cpu": 4
+        },
+        "contenedor": {
+          "asteroides": {
+            "fps": 38.3,
+            "p95": 33.4
+          },
+          "bloques": {
+            "fps": 37.7,
+            "p95": 33.4
+          },
+          "ladrillos": {
+            "fps": 35.6,
+            "p95": 33.4
+          },
+          "culebra": {
+            "fps": 40.3,
+            "p95": 33.4
+          },
+          "cruce": {
+            "fps": 40.3,
+            "p95": 33.4
+          },
+          "cruce-sin-crt": {
+            "fps": 57.6,
+            "p95": 16.8
+          }
+        },
+        "emulador": null,
+        "http": {
+          "p95": 709.1,
+          "errores": 0
+        },
+        "trivy": {
+          "critical": 0,
+          "high": 0
+        },
+        "pixel": {
+          "coinciden": true
+        }
+      }
+    ]
+  },
+  "errores": {
+    "leido": "2026-12-19T14:11:19.400Z",
+    "error": null,
+    "juegos": {
+      "asteroides": {
+        "fecha": "2026-12-14",
+        "cuadrosLargos": 4,
+        "loafMs": 279,
+        "peorSegundo": 34.2,
+        "errores": 3
+      },
+      "bloques": {
+        "fecha": "2026-12-14",
+        "cuadrosLargos": 4,
+        "loafMs": 463,
+        "peorSegundo": 31.3,
+        "errores": 3
+      },
+      "cruce": {
+        "fecha": "2026-12-14",
+        "cuadrosLargos": 35,
+        "loafMs": 1847,
+        "peorSegundo": 31.5,
+        "errores": 7
+      },
+      "culebra": {
+        "fecha": "2026-12-14",
+        "cuadrosLargos": 6,
+        "loafMs": 498,
+        "peorSegundo": 33.7,
+        "errores": 4
+      },
+      "ladrillos": {
+        "fecha": "2026-12-14",
+        "cuadrosLargos": 16,
+        "loafMs": 1248,
+        "peorSegundo": 27.8,
+        "errores": 3
+      }
+    },
+    "evolucion": [
+      {
+        "fecha": "2026-12-14",
+        "juegos": {
+          "asteroides": 4,
+          "bloques": 4,
+          "cruce": 35,
+          "culebra": 6,
+          "ladrillos": 16
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="330" viewBox="0 0 840 330" role="img" aria-labelledby="t d">
+<title id="t">Errores de rendimiento por juego</title>
+<desc id="d">Errores de rendimiento del último /perf por juego: asteroides (2026-12-14) 4 cuadros largos, LoAF 279 ms, peor segundo 34,2 FPS, 3 errores; bloques (2026-12-14) 4 cuadros largos, LoAF 463 ms, peor segundo 31,3 FPS, 3 errores; cruce (2026-12-14) 35 cuadros largos, LoAF 1847 ms, peor segundo 31,5 FPS, 7 errores; culebra (2026-12-14) 6 cuadros largos, LoAF 498 ms, peor segundo 33,7 FPS, 4 errores; ladrillos (2026-12-14) 16 cuadros largos, LoAF 1248 ms, peor segundo 27,8 FPS, 3 errores.</desc>
+<defs>
+  <pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8aa293"/><rect width="2" height="6" fill="#000000"/></pattern>
+  <pattern id="punteado" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#8aa293"/><rect x="1" y="1" width="2" height="2" fill="#000000"/></pattern>
+  <pattern id="rayado2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><rect width="6" height="6" fill="#6e8677"/><rect width="2" height="6" fill="#2f3b34"/></pattern>
+</defs>
+<rect width="840" height="330" fill="#748c7d"/>
+<rect x="4" y="4" width="832" height="322" fill="#8aa293" stroke="#2f3b34" stroke-width="2"/>
+<text x="20" y="32" font-family="'Courier Prime', 'Courier New', monospace" font-size="16" font-weight="bold" fill="#000000" text-anchor="start">ERRORES DE RENDIMIENTO POR JUEGO</text>
+
+<line x1="16" y1="46" x2="824" y2="46" stroke="#2f3b34" stroke-width="2"/>
+<text x="20" y="64" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">ÚLTIMO /perf POR JUEGO</text>
+<text x="20" y="84" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">JUEGO</text>
+<text x="150" y="84" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">C. LARGOS</text>
+<text x="240" y="84" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">LOAF MS</text>
+<text x="320" y="84" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">PEOR SEG.</text>
+<text x="410" y="84" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">ERRORES</text>
+<rect x="16" y="94" width="460" height="26" fill="#6e8677"/>
+<text x="20" y="112" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">ASTEROIDES</text>
+<text x="150" y="112" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">4</text>
+<text x="240" y="112" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">279</text>
+<text x="320" y="112" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">34,2 FPS</text>
+<text x="410" y="112" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">3</text>
+
+<text x="20" y="140" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">BLOQUES</text>
+<text x="150" y="140" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">4</text>
+<text x="240" y="140" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">463</text>
+<text x="320" y="140" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">31,3 FPS</text>
+<text x="410" y="140" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">3</text>
+<rect x="16" y="150" width="460" height="26" fill="#6e8677"/>
+<text x="20" y="168" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">CRUCE</text>
+<text x="150" y="168" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">35</text>
+<text x="240" y="168" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">1847</text>
+<text x="320" y="168" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">31,5 FPS</text>
+<text x="410" y="168" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">7</text>
+
+<text x="20" y="196" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">CULEBRA</text>
+<text x="150" y="196" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">6</text>
+<text x="240" y="196" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">498</text>
+<text x="320" y="196" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">33,7 FPS</text>
+<text x="410" y="196" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">4</text>
+<rect x="16" y="206" width="460" height="26" fill="#6e8677"/>
+<text x="20" y="224" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">LADRILLOS</text>
+<text x="150" y="224" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">16</text>
+<text x="240" y="224" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">1248</text>
+<text x="320" y="224" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">27,8 FPS</text>
+<text x="410" y="224" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">3</text>
+<text x="500" y="64" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">CUADROS LARGOS (&gt; 50 MS)</text>
+<line x1="534" y1="224" x2="810" y2="224" stroke="#6e8677" stroke-width="1"/>
+<text x="528" y="228" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">0</text>
+<line x1="534" y1="154" x2="810" y2="154" stroke="#6e8677" stroke-width="1"/>
+<text x="528" y="158" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">20</text>
+<line x1="534" y1="84" x2="810" y2="84" stroke="#6e8677" stroke-width="1"/>
+<text x="528" y="88" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">40</text>
+<line x1="534" y1="224" x2="810" y2="224" stroke="#2f3b34" stroke-width="1"/>
+<text x="672" y="240" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">14/12</text>
+<circle cx="672" cy="210" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<rect x="667.5" y="205.5" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<path d="M672 96L677.5 106H666.5Z" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<path d="M672 197.5L677.5 203L672 208.5L666.5 203Z" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<circle cx="672" cy="168" r="4.5" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<line x1="490" y1="260" x2="512" y2="260" stroke="#000000" stroke-width="2" />
+<circle cx="501" cy="260" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="518" y="264" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">ASTEROIDES</text>
+<line x1="598" y1="260" x2="620" y2="260" stroke="#000000" stroke-width="2" stroke-dasharray="7 4"/>
+<rect x="604.5" y="255.5" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="626" y="264" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">BLOQUES</text>
+<line x1="685.6" y1="260" x2="707.6" y2="260" stroke="#000000" stroke-width="2" stroke-dasharray="2 3"/>
+<path d="M696.6 254.5L702.1 264.5H691.1Z" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="713.6" y="264" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">CRUCE</text>
+<line x1="490" y1="278" x2="512" y2="278" stroke="#2f3b34" stroke-width="2" />
+<path d="M501 272.5L506.5 278L501 283.5L495.5 278Z" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<text x="518" y="282" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">CULEBRA</text>
+<line x1="577.6" y1="278" x2="599.6" y2="278" stroke="#2f3b34" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="588.6" cy="278" r="4.5" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<text x="605.6" y="282" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">LADRILLOS</text>
+<text x="20" y="256" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">C. LARGOS Y LOAF: SUMA DE TODAS LAS VARIANTES.</text>
+<text x="20" y="272" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">PEOR SEG.: SOLO VARIANTES 2D (EL 3D VA SIN GPU).</text>
+<text x="20" y="314" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">REGISTROS EN specs/perf/juegos/ · ACTUALIZADO 19/12/2026 14:11 UTC · CADA HORA Y EN CADA MERGE</text>
+</svg>
