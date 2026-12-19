@@ -73,6 +73,9 @@ export default defineConfig({
       fullyParallel: false,
       workers: 1,
       timeout: 15 * 60_000,
+      // Chrome del emulador a veces se cierra al abrir una pestaña: un reintento
+      // (con conexión nueva). Guardar es lo último, así que no duplica filas.
+      retries: 1,
       use: { trace: "off", video: "off" },
     },
   ],

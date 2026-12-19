@@ -155,6 +155,10 @@ for (const { id, modalidad } of ESCENARIOS) {
       });
       await page.reload();
       const fin = page.getByRole("dialog", { name: "FIN DEL JUEGO" });
+      // Mientras dice CARGANDO la cabina ignora los botones (también VISTA 3D).
+      await expect(page.getByText("CARGANDO...")).toBeHidden({
+        timeout: 60_000,
+      });
       if (vista === "3d") await activar3d(page);
 
       await test.step("gamepad táctil", async () => {
