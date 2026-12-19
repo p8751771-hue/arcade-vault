@@ -1,6 +1,6 @@
 # SPEC 32 — Pruebas unitarias del motor de juegos con Vitest
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 07, SPEC 09, SPEC 12, SPEC 13, SPEC 14, SPEC 16, SPEC 20
 > **Fecha:** 2026-12-18
 > **Objetivo:** Cubrir `lib/arcade/engine.ts` con pruebas unitarias de Vitest que fijen su comportamiento actual, sin cambiar una sola línea del motor.
@@ -93,53 +93,53 @@ Los pasos 2 y 3 no tocan ningún archivo en común. Si un subagente necesita una
 
 **Generales:**
 
-- [ ] `git diff qa -- lib/arcade/engine.ts` está vacío.
-- [ ] `npm test` termina con código 0 y ejecuta las pruebas de los dos archivos.
-- [ ] `npm run test:cobertura` termina con código 0 y deja el informe en `coverage/` (ya ignorado por git).
-- [ ] La cobertura de `lib/arcade/engine.ts` es 100 % de líneas y funciones, ≥ 99 % de sentencias y ≥ 95 % de ramas; el umbral está en `vitest.config.mts` y hace fallar el script si baja.
-- [ ] `npm run lint` y `npx tsc --noEmit` pasan sin errores.
-- [ ] `npx playwright test --project=humo` no recoge los archivos `*.test.ts` de Vitest (su `testDir` es `e2e/`).
-- [ ] Las tres dependencias nuevas tienen versión exacta (sin `^`).
+- [x] `git diff qa -- lib/arcade/engine.ts` está vacío.
+- [x] `npm test` termina con código 0 y ejecuta las pruebas de los dos archivos.
+- [x] `npm run test:cobertura` termina con código 0 y deja el informe en `coverage/` (ya ignorado por git).
+- [x] La cobertura de `lib/arcade/engine.ts` es 100 % de líneas y funciones, ≥ 99 % de sentencias y ≥ 95 % de ramas; el umbral está en `vitest.config.mts` y hace fallar el script si baja.
+- [x] `npm run lint` y `npx tsc --noEmit` pasan sin errores.
+- [x] `npx playwright test --project=humo` no recoge los archivos `*.test.ts` de Vitest (su `testDir` es `e2e/`).
+- [x] Las tres dependencias nuevas tienen versión exacta (sin `^`).
 
 **Entrada (`engine.entrada.test.ts`):**
 
-- [ ] E1. Por defecto `KeyW`, `KeyA`, `KeyS`, `KeyD` llegan como `ArrowUp`, `ArrowLeft`, `ArrowDown`, `ArrowRight`.
-- [ ] E2. Con `wasdAsArrows: false`, `KeyA` y `KeyD` llegan como `"KeyA"` / `"KeyD"`, y `KeyW` / `KeyS` no marcan ninguna tecla.
-- [ ] E3. Una tecla ajena (`KeyZ`, `Enter`) no marca nada ni llama a `preventDefault`.
-- [ ] E4. Con Ctrl, Meta o Alt pulsados, el `keydown` se ignora.
-- [ ] E5. `preventDefault` se llama con la partida en marcha y no se llama en pausa ni tras `end()`.
-- [ ] E6. Un `keydown` repetido sin `keyup` deja la tecla una sola vez en `pressed`.
-- [ ] E7. `pressed` conserva el orden de llegada y `hit(code)` es true solo en el cuadro siguiente a la pulsación.
-- [ ] E8. Tras cada cuadro `pressed` está vacío y es el mismo array (misma referencia que `GameContext.pressed`).
-- [ ] E9. Una tecla pulsada en pausa entra en `pressed` y se pierde en el cuadro siguiente sin llegar a `update`.
-- [ ] E10. `keyup` suelta la tecla (también con un modificador pulsado) y `blur` suelta todas.
-- [ ] E11. `input(code, true / false)` pulsa y suelta igual que el teclado, sin alias (`input("KeyA", true)` marca `KeyA` aunque `wasdAsArrows` sea true), y tras `destroy()` no hace nada.
-- [ ] E12. Sin `usesPointer`, un `pointermove` sobre el canvas no cambia `pointer`.
-- [ ] E13. Con `usesPointer`, el ratón se pasa a coordenadas lógicas con `getBoundingClientRect` y `W` / `H`; el dedo y el lápiz se ignoran; el botón derecho no marca `pressed`; `moved` y `pressed` vuelven a false tras cada cuadro, también en pausa.
-- [ ] E14. Límites del ratón: con `rect.width` o `rect.height` a 0 la posición no cambia; con una vista cuyo `unproject` devuelve true se usan sus coordenadas, y con false la posición no cambia. En ambos casos un `pointerdown` deja `pressed` en true (comportamiento actual, documentado en la prueba).
+- [x] E1. Por defecto `KeyW`, `KeyA`, `KeyS`, `KeyD` llegan como `ArrowUp`, `ArrowLeft`, `ArrowDown`, `ArrowRight`.
+- [x] E2. Con `wasdAsArrows: false`, `KeyA` y `KeyD` llegan como `"KeyA"` / `"KeyD"`, y `KeyW` / `KeyS` no marcan ninguna tecla.
+- [x] E3. Una tecla ajena (`KeyZ`, `Enter`) no marca nada ni llama a `preventDefault`.
+- [x] E4. Con Ctrl, Meta o Alt pulsados, el `keydown` se ignora.
+- [x] E5. `preventDefault` se llama con la partida en marcha y no se llama en pausa ni tras `end()`.
+- [x] E6. Un `keydown` repetido sin `keyup` deja la tecla una sola vez en `pressed`.
+- [x] E7. `pressed` conserva el orden de llegada y `hit(code)` es true solo en el cuadro siguiente a la pulsación.
+- [x] E8. Tras cada cuadro `pressed` está vacío y es el mismo array (misma referencia que `GameContext.pressed`).
+- [x] E9. Una tecla pulsada en pausa entra en `pressed` y se pierde en el cuadro siguiente sin llegar a `update`.
+- [x] E10. `keyup` suelta la tecla (también con un modificador pulsado) y `blur` suelta todas.
+- [x] E11. `input(code, true / false)` pulsa y suelta igual que el teclado, sin alias (`input("KeyA", true)` marca `KeyA` aunque `wasdAsArrows` sea true), y tras `destroy()` no hace nada.
+- [x] E12. Sin `usesPointer`, un `pointermove` sobre el canvas no cambia `pointer`.
+- [x] E13. Con `usesPointer`, el ratón se pasa a coordenadas lógicas con `getBoundingClientRect` y `W` / `H`; el dedo y el lápiz se ignoran; el botón derecho no marca `pressed`; `moved` y `pressed` vuelven a false tras cada cuadro, también en pausa.
+- [x] E14. Límites del ratón: con `rect.width` o `rect.height` a 0 la posición no cambia; con una vista cuyo `unproject` devuelve true se usan sus coordenadas, y con false la posición no cambia. En ambos casos un `pointerdown` deja `pressed` en true (comportamiento actual, documentado en la prueba).
 
 **Ciclo (`engine.ciclo.test.ts`):**
 
-- [ ] C1. Si `getContext("2d")` devuelve null, `startGame` lanza `"No se pudo crear el contexto 2D del canvas."`.
-- [ ] C2. `GameContext.font` es el valor recortado de `--font-press-start`, y `"monospace"` si está vacío.
-- [ ] C3. `W` arranca con `canvas.width` y `H` es siempre `FIELD_HEIGHT` (480).
-- [ ] C4. Al arrancar se avisa `field(480, 480)` una vez.
-- [ ] C5. `update` recibe `dt` en segundos: 16 ms → 0,016.
-- [ ] C6. Límite del `dt`: 50 ms → 0,05; 51 ms y 5000 ms → 0,05.
-- [ ] C7. `draw` se llama en cada cuadro; `update` no se llama en pausa ni tras `end()`.
-- [ ] C8. `setPaused(false)` reanuda `update`.
-- [ ] C9. `end()` dos veces avisa `over` una sola vez con la primera puntuación.
-- [ ] C10. `score`, `lives` y `level` repetidos con el mismo valor avisan una vez; un valor distinto vuelve a avisar.
-- [ ] C11. `handlers.over` del contexto no se deduplica (cada llamada avisa).
-- [ ] C12. `setScreenAspect(16 / 9)` en un juego con `resize` deja `canvas.width`, `W` y `resize` en 853 en el cuadro siguiente, no antes, y avisa `field(853, 480)`.
-- [ ] C13. Límites del ancho: proporción 2 → 853; 1,5 → 720; 0,5 → 480; 1 sobre un campo de 480 no llama a `resize`.
-- [ ] C14. Proporciones inválidas (0, −1, `NaN`, `Infinity`) se ignoran.
-- [ ] C15. Dos `setScreenAspect` antes de un cuadro: solo cuenta el último.
-- [ ] C16. Un juego sin `resize` no cambia nunca `canvas.width` ni `W`.
-- [ ] C17. `snapshot` se llama una sola vez y su valor es `RunningGame.state`; sin `snapshot`, `state` es null.
-- [ ] C18. `pauseOnScreenChange` y `usesPointer` valen false si el juego no los define y copian el valor si los define.
-- [ ] C19. `setView(v)` llama a `v.fieldResize(W, H)` al momento; con la vista puesta `render(dt)` sustituye a `draw`, con `dt` 0 en pausa o tras `end()`; un cambio de campo llama a `fieldResize`; `setView(null)` vuelve a `draw`.
-- [ ] C20. `destroy()` llama a `cancelAnimationFrame` con el último id, quita los listeners de `window` y del canvas, y un cuadro pendiente que llegue después no llama a `update`, `draw` ni `render`.
+- [x] C1. Si `getContext("2d")` devuelve null, `startGame` lanza `"No se pudo crear el contexto 2D del canvas."`.
+- [x] C2. `GameContext.font` es el valor recortado de `--font-press-start`, y `"monospace"` si está vacío.
+- [x] C3. `W` arranca con `canvas.width` y `H` es siempre `FIELD_HEIGHT` (480).
+- [x] C4. Al arrancar se avisa `field(480, 480)` una vez.
+- [x] C5. `update` recibe `dt` en segundos: 16 ms → 0,016.
+- [x] C6. Límite del `dt`: 50 ms → 0,05; 51 ms y 5000 ms → 0,05.
+- [x] C7. `draw` se llama en cada cuadro; `update` no se llama en pausa ni tras `end()`.
+- [x] C8. `setPaused(false)` reanuda `update`.
+- [x] C9. `end()` dos veces avisa `over` una sola vez con la primera puntuación.
+- [x] C10. `score`, `lives` y `level` repetidos con el mismo valor avisan una vez; un valor distinto vuelve a avisar.
+- [x] C11. `handlers.over` del contexto no se deduplica (cada llamada avisa).
+- [x] C12. `setScreenAspect(16 / 9)` en un juego con `resize` deja `canvas.width`, `W` y `resize` en 853 en el cuadro siguiente, no antes, y avisa `field(853, 480)`.
+- [x] C13. Límites del ancho: proporción 2 → 853; 1,5 → 720; 0,5 → 480; 1 sobre un campo de 480 no llama a `resize`.
+- [x] C14. Proporciones inválidas (0, −1, `NaN`, `Infinity`) se ignoran.
+- [x] C15. Dos `setScreenAspect` antes de un cuadro: solo cuenta el último.
+- [x] C16. Un juego sin `resize` no cambia nunca `canvas.width` ni `W`.
+- [x] C17. `snapshot` se llama una sola vez y su valor es `RunningGame.state`; sin `snapshot`, `state` es null.
+- [x] C18. `pauseOnScreenChange` y `usesPointer` valen false si el juego no los define y copian el valor si los define.
+- [x] C19. `setView(v)` llama a `v.fieldResize(W, H)` al momento; con la vista puesta `render(dt)` sustituye a `draw`, con `dt` 0 en pausa o tras `end()`; un cambio de campo llama a `fieldResize`; `setView(null)` vuelve a `draw`.
+- [x] C20. `destroy()` llama a `cancelAnimationFrame` con el último id, quita los listeners de `window` y del canvas, y un cuadro pendiente que llegue después no llama a `update`, `draw` ni `render`.
 
 ---
 
