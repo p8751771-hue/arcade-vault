@@ -11,6 +11,9 @@ export default defineConfig({
       include: ["lib/arcade/engine.ts"],
       reporter: ["text", "html"],
       reportsDirectory: "coverage",
+      // Spec 32: sentencias 99 y no 100 porque el `return` de
+      // `onChangeOnly.field` con el mismo tamaño no se alcanza desde la API.
+      thresholds: { lines: 100, functions: 100, statements: 99, branches: 95 },
     },
   },
 });

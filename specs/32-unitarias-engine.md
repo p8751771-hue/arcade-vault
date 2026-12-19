@@ -96,7 +96,7 @@ Los pasos 2 y 3 no tocan ningún archivo en común. Si un subagente necesita una
 - [ ] `git diff qa -- lib/arcade/engine.ts` está vacío.
 - [ ] `npm test` termina con código 0 y ejecuta las pruebas de los dos archivos.
 - [ ] `npm run test:cobertura` termina con código 0 y deja el informe en `coverage/` (ya ignorado por git).
-- [ ] La cobertura de `lib/arcade/engine.ts` es 100 % de líneas, sentencias y funciones, y ≥ 95 % de ramas; el umbral está en `vitest.config.mts` y hace fallar el script si baja.
+- [ ] La cobertura de `lib/arcade/engine.ts` es 100 % de líneas y funciones, ≥ 99 % de sentencias y ≥ 95 % de ramas; el umbral está en `vitest.config.mts` y hace fallar el script si baja.
 - [ ] `npm run lint` y `npx tsc --noEmit` pasan sin errores.
 - [ ] `npx playwright test --project=humo` no recoge los archivos `*.test.ts` de Vitest (su `testDir` es `e2e/`).
 - [ ] Las tres dependencias nuevas tienen versión exacta (sin `^`).
@@ -155,6 +155,7 @@ Los pasos 2 y 3 no tocan ningún archivo en común. Si un subagente necesita una
 - **Sí:** pruebas junto al código (`lib/arcade/*.test.ts`). Así no se confunden con `e2e/` de Playwright.
 - **Sí:** dos archivos de pruebas, uno por subagente. Así los dos trabajan en paralelo sin tocar el mismo archivo.
 - **Sí:** las pruebas fijan el comportamiento actual, incluso el raro (E14). Cambiarlo es otro spec.
+- **Sí (corrección al integrar, 2026-12-18):** `coverage/**` en los `globalIgnores` de `eslint.config.mjs`, porque ESLint revisaba el informe HTML generado. Umbral de sentencias ≥ 99 % en lugar de 100 %. El `return` de `onChangeOnly.field` cuando el tamaño no cambia es inalcanzable desde la API pública: el motor solo avisa `field` al arrancar y cuando el ancho cambia de verdad. Cubrirlo exigiría tocar `engine.ts` o marcarlo con `v8 ignore`, y las dos cosas están fuera del alcance.
 - **No:** quitar `sonar.coverage.exclusions`. Con un solo archivo cubierto bloquearía los PR; va con el spec que lleve Vitest a CI.
 - **No:** Vitest en CI en este spec. Primero se fija la base; llevarlo a `e2e.yml` o a un workflow nuevo es otro spec.
 
