@@ -1,7 +1,7 @@
 // Spec 33: escenarios en Chrome real de un emulador Android. Solo se ejecuta
 // en `.github/workflows/mobile-android.yml` (proyecto `android`), un paso del
 // workflow por escenario con `--grep`. Cada escenario graba su propio vídeo.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   BASE,
   CARPETA,
@@ -11,7 +11,35 @@ import {
   PERFIL,
   type Movil,
 } from "./android/dispositivo";
-import { grabar } from "./android/grabacion";
+import { grabar, TOPE_MS } from "./android/grabacion";
+import { botonesEsperados, TURNO } from "./android/perder";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { ARCADE_GAMES } from "@/lib/arcade";
+import type { GameId } from "@/lib/games";
+
+// Spec 33: nombre de las partidas del workflow (excepción a `USUARIO-TEST`).
+const NOMBRE = "BOT.AND";
+const PUNTUACIONES = `${CARPETA}/puntuaciones.json`;
+const JUEGOS = Object.keys(ARCADE_GAMES) as GameId[];
+
+interface PartidaAndroid {
+  perfil: string;
+  orientacion: string;
+  juego: GameId;
+  modalidad: "2d" | "3d-general";
+  puntos: number;
+  guardada: boolean;
+  video: string[];
+}
+
+function anotar(partida: PartidaAndroid): void {
+  mkdirSync(CARPETA, { recursive: true });
+  const todas: PartidaAndroid[] = existsSync(PUNTUACIONES)
+    ? JSON.parse(readFileSync(PUNTUACIONES, "utf8"))
+    : [];
+  todas.push(partida);
+  writeFileSync(PUNTUACIONES, JSON.stringify(todas, null, 2));
+}
 
 const PAGINAS = [
   { ruta: "/", estado: 200 },
@@ -62,3 +90,109 @@ test("paginas", async () => {
     console.log(`vídeo de paginas: ${tramos.join(", ") || "sin tramos"}`);
   }
 });
+
+/** Activa VISTA 3D antes del primer punto; si la cabina cae a 2D, es infraestructura. */
+async function activar3d(page: Page): Promise<void> {
+  await test.step("activar vista 3D", async () => {
+    const vista = page
+      .getByRole("button", { name: /^VISTA 3D$|^3D NO DISPONIBLE$/ })
+      .filter({ visible: true })
+      .first();
+    await vista.tap();
+    // three.js se carga con import(): dar tiempo a la escena o a su caída.
+    await page.waitForTimeout(8000);
+    if ((await vista.innerText()).includes("NO DISPONIBLE")) {
+      throw new Error("infraestructura: WebGL no disponible en el emulador");
+    }
+    await expect(vista).toHaveAttribute("aria-pressed", "true");
+  });
+}
+
+const ESCENARIOS: {
+  id: GameId;
+  modalidad: PartidaAndroid["modalidad"];
+}[] = [
+  ...JUEGOS.map((id) => ({ id, modalidad: "2d" as const })),
+  { id: "culebra", modalidad: "3d-general" },
+];
+
+for (const { id, modalidad } of ESCENARIOS) {
+  const vista = modalidad === "2d" ? "2d" : "3d";
+  test(`${id} ${vista}`, async () => {
+    const video = grabar(`${PERFIL}-${ORIENTACION}-${id}-${vista}`, CARPETA);
+    const partida: PartidaAndroid = {
+      perfil: PERFIL,
+      orientacion: ORIENTACION,
+      juego: id,
+      modalidad,
+      puntos: 0,
+      guardada: false,
+      video: [],
+    };
+    const page = await movil.contexto.newPage();
+    try {
+      await page.goto(`${BASE}/juegos/${id}/jugar`);
+      // Empezar siempre en 2D y con la cámara general (preferencias recordadas).
+      await page.evaluate(() => {
+        localStorage.setItem("av_view", "2d");
+        localStorage.setItem("av_camera", "general");
+      });
+      await page.reload();
+      const fin = page.getByRole("dialog", { name: "FIN DEL JUEGO" });
+      if (vista === "3d") await activar3d(page);
+
+      await test.step("gamepad táctil", async () => {
+        for (const nombre of botonesEsperados(id)) {
+          const boton = page
+            .getByRole("button", { name: nombre })
+            .filter({ visible: true })
+            .first();
+          await expect(boton, `botón ${nombre}`).toBeVisible();
+          const caja = await boton.boundingBox();
+          expect
+            .soft(caja?.width ?? 0, `ancho de ${nombre}`)
+            .toBeGreaterThanOrEqual(48);
+          expect
+            .soft(caja?.height ?? 0, `alto de ${nombre}`)
+            .toBeGreaterThanOrEqual(48);
+        }
+      });
+
+      await test.step("jugar hasta el fin", async () => {
+        const inicio = Date.now();
+        for (let turno = 0; !(await fin.isVisible()); turno++) {
+          if (Date.now() - inicio > TOPE_MS - 60_000) {
+            throw new Error("partida demasiado larga");
+          }
+          // Un toque puede fallar justo cuando se abre la pantalla de fin.
+          await TURNO[id](page, turno).catch(() => undefined);
+        }
+      });
+
+      await test.step("fin de partida y guardar", async () => {
+        const campo = fin.getByRole("textbox");
+        await expect(
+          campo,
+          "el teclado no se abre solo (spec 22)",
+        ).not.toBeFocused();
+        const texto = await fin.innerText();
+        const puntos = /PUNTUACIÓN FINAL\s+([\d.]+)/.exec(texto)?.[1] ?? "0";
+        partida.puntos = Number(puntos.replaceAll(".", ""));
+        await campo.tap();
+        await campo.fill(NOMBRE);
+        await fin.getByRole("button", { name: "GUARDAR PUNTUACIÓN" }).tap();
+        await expect(
+          fin.getByRole("status", { name: "PUNTUACIÓN GUARDADA" }),
+        ).toBeVisible({ timeout: 30_000 });
+        partida.guardada = true;
+        console.log(`${id} ${vista}: ¡logré ${partida.puntos} puntos!`);
+        // Que el guardado se vea en el vídeo.
+        await page.waitForTimeout(2000);
+      });
+    } finally {
+      partida.video = await video.parar();
+      anotar(partida);
+      await page.close();
+    }
+  });
+}

@@ -67,15 +67,21 @@ jobs:
 
       - name: Arrancar el emulador
         run: |
-          nohup emulator -avd arcade -no-window -gpu swiftshader_indirect -noaudio \
-            -no-boot-anim -no-snapshot > "$RUNNER_TEMP/emulador.log" 2>&1 &
-          adb wait-for-device
+          LOG="$RUNNER_TEMP/emulador.log"
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
+          nohup "$ANDROID_HOME/emulator/emulator" -avd arcade -no-window -accel on \
+            -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot \
+            > "$LOG" 2>&1 &
+          PID=$!
+          arrancado() { [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; }
+          # Tope de 5 min; si el emulador muere, se ve su log y el job falla ya.
           for i in $(seq 1 150); do
-            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
+            arrancado && break
+            kill -0 "$PID" 2>/dev/null || { echo "el emulador terminó"; cat "$LOG"; exit 1; }
             sleep 2
           done
-          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] \
-            || { tail -50 "$RUNNER_TEMP/emulador.log"; exit 1; }
+          arrancado || { echo "el emulador no arrancó en 5 min"; tail -80 "$LOG"; exit 1; }
+          adb devices
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
@@ -83,7 +89,7 @@ jobs:
           # `adb root` reinicia adbd y borra los reverse: va antes que ellos.
           adb root || true
           sleep 3
-          adb wait-for-device
+          timeout 60 adb wait-for-device
           adb shell am set-debug-app --persistent com.android.chrome
           # Sin esto Android 14 abre el aviso de notificaciones encima de la página.
           adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
@@ -92,6 +98,35 @@ jobs:
 
       - name: Páginas
         run: npx playwright test --project=android --grep "paginas"
+
+      # Un paso por juego: si uno falla, los demás siguen (`!cancelled()`).
+      - name: ASTEROIDES 2D
+        if: ${{ !cancelled() }}
+        run: npx playwright test --project=android --grep "asteroides 2d"
+
+      - name: BLOQUES 2D
+        if: ${{ !cancelled() }}
+        run: npx playwright test --project=android --grep "bloques 2d"
+
+      - name: LADRILLOS 2D
+        if: ${{ !cancelled() }}
+        run: npx playwright test --project=android --grep "ladrillos 2d"
+
+      - name: CULEBRA 2D
+        if: ${{ !cancelled() }}
+        run: npx playwright test --project=android --grep "culebra 2d"
+
+      - name: CRUCE 2D
+        if: ${{ !cancelled() }}
+        run: npx playwright test --project=android --grep "cruce 2d"
+
+      - name: CULEBRA 3D
+        if: ${{ !cancelled() }}
+        run: npx playwright test --project=android --grep "culebra 3d"
+
+      - name: Puntuaciones
+        if: ${{ !cancelled() }}
+        run: cat e2e/resultados/android/puntuaciones.json || true
 
       - name: Subir vídeos
         if: always()
