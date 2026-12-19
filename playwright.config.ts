@@ -64,5 +64,16 @@ export default defineConfig({
       timeout: 180_000,
       use: { ...devices["Desktop Chrome"], trace: "off", video: "off" },
     },
+    {
+      // Spec 33: Chrome real de un emulador Android con el API `_android`. Solo
+      // en `.github/workflows/mobile-android.yml`; el vídeo es `screenrecord`
+      // (`e2e/android/grabacion.ts`), no el de Playwright. Partidas largas.
+      name: "android",
+      testMatch: "mobile-android.spec.ts",
+      fullyParallel: false,
+      workers: 1,
+      timeout: 15 * 60_000,
+      use: { trace: "off", video: "off" },
+    },
   ],
 });

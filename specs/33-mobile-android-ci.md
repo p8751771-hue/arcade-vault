@@ -30,7 +30,7 @@ Este spec **rompe una regla de datos a propósito.** Hoy las filas que no son de
   - **Solo mientras se implementa**, también con `push` a la rama `spec-33-mobile-android-ci`, y solo a esa rama, para verlo en vivo en Actions. El paso 7 quita ese disparador antes del PR a `qa`.
   - Matriz de **8 jobs**: 4 perfiles × 2 orientaciones.
   - Cada job es un emulador visible por separado en la página del run, con un paso por escenario.
-- **Emulador:** `reactivecircus/android-emulator-runner`, imagen `x86_64` con Chrome y `-no-window`, acelerado con KVM gracias a una regla `udev` del propio job.
+- **Emulador:** el SDK de Android que ya trae el runner (`sdkmanager`, `avdmanager`, `emulator`), imagen `system-images;android-34;google_apis;x86_64` con Chrome y `-no-window`, acelerado con KVM gracias a una regla `udev` del propio job. Arranca en segundo plano en un paso propio y sigue vivo durante los pasos de escenario.
 - **Web:** se levanta con el compose del spec 25 (`docker compose up -d --build web`), en `127.0.0.1:3000` del runner.
 - **Red:** `adb reverse tcp:3000 tcp:3000`, para que Chrome del emulador abra `http://localhost:3000`.
 - **Proyecto nuevo de Playwright, `android`** (`e2e/mobile-android.spec.ts`, con ayudas en `e2e/android/`):
@@ -187,6 +187,10 @@ interface PartidaAndroid {
   - GitHub solo deja lanzar a mano (`workflow_dispatch`) un workflow que ya está en `main`, así que sin `push` no se podría ver un run hasta el merge.
   - Esos runs de desarrollo también guardan filas `BOT.AND` y, desde el paso 6, comentan en el issue: son partidas reales.
   - El paso 7 quita el disparador.
+- **Sí:** arrancar el emulador a mano con el SDK del runner (decidido por la persona el 2026-12-19, en el paso 2).
+  - El emulador arranca en segundo plano y cada escenario es un paso propio del workflow, que se ve avanzar en Actions y que el revisor lee por la API.
+- **No:** `reactivecircus/android-emulator-runner`, aunque se usó en el paso 1 y demostró que KVM y Chrome funcionan. Apaga el emulador al terminar su único paso, así que todos los escenarios quedarían dentro de un solo paso.
+- **Sí:** `adb root` antes de `adb reverse`, porque reiniciar adbd borra los reverse. Además, `pm grant com.android.chrome android.permission.POST_NOTIFICATIONS` antes de abrir Chrome, porque en Android 14 el aviso de notificaciones tapa la página (run 1 del paso 1).
 - **Sí:** `adb reverse tcp:3000 tcp:3000` y `http://localhost:3000`. Es el mismo origen que el humo, el FPS y las pruebas manuales, Chrome lo trata como contexto seguro y no abre ningún puerto.
 - **No:** `http://10.0.2.2:3000`. No es contexto seguro y daría un origen distinto al resto de pruebas.
 - **Sí:** el API `_android` de Playwright. Comprueba de verdad (desbordes, gamepad, foco del campo) con la herramienta que el proyecto ya usa.

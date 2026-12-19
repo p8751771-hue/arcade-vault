@@ -1,8 +1,9 @@
 # Partidas Android en GitHub Actions (spec 33). Levanta `web` del spec 25,
-# arranca un emulador Android acelerado por KVM y abre la app en su Chrome por
-# `adb reverse` (http://localhost:3000, mismo origen que el humo). Nunca en PR.
-# El disparador `push` es temporal (solo esta rama, para verlo en vivo mientras
-# se implementa): el paso 7 del spec lo quita antes del PR a `qa`.
+# arranca un emulador Android acelerado por KVM con el SDK del runner (en
+# segundo plano, para que cada escenario sea un paso propio) y maneja su Chrome
+# con Playwright `_android` por `adb reverse` (http://localhost:3000). Nunca en
+# PR. El disparador `push` es temporal (solo esta rama, para verlo en vivo
+# mientras se implementa): el paso 7 del spec lo quita antes del PR a `qa`.
 name: mobile-android
 
 on:
@@ -17,11 +18,14 @@ jobs:
   android:
     name: "Medium Phone · vertical"
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       # Compose las interpola como argumentos de build de `web` (spec 25).
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      ANDROID_PERFIL: medium_phone
+      ANDROID_ORIENTACION: vertical
+      IMAGEN: "system-images;android-34;google_apis;x86_64"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -44,43 +48,62 @@ jobs:
           docker compose logs web
           exit 1
 
-      - name: Emulador y Chrome
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: medium_phone
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          disable-animations: true
-          # Cada línea se ejecuta por separado.
-          script: |
-            mkdir -p e2e/resultados/android
-            adb shell pm list packages com.android.chrome
-            # `adb root` reinicia adbd y borra los reverse: va antes que ellos.
-            adb root || true
-            sleep 3
-            adb wait-for-device
-            adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
-            adb shell am set-debug-app --persistent com.android.chrome
-            # Sin esto Android 14 abre el aviso de notificaciones encima de la página.
-            adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
-            adb reverse tcp:3000 tcp:3000
-            adb reverse --list
-            adb shell am start -a android.intent.action.VIEW -d http://localhost:3000/ com.android.chrome
-            sleep 15
-            adb shell screenrecord --time-limit 10 /sdcard/paso1.mp4
-            adb pull /sdcard/paso1.mp4 e2e/resultados/android/medium_phone-vertical-paso1.mp4
+          node-version-file: .nvmrc
+          cache: npm
 
-      - name: Subir vídeo
+      - name: Dependencias
+        run: npm ci
+
+      - name: Instalar el emulador
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$SDK/sdkmanager" --licenses > /dev/null
+          "$SDK/sdkmanager" --install emulator platform-tools "$IMAGEN" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n arcade -k "$IMAGEN" -d "$ANDROID_PERFIL" --force
+
+      - name: Arrancar el emulador
+        run: |
+          nohup emulator -avd arcade -no-window -gpu swiftshader_indirect -noaudio \
+            -no-boot-anim -no-snapshot > "$RUNNER_TEMP/emulador.log" 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 150); do
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
+            sleep 2
+          done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] \
+            || { tail -50 "$RUNNER_TEMP/emulador.log"; exit 1; }
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell pm list packages com.android.chrome
+          # `adb root` reinicia adbd y borra los reverse: va antes que ellos.
+          adb root || true
+          sleep 3
+          adb wait-for-device
+          adb shell am set-debug-app --persistent com.android.chrome
+          # Sin esto Android 14 abre el aviso de notificaciones encima de la página.
+          adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
+          adb reverse tcp:3000 tcp:3000
+          adb reverse --list
+
+      - name: Páginas
+        run: npx playwright test --project=android --grep "paginas"
+
+      - name: Subir vídeos
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mobile-android-medium_phone-vertical
+          name: mobile-android-${{ env.ANDROID_PERFIL }}-${{ env.ANDROID_ORIENTACION }}
           path: e2e/resultados/android/
           retention-days: 90
           if-no-files-found: warn
 
       - name: Parar el entorno
         if: always()
-        run: docker compose down
+        run: |
+          adb emu kill || true
+          docker compose down
