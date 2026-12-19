@@ -115,6 +115,16 @@ async function activar3d(page: Page): Promise<void> {
       .filter({ visible: true })
       .first();
     await vista.tap();
+    // Pasados 3 s de partida (spec 19) la cabina pide confirmar el cambio de
+    // modalidad: se acepta, la partida vuelve a empezar en 3d-general.
+    const reiniciar = page.getByRole("button", { name: "CAMBIAR Y REINICIAR" });
+    const pide = await reiniciar
+      .waitFor({ state: "visible", timeout: 3000 })
+      .then(() => true)
+      .catch(() => false);
+    if (pide) {
+      await reiniciar.tap();
+    }
     // three.js se carga con import(): dar tiempo a la escena o a su caída.
     await page.waitForTimeout(8000);
     if ((await vista.innerText()).includes("NO DISPONIBLE")) {

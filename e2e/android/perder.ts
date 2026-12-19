@@ -65,9 +65,11 @@ export const TURNO: Record<
   culebra: async (page) => {
     await page.waitForTimeout(1000);
   },
-  // Saltar hacia arriba sin mirar: avanza (puntos) hasta que algo la pilla.
-  cruce: async (page) => {
-    await tocar(page, "Arriba");
-    await page.waitForTimeout(350);
+  // Unos saltos al empezar cada vida (puntos) y luego quieta: el reloj de la
+  // vida (`tiempoMax`, 30 s) o el tráfico la terminan. Saltar siempre hacia
+  // arriba resultó demasiado seguro: la partida pasaba de 10 min.
+  cruce: async (page, turno) => {
+    if (turno % 40 < 3) await tocar(page, "Arriba");
+    await page.waitForTimeout(1000);
   },
 } as Record<GameId, (page: Page, turno: number) => Promise<void>>;
