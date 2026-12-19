@@ -43,9 +43,10 @@ function anotar(partida: PartidaAndroid): void {
 
 const PAGINAS = [
   { ruta: "/", estado: 200 },
-  { ruta: "/juegos", estado: 200 },
+  { ruta: "/biblioteca", estado: 200 },
   { ruta: "/juegos/culebra", estado: 200 },
   { ruta: "/acerca-de", estado: 200 },
+  { ruta: "/salon-de-la-fama", estado: 200 },
   { ruta: "/no-existe-spec-33", estado: 404 },
 ];
 
@@ -64,6 +65,21 @@ test("paginas", async () => {
   const video = grabar(`${PERFIL}-${ORIENTACION}-paginas`, CARPETA);
   try {
     const page = await movil.contexto.newPage();
+    await page.goto(BASE + "/");
+    // Diagnóstico: el gamepad táctil (spec 20) depende de `pointer: coarse`.
+    console.log(
+      "medios:",
+      await page.evaluate(() =>
+        [
+          "(pointer: coarse)",
+          "(pointer: fine)",
+          "(any-pointer: coarse)",
+          "(hover: hover)",
+        ]
+          .map((m) => `${m}=${matchMedia(m).matches}`)
+          .join(" "),
+      ),
+    );
     for (const { ruta, estado } of PAGINAS) {
       await test.step(ruta, async () => {
         const respuesta = await page.goto(BASE + ruta);
