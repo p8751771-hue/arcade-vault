@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     "references/**",
     // Informes y trazas que genera Playwright (spec 25).
     "e2e/resultados/**",
+    // Informe HTML de cobertura de Vitest (spec 32).
+    "coverage/**",
   ]),
 ]);
 
