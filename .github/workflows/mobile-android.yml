@@ -15,16 +15,32 @@ permissions:
   contents: read
 
 jobs:
+  # Un job por emulador: 4 perfiles (los breakpoints de docs/pruebas-mobile-
+  # android.md) × 2 orientaciones. Cada uno se ve por separado en el run.
   android:
-    name: "Medium Phone · vertical"
+    name: "${{ matrix.nombre }} · ${{ matrix.orientacion }}"
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        perfil: [small_phone, medium_phone, pixel_fold, medium_tablet]
+        orientacion: [vertical, horizontal]
+        include:
+          - perfil: small_phone
+            nombre: Small Phone
+          - perfil: medium_phone
+            nombre: Medium Phone
+          - perfil: pixel_fold
+            nombre: Pixel Fold
+          - perfil: medium_tablet
+            nombre: Medium Tablet
     env:
       # Compose las interpola como argumentos de build de `web` (spec 25).
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-      ANDROID_PERFIL: medium_phone
-      ANDROID_ORIENTACION: vertical
+      ANDROID_PERFIL: ${{ matrix.perfil }}
+      ANDROID_ORIENTACION: ${{ matrix.orientacion }}
       IMAGEN: "system-images;android-34;google_apis;x86_64"
       # avdmanager y emulator buscan el AVD en carpetas distintas por defecto.
       ANDROID_AVD_HOME: /home/runner/.android/avd
@@ -66,7 +82,8 @@ jobs:
           yes | "$SDK/sdkmanager" --licenses > /dev/null
           "$SDK/sdkmanager" --install emulator platform-tools "$IMAGEN" > /dev/null
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$SDK/avdmanager" create avd -n arcade -k "$IMAGEN" -d "$ANDROID_PERFIL" --force
+          echo no | "$SDK/avdmanager" create avd -n arcade -k "$IMAGEN" -d "$ANDROID_PERFIL" --force \
+            || { echo "perfil $ANDROID_PERFIL desconocido; los válidos:"; "$SDK/avdmanager" list device -c; exit 1; }
           "$ANDROID_HOME/emulator/emulator" -list-avds
 
       - name: Arrancar el emulador
@@ -99,6 +116,10 @@ jobs:
           adb shell am set-debug-app --persistent com.android.chrome
           # Sin esto Android 14 abre el aviso de notificaciones encima de la página.
           adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
+          if [ "$ANDROID_ORIENTACION" = horizontal ]; then
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 1
+          fi
           adb reverse tcp:3000 tcp:3000
           adb reverse --list
 
@@ -143,8 +164,57 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
+      # Solo el JSON, para que `comentar` no descargue los vídeos.
+      - name: Subir puntuaciones
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: puntuaciones-${{ env.ANDROID_PERFIL }}-${{ env.ANDROID_ORIENTACION }}
+          path: e2e/resultados/android/puntuaciones.json
+          retention-days: 90
+          if-no-files-found: ignore
+
       - name: Parar el entorno
         if: always()
         run: |
           adb emu kill || true
           docker compose down
+
+  # Un comentario por run en el issue fijo «Partidas Android (spec 33)», aunque
+  # algún emulador falle. Único job con permiso de escritura (issues).
+  comentar:
+    name: Comentar puntuaciones
+    needs: android
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: puntuaciones-*
+          path: puntuaciones
+
+      - name: Comentar en el issue
+        run: |
+          mkdir -p puntuaciones
+          INICIO=$(gh run view "$GITHUB_RUN_ID" --json createdAt --jq .createdAt)
+          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          node scripts/mobile/comentario.mjs puntuaciones "$URL" "$INICIO" > comentario.md
+          cat comentario.md
+          gh label create mobile-android --color 6e8677 \
+            --description "Partidas Android del spec 33" 2>/dev/null || true
+          ISSUE=$(gh issue list --label mobile-android --state open --limit 1 --json number --jq '.[0].number')
+          if [ -z "$ISSUE" ]; then
+            ISSUE=$(gh issue create --title "Partidas Android (spec 33)" --label mobile-android \
+              --body "Cada run de \`.github/workflows/mobile-android.yml\` comenta aquí sus puntuaciones (\`BOT.AND\`)." \
+              | grep -oE '[0-9]+$')
+          fi
+          gh issue comment "$ISSUE" --body-file comentario.md
