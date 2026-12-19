@@ -1,0 +1,86 @@
+# Partidas Android en GitHub Actions (spec 33). Levanta `web` del spec 25,
+# arranca un emulador Android acelerado por KVM y abre la app en su Chrome por
+# `adb reverse` (http://localhost:3000, mismo origen que el humo). Nunca en PR.
+# El disparador `push` es temporal (solo esta rama, para verlo en vivo mientras
+# se implementa): el paso 7 del spec lo quita antes del PR a `qa`.
+name: mobile-android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [spec-33-mobile-android-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: "Medium Phone · vertical"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Compose las interpola como argumentos de build de `web` (spec 25).
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Levantar web
+        run: |
+          docker compose up -d --build web
+          for i in $(seq 1 90); do
+            if curl -fsS -o /dev/null http://localhost:3000/; then exit 0; fi
+            sleep 2
+          done
+          echo "web no responde en http://localhost:3000" >&2
+          docker compose logs web
+          exit 1
+
+      - name: Emulador y Chrome
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: medium_phone
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          # Cada línea se ejecuta por separado.
+          script: |
+            mkdir -p e2e/resultados/android
+            adb shell pm list packages com.android.chrome
+            # `adb root` reinicia adbd y borra los reverse: va antes que ellos.
+            adb root || true
+            sleep 3
+            adb wait-for-device
+            adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+            adb shell am set-debug-app --persistent com.android.chrome
+            # Sin esto Android 14 abre el aviso de notificaciones encima de la página.
+            adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
+            adb reverse tcp:3000 tcp:3000
+            adb reverse --list
+            adb shell am start -a android.intent.action.VIEW -d http://localhost:3000/ com.android.chrome
+            sleep 15
+            adb shell screenrecord --time-limit 10 /sdcard/paso1.mp4
+            adb pull /sdcard/paso1.mp4 e2e/resultados/android/medium_phone-vertical-paso1.mp4
+
+      - name: Subir vídeo
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-android-medium_phone-vertical
+          path: e2e/resultados/android/
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Parar el entorno
+        if: always()
+        run: docker compose down
