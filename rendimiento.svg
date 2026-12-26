@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="345" viewBox="0 0 840 345" role="img" aria-labelledby="t d">
+<title id="t">Rendimiento (/perf)</title>
+<desc id="d">Último /perf del 2026-12-14: asteroides 38,3 FPS, bloques 37,7 FPS, ladrillos 35,6 FPS, culebra 40,3 FPS, cruce 40,3 FPS en el contenedor; emulador no medido; HTTP p95 709,1 ms.</desc>
+<defs>
+  <pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8aa293"/><rect width="2" height="6" fill="#000000"/></pattern>
+  <pattern id="punteado" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#8aa293"/><rect x="1" y="1" width="2" height="2" fill="#000000"/></pattern>
+  <pattern id="rayado2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><rect width="6" height="6" fill="#6e8677"/><rect width="2" height="6" fill="#2f3b34"/></pattern>
+</defs>
+<rect width="840" height="345" fill="#748c7d"/>
+<rect x="4" y="4" width="832" height="337" fill="#8aa293" stroke="#2f3b34" stroke-width="2"/>
+<text x="20" y="32" font-family="'Courier Prime', 'Courier New', monospace" font-size="16" font-weight="bold" fill="#000000" text-anchor="start">RENDIMIENTO (/PERF)</text>
+
+<line x1="16" y1="46" x2="824" y2="46" stroke="#2f3b34" stroke-width="2"/>
+<text x="20" y="74" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">FPS 2D EN EL CONTENEDOR (CPU ×4)</text>
+<line x1="64" y1="226" x2="430" y2="226" stroke="#6e8677" stroke-width="1"/>
+<text x="58" y="230" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">0</text>
+<line x1="64" y1="182.66666666666669" x2="430" y2="182.66666666666669" stroke="#6e8677" stroke-width="1"/>
+<text x="58" y="186.66666666666669" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">20</text>
+<line x1="64" y1="139.33333333333334" x2="430" y2="139.33333333333334" stroke="#6e8677" stroke-width="1"/>
+<text x="58" y="143.33333333333334" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">40</text>
+<line x1="64" y1="96" x2="430" y2="96" stroke="#6e8677" stroke-width="1"/>
+<text x="58" y="100" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">60</text>
+<line x1="64" y1="226" x2="430" y2="226" stroke="#2f3b34" stroke-width="1"/>
+<line x1="155.5" y1="92" x2="155.5" y2="226" stroke="#000000" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="159.5" y="104" font-family="'Courier Prime', 'Courier New', monospace" font-size="10" font-weight="normal" fill="#0e1511" text-anchor="start">CAMBIO DE MEDICIÓN</text>
+<text x="64" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">09/12</text>
+<text x="247" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">10/12</text>
+<text x="430" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">14/12</text>
+<polyline points="64,96 247,149.3 430,143.01666666666665" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="64" cy="96" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<circle cx="247" cy="149.3" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<circle cx="430" cy="143.01666666666665" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<polyline points="64,96.21666666666667 247,150.38333333333333 430,144.31666666666666" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 4"/>
+<rect x="59.5" y="91.71666666666667" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<rect x="242.5" y="145.88333333333333" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<rect x="425.5" y="139.81666666666666" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<polyline points="64,96.21666666666667 247,152.11666666666667 430,148.86666666666667" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"/>
+<path d="M64 90.71666666666667L69.5 100.71666666666667H58.5Z" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<path d="M247 146.61666666666667L252.5 156.61666666666667H241.5Z" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<path d="M430 143.36666666666667L435.5 153.36666666666667H424.5Z" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<polyline points="64,96.86666666666665 247,148.43333333333334 430,138.68333333333334" fill="none" stroke="#2f3b34" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M64 91.36666666666665L69.5 96.86666666666665L64 102.36666666666665L58.5 96.86666666666665Z" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<path d="M247 142.93333333333334L252.5 148.43333333333334L247 153.93333333333334L241.5 148.43333333333334Z" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<path d="M430 133.18333333333334L435.5 138.68333333333334L430 144.18333333333334L424.5 138.68333333333334Z" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<polyline points="64,96.21666666666667 247,151.46666666666667 430,138.68333333333334" fill="none" stroke="#2f3b34" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 4"/>
+<circle cx="64" cy="96.21666666666667" r="4.5" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<circle cx="247" cy="151.46666666666667" r="4.5" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<circle cx="430" cy="138.68333333333334" r="4.5" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<line x1="20" y1="262" x2="42" y2="262" stroke="#000000" stroke-width="2" />
+<circle cx="31" cy="262" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="48" y="266" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">ASTEROIDES</text>
+<line x1="128" y1="262" x2="150" y2="262" stroke="#000000" stroke-width="2" stroke-dasharray="7 4"/>
+<rect x="134.5" y="257.5" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="156" y="266" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">BLOQUES</text>
+<line x1="215.6" y1="262" x2="237.6" y2="262" stroke="#000000" stroke-width="2" stroke-dasharray="2 3"/>
+<path d="M226.6 256.5L232.1 266.5H221.1Z" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="243.6" y="266" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">LADRILLOS</text>
+<line x1="316.79999999999995" y1="262" x2="338.79999999999995" y2="262" stroke="#2f3b34" stroke-width="2" />
+<path d="M327.79999999999995 256.5L333.29999999999995 262L327.79999999999995 267.5L322.29999999999995 262Z" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<text x="344.79999999999995" y="266" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">CULEBRA</text>
+<line x1="20" y1="280" x2="42" y2="280" stroke="#2f3b34" stroke-width="2" stroke-dasharray="7 4"/>
+<circle cx="31" cy="280" r="4.5" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<text x="48" y="284" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">CRUCE</text>
+<text x="470" y="74" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">FPS EN EL EMULADOR</text>
+<line x1="504" y1="226" x2="650" y2="226" stroke="#6e8677" stroke-width="1"/>
+<text x="498" y="230" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">0</text>
+<line x1="504" y1="182.66666666666669" x2="650" y2="182.66666666666669" stroke="#6e8677" stroke-width="1"/>
+<text x="498" y="186.66666666666669" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">20</text>
+<line x1="504" y1="139.33333333333334" x2="650" y2="139.33333333333334" stroke="#6e8677" stroke-width="1"/>
+<text x="498" y="143.33333333333334" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">40</text>
+<line x1="504" y1="96" x2="650" y2="96" stroke="#6e8677" stroke-width="1"/>
+<text x="498" y="100" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">60</text>
+<line x1="504" y1="226" x2="650" y2="226" stroke="#2f3b34" stroke-width="1"/>
+<text x="504" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">09/12</text>
+<text x="577" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">10/12</text>
+<text x="650" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">14/12</text>
+<circle cx="577" cy="96.86666666666665" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<rect x="572.5" y="91.93333333333334" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<line x1="460" y1="262" x2="482" y2="262" stroke="#000000" stroke-width="2" />
+<circle cx="471" cy="262" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="488" y="266" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">CRUCE</text>
+<line x1="534" y1="262" x2="556" y2="262" stroke="#000000" stroke-width="2" stroke-dasharray="7 4"/>
+<rect x="540.5" y="257.5" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="562" y="266" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">CULEBRA</text>
+<text x="680" y="74" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">HTTP p95 (MS)</text>
+<line x1="714" y1="226" x2="810" y2="226" stroke="#6e8677" stroke-width="1"/>
+<text x="708" y="230" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">0</text>
+<line x1="714" y1="161" x2="810" y2="161" stroke="#6e8677" stroke-width="1"/>
+<text x="708" y="165" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">500</text>
+<line x1="714" y1="96" x2="810" y2="96" stroke="#6e8677" stroke-width="1"/>
+<text x="708" y="100" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">1000</text>
+<line x1="714" y1="226" x2="810" y2="226" stroke="#2f3b34" stroke-width="1"/>
+<text x="714" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">09/12</text>
+<text x="762" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">10/12</text>
+<text x="810" y="242" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">14/12</text>
+<polyline points="714,133.635 762,168.956 810,133.817" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="714" cy="133.635" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<circle cx="762" cy="168.956" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<circle cx="810" cy="133.817" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="20" y="306" font-family="'Courier Prime', 'Courier New', monospace" font-size="12" font-weight="normal" fill="#000000" text-anchor="start">ÚLTIMO /perf 14/12/2026: 1920x1080 DPR 2 · PÍXEL IGUAL · TRIVY 0 CRIT / 0 HIGH</text>
+<text x="20" y="329" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">3 MEDICIONES EN specs/perf/informes/ · ACTUALIZADO 26/12/2026 20:54 UTC · CADA HORA Y EN CADA MERGE</text>
+</svg>

@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "dias": [
+    {
+      "dia": "2026-12-14",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 0
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 53.8,
+          "funciones": 43.6,
+          "ramas": 35.4
+        },
+        "qa": {
+          "lineas": 53.7,
+          "funciones": 43.6,
+          "ramas": 35.5
+        }
+      }
+    },
+    {
+      "dia": "2026-12-15",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 0
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 53.8,
+          "funciones": 43.6,
+          "ramas": 35.6
+        }
+      }
+    },
+    {
+      "dia": "2026-12-16",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 0
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 53.8,
+          "funciones": 43.6,
+          "ramas": 35.6
+        }
+      }
+    },
+    {
+      "dia": "2026-12-17",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 0
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 53.8,
+          "funciones": 43.6,
+          "ramas": 35.6
+        }
+      }
+    },
+    {
+      "dia": "2026-12-18",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 0
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 53.8,
+          "funciones": 43.6,
+          "ramas": 35.6
+        }
+      }
+    },
+    {
+      "dia": "2026-12-19",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 1
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.5
+        }
+      }
+    },
+    {
+      "dia": "2026-12-20",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 1
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.5
+        }
+      }
+    },
+    {
+      "dia": "2026-12-21",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 1
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.5
+        }
+      }
+    },
+    {
+      "dia": "2026-12-22",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 1
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.5
+        }
+      }
+    },
+    {
+      "dia": "2026-12-23",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 1
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.5
+        }
+      }
+    },
+    {
+      "dia": "2026-12-24",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 1
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.5
+        }
+      }
+    },
+    {
+      "dia": "2026-12-25",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 1
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.5
+        }
+      }
+    },
+    {
+      "dia": "2026-12-26",
+      "issues": {
+        "defectos": 0,
+        "mejoras": 0,
+        "sonar": 0,
+        "otros": 1
+      },
+      "sonar": {
+        "bugs": 0,
+        "vulnerabilidades": 0,
+        "codeSmells": 0,
+        "hotspots": 0
+      },
+      "cobertura": {
+        "main": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.4
+        },
+        "qa": {
+          "lineas": 54,
+          "funciones": 43.8,
+          "ramas": 36.5
+        }
+      }
+    }
+  ]
+}
