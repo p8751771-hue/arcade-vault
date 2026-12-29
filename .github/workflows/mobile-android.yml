@@ -2,12 +2,17 @@
 # arranca un emulador Android acelerado por KVM con el SDK del runner (en
 # segundo plano, para que cada escenario sea un paso propio) y maneja su Chrome
 # con Playwright `_android` por `adb reverse` (http://localhost:3000). Nunca en
-# PR. El disparador `push` es temporal (solo esta rama, para verlo en vivo
-# mientras se implementa): el paso 7 del spec lo quita antes del PR a `qa`.
+# push ni en PR, y no es check obligatorio.
 name: mobile-android
 
 on:
+  # Sábado 06:10 en Santiago todo el año: 09:10 UTC con horario de verano
+  # (UTC−3) y 10:10 UTC con el de invierno (UTC−4). `hora` descarta el otro.
+  schedule:
+    - cron: "10 9 * * 6"
+    - cron: "10 10 * * 6"
   workflow_dispatch:
+  # Temporal, solo para probar los arreglos en esta rama: el paso 7 lo quita.
   push:
     branches: [spec-33-mobile-android-ci]
 
@@ -15,10 +20,30 @@ permissions:
   contents: read
 
 jobs:
+  hora:
+    name: Hora de Santiago
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      seguir: ${{ steps.hora.outputs.seguir }}
+    steps:
+      - id: hora
+        run: |
+          H=$(TZ=America/Santiago date +%H)
+          echo "Son las $(TZ=America/Santiago date +%H:%M) en Santiago."
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$H" = 06 ]; then
+            echo "seguir=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "seguir=false" >> "$GITHUB_OUTPUT"
+            echo "No es el disparo de las 06:10 locales: no se juega."
+          fi
+
   # Un job por emulador: 4 perfiles (los breakpoints de docs/pruebas-mobile-
   # android.md) × 2 orientaciones. Cada uno se ve por separado en el run.
   android:
     name: "${{ matrix.nombre }} · ${{ matrix.orientacion }}"
+    needs: hora
+    if: ${{ needs.hora.outputs.seguir == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -124,31 +149,38 @@ jobs:
           adb reverse --list
 
       - name: Páginas
+        timeout-minutes: 10
         run: npx playwright test --project=android --grep "paginas"
 
       # Un paso por juego: si uno falla, los demás siguen (`!cancelled()`).
       - name: ASTEROIDES 2D
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: npx playwright test --project=android --grep "asteroides 2d"
 
       - name: BLOQUES 2D
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: npx playwright test --project=android --grep "bloques 2d"
 
       - name: LADRILLOS 2D
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: npx playwright test --project=android --grep "ladrillos 2d"
 
       - name: CULEBRA 2D
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: npx playwright test --project=android --grep "culebra 2d"
 
       - name: CRUCE 2D
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: npx playwright test --project=android --grep "cruce 2d"
 
       - name: CULEBRA 3D
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: npx playwright test --project=android --grep "culebra 3d"
 
       - name: Puntuaciones
@@ -184,8 +216,8 @@ jobs:
   # algún emulador falle. Único job con permiso de escritura (issues).
   comentar:
     name: Comentar puntuaciones
-    needs: android
-    if: ${{ always() }}
+    needs: [hora, android]
+    if: ${{ always() && needs.hora.outputs.seguir == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

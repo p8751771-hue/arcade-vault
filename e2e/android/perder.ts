@@ -46,9 +46,11 @@ export const TURNO: Record<
   GameId,
   (page: Page, turno: number) => Promise<void>
 > = {
-  // Dispara mucho (puntos) y empuja girando: la nave acaba chocando.
+  // Dispara mucho (puntos) y empuja girando: la nave acaba chocando. Pasados
+  // unos 150 turnos deja de disparar, porque en Pixel Fold la partida pasaba
+  // de 9 min: sin disparos las rocas la alcanzan antes.
   asteroides: async (page, turno) => {
-    await tocar(page, /^[A-Z]: DISPARA$/);
+    if (turno < 150) await tocar(page, /^[A-Z]: DISPARA$/);
     await tocar(page, turno % 3 === 0 ? "Izquierda" : "Arriba");
   },
   // Dejar caer cada pieza al momento llena el pozo en pocos segundos.

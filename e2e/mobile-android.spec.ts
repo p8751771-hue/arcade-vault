@@ -210,7 +210,9 @@ for (const { id, modalidad } of ESCENARIOS) {
         partida.puntos = Number(puntos.replaceAll(".", ""));
         await campo.tap();
         await campo.fill(NOMBRE);
-        await fin.getByRole("button", { name: "GUARDAR PUNTUACIÓN" }).tap();
+        // Enter envía el formulario: el teclado de Android sigue abierto tras
+        // escribir y el diálogo tapa el botón GUARDAR, que no recibe el toque.
+        await campo.press("Enter");
         await expect(
           fin.getByRole("status", { name: "PUNTUACIÓN GUARDADA" }),
         ).toBeVisible({ timeout: 30_000 });

@@ -14,7 +14,8 @@ export interface Grabacion {
 }
 
 function adb(...args: string[]): void {
-  execFileSync("adb", args, { stdio: "ignore" });
+  // Con tope: un `adb` colgado dejaba el paso esperando hasta el límite del job.
+  execFileSync("adb", args, { stdio: "ignore", timeout: 30_000 });
 }
 
 export function grabar(nombre: string, carpeta: string): Grabacion {
@@ -49,7 +50,10 @@ export function grabar(nombre: string, carpeta: string): Grabacion {
         } catch {
           // ya había terminado
         }
+        // Si screenrecord no responde a SIGINT, no esperar para siempre.
+        const espera = setTimeout(() => actual.kill("SIGKILL"), 15_000);
         await fin;
+        clearTimeout(espera);
       }
       // El dispositivo tarda un momento en terminar de escribir el archivo.
       await new Promise((resolver) => setTimeout(resolver, 1000));
