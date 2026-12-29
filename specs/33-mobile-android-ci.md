@@ -1,6 +1,6 @@
 # SPEC 33 — Partidas Android semanales en GitHub Actions
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 11, SPEC 18, SPEC 19, SPEC 20, SPEC 22, SPEC 25, SPEC 27
 > **Fecha:** 2026-12-19
 > **Objetivo:** Que un workflow semanal de GitHub Actions juegue los cinco juegos hasta el fin de partida en Chrome de emuladores Android acelerados por KVM (4 perfiles × 2 orientaciones), guarde cada puntuación como `BOT.AND`, publique un vídeo por emulador y comente las puntuaciones en un issue fijo.
@@ -157,25 +157,25 @@ interface PartidaAndroid {
 
 ## Criterios de aceptación
 
-- [ ] Al terminar el paso 7, `mobile-android.yml` solo tiene los disparadores `schedule` y `workflow_dispatch`, sin `push` ni `pull_request`.
-- [ ] Los crons son `10 9 * * 6` y `10 10 * * 6`. En cada sábado, solo el disparo que cae a las 06:10 en Santiago llega al job `android`, y el otro termina en el job `hora`.
-- [ ] El workflow tiene `permissions: contents: read`, y solo el job `comentar` añade `issues: write`.
-- [ ] Toda acción `uses:` del workflow está fijada por SHA con su versión en un comentario, como en `e2e.yml`.
-- [ ] El workflow solo usa los secrets `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-- [ ] Un run por `push` a la rama `spec-33-mobile-android-ci` (antes del paso 7) muestra 8 jobs con nombre legible («Small Phone · vertical», …) y un paso por escenario (7 por job).
-- [ ] El log de cada job muestra `/dev/kvm` accesible y el emulador arrancado en menos de 5 min.
-- [ ] Cada job sube el artefacto `mobile-android-<perfil>-<orientación>`, con un `.mp4` o más por escenario y `puntuaciones.json`. Ningún tramo dura más de 180 s y ningún escenario pasa de 10 min.
-- [ ] En el vídeo de cada juego se ve la consola táctil, la partida y la pantalla de fin con `BOT.AND` guardado.
-- [ ] En los jobs `horizontal`, `window.innerWidth` es mayor que en el `vertical` del mismo perfil.
-- [ ] Tras un run completo, `scores` tiene 48 filas nuevas con `player_name = 'BOT.AND'`: 40 en `2d` y 8 de `culebra` en `3d-general`.
-- [ ] Tras ese run, no hay ninguna fila nueva con otro nombre.
-- [ ] En el escenario de cada juego, el campo «TU NOMBRE» no tiene el foco al abrirse la pantalla de fin.
-- [ ] El issue «Partidas Android (spec 33)», con la etiqueta `mobile-android`, recibe un comentario por run con una línea por partida («¡logré N puntos!») y el enlace al run.
-- [ ] El comentario se publica aunque alguno de los 8 jobs falle.
-- [ ] Ningún puerto se publica fuera de `127.0.0.1`: `docker-compose.yml` no cambia.
-- [ ] `e2e`, `SonarCloud` y `npx tsc --noEmit` siguen pasando.
-- [ ] El proyecto `humo` no ejecuta `mobile-android.spec.ts`.
-- [ ] `CLAUDE.md` recoge la excepción `BOT.AND`, y `docs/pruebas-mobile-android.md` tiene la sección del spec 33.
+- [x] Al terminar el paso 7, `mobile-android.yml` solo tiene los disparadores `schedule` y `workflow_dispatch`, sin `push` ni `pull_request`.
+- [x] Los crons son `10 9 * * 6` y `10 10 * * 6`. En cada sábado, solo el disparo que cae a las 06:10 en Santiago llega al job `android`, y el otro termina en el job `hora`.
+- [x] El workflow tiene `permissions: contents: read`, y solo el job `comentar` añade `issues: write`.
+- [x] Toda acción `uses:` del workflow está fijada por SHA con su versión en un comentario, como en `e2e.yml`.
+- [x] El workflow solo usa los secrets `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- [x] (run 52455798290, 8/8 en 31 min 36 s) Un run por `push` a la rama `spec-33-mobile-android-ci` (antes del paso 7) muestra 8 jobs con nombre legible («Small Phone · vertical», …) y un paso por escenario (7 por job).
+- [x] El log de cada job muestra `/dev/kvm` accesible y el emulador arrancado en menos de 5 min.
+- [x] Cada job sube el artefacto `mobile-android-<perfil>-<orientación>`, con un `.mp4` o más por escenario y `puntuaciones.json`. Ningún tramo dura más de 180 s y ningún escenario pasa de 10 min.
+- [ ] *(revisión visual de la persona)* En el vídeo de cada juego se ve la consola táctil, la partida y la pantalla de fin con `BOT.AND` guardado.
+- [ ] *(sin medir: el escenario de páginas no anota el ancho)* En los jobs `horizontal`, `window.innerWidth` es mayor que en el `vertical` del mismo perfil.
+- [x] Tras un run completo, `scores` tiene 48 filas nuevas con `player_name = 'BOT.AND'`: 40 en `2d` y 8 de `culebra` en `3d-general`.
+- [x] Tras ese run, no hay ninguna fila nueva con otro nombre.
+- [x] En el escenario de cada juego, el campo «TU NOMBRE» no tiene el foco al abrirse la pantalla de fin.
+- [x] El issue «Partidas Android (spec 33)», con la etiqueta `mobile-android`, recibe un comentario por run con una línea por partida («¡logré N puntos!») y el enlace al run.
+- [x] El comentario se publica aunque alguno de los 8 jobs falle.
+- [x] Ningún puerto se publica fuera de `127.0.0.1`: `docker-compose.yml` no cambia.
+- [ ] *(se comprueba en el PR a `qa`; `tsc` pasa)* `e2e`, `SonarCloud` y `npx tsc --noEmit` siguen pasando.
+- [x] El proyecto `humo` no ejecuta `mobile-android.spec.ts`.
+- [x] `CLAUDE.md` recoge la excepción `BOT.AND`, y `docs/pruebas-mobile-android.md` tiene la sección del spec 33.
 
 ---
 
