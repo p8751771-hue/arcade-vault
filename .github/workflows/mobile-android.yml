@@ -12,9 +12,6 @@ on:
     - cron: "10 9 * * 6"
     - cron: "10 10 * * 6"
   workflow_dispatch:
-  # Temporal, solo para probar los arreglos en esta rama: el paso 7 lo quita.
-  push:
-    branches: [spec-33-mobile-android-ci]
 
 permissions:
   contents: read

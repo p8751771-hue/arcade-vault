@@ -231,6 +231,46 @@ Para ver qué consume: `top` o `htop`. En htop cada **hilo** sale como una fila 
 
 Tras cambiar `next.config.ts`, reinicia `next dev`.
 
+## Partidas semanales en GitHub Actions (spec 33)
+
+Todo lo de arriba se hace también solo, sin tu PC, en `.github/workflows/mobile-android.yml`. GitHub lo ejecuta en sus servidores aunque tu PC esté apagado y aunque tú no tengas internet.
+
+**Cuándo corre.** Todos los sábados a las **06:10, hora de Santiago, todo el año**. El `schedule` de Actions solo admite UTC, así que hay dos crons (`10 9 * * 6` y `10 10 * * 6`). El primer job, `hora`, deja seguir solo el que cae a las 06:10 locales, con horario de verano o de invierno. Para lanzarlo a mano: **Actions → mobile-android → Run workflow**, o `gh workflow run mobile-android.yml`.
+
+**Qué hace.** Son 8 jobs en paralelo, uno por emulador: Small Phone, Medium Phone, Pixel Fold y Medium Tablet, cada uno en vertical y en horizontal. Cada job:
+
+1. activa KVM en el runner gratuito (`ubuntu-latest`, el repo es público);
+2. levanta `web` con el compose del spec 25;
+3. instala y arranca el emulador (Android 14, `google_apis`, x86_64) con el SDK del runner;
+4. hace `adb reverse tcp:3000 tcp:3000`;
+5. corre un paso por escenario con el proyecto Playwright `android`: páginas, los cinco juegos en 2D y CULEBRA en 3D.
+
+Cada juego se juega hasta «FIN DEL JUEGO» tocando el gamepad, y la puntuación se guarda como `BOT.AND`.
+
+**Dónde ver los resultados.**
+
+- **En vivo:** la página del run en Actions. Cada emulador es un job y cada escenario un paso.
+- **Vídeos:** el artefacto `mobile-android-<perfil>-<orientación>` del run, un `.mp4` por escenario, en tramos de 3 min. Son públicos y se guardan 90 días.
+- **Puntuaciones:** el issue «Partidas Android (spec 33)», con la etiqueta `mobile-android`. Cada run deja un comentario con una línea «¡logré N puntos!» por partida y el tiempo del run.
+- **Ranking:** las filas `BOT.AND` del Salón de la Fama.
+
+**Aislamiento que ya existe.**
+
+- `web` publica solo en `127.0.0.1:3000` (spec 25).
+- El runner es una VM efímera, sin conexiones entrantes, que se destruye al terminar.
+- `adb reverse` va por el canal de `adb` dentro de esa VM.
+- `workflow_dispatch` solo lo pueden lanzar quienes tienen permiso de escritura.
+- Los secrets (solo los dos `NEXT_PUBLIC_SUPABASE_*`) no llegan a forks.
+- Solo el job `comentar` tiene `issues: write`.
+
+**Rarezas del emulador en CI.**
+
+- **Puntero táctil:** el multitáctil virtual se anuncia como `TOUCHSCREEN | STYLUS`, y Chrome lo toma por puntero fino (`pointer: fine`), así que no mostraría el gamepad. Por eso Playwright abre Chrome con `hasTouch`, como el dedo de un móvil real.
+- **3D:** el emulador renderiza por software, así que la vista 3D va lenta. Si cae a «3D NO DISPONIBLE», el paso falla con `infraestructura:`.
+- **Pestañas:** Chrome a veces cierra la pestaña al abrirla. El proyecto `android` tiene un reintento.
+
+**Riesgo: 60 días sin actividad.** GitHub desactiva los `schedule` de un repo público cuando pasa 60 días sin actividad. No está comprobado si cuentan los commits horarios de `estado.yml` a la rama `estado`. Si el workflow aparece desactivado, se reactiva en **Actions → mobile-android → Enable workflow**.
+
 ## Comandos útiles
 
 | Comando                                                                                                                                                                                                                 | Para qué                                                               |

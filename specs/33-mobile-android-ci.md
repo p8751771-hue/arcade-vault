@@ -37,7 +37,7 @@ Este spec **rompe una regla de datos a propósito.** Hoy las filas que no son de
   - Maneja Chrome real del emulador con el API `_android` de Playwright.
   - Corre en el propio runner, no en el contenedor `e2e`, porque necesita el `adb` del anfitrión.
 - **Escenarios por job:**
-  - **Páginas:** `/`, `/juegos`, una ficha `/juegos/<id>`, `/acerca` y la 404.
+  - **Páginas:** `/`, `/biblioteca`, una ficha `/juegos/<id>`, `/acerca-de`, `/salon-de-la-fama` y la 404. (`/juegos` no tiene página índice y da 404: se cambió por `/biblioteca` al implementar.)
   - **Los cinco juegos de `ARCADE_GAMES` en 2D:** `asteroides`, `bloques`, `ladrillos`, `culebra` y `cruce`.
   - **CULEBRA en 3D:** cámara general, modalidad `3d-general`.
 - **Cada partida de juego llega al fin.** La prueba juega para perder y comprueba la pantalla de fin (spec 22). Después guarda la puntuación como `BOT.AND` en la modalidad de la partida.
@@ -199,6 +199,11 @@ interface PartidaAndroid {
 - **Sí:** 4 perfiles del doc (los de los breakpoints 521, 760, 840, 901 y 981) × 2 orientaciones, **un job por orientación** (8 emuladores visibles por separado), como eligió la persona.
 - **No:** girar dentro del mismo job. Se ahorran arranques, pero la persona quiere ver cada emulador por separado.
 - **Sí:** CULEBRA también en 3D (`3d-general`), aunque en CI el emulador renderiza por software. Si falla, el mensaje dice que es infraestructura.
+- **Sí:** `launchBrowser({ hasTouch: true })`. El multitáctil virtual del emulador se anuncia como `TOUCHSCREEN | STYLUS` y Chrome responde `pointer: fine`, así que sin la emulación táctil el gamepad (spec 20) no aparece. En un teléfono real Chrome sí responde `pointer: coarse`.
+- **Sí:** un reintento por escenario (`retries: 1` en el proyecto `android`), porque Chrome del emulador a veces cierra la pestaña a mitad de partida. Cada paso del job tiene además `timeout-minutes` (25 por juego, 10 las páginas) y `adb` / `screenrecord` tienen tope, porque un `adb` colgado dejó un paso esperando 78 min.
+- **Sí:** el nombre se envía con Enter. Tras escribirlo, el teclado de Android sigue abierto y el diálogo de fin tapa el botón GUARDAR PUNTUACIÓN, así que el toque nunca llega.
+- **Sí:** las estrategias para perder se ajustaron con los runs reales. CRUCE salta solo al empezar cada vida, porque saltando siempre la partida pasaba de 10 min. ASTEROIDES deja de disparar pasados 150 turnos, porque en Pixel Fold pasaba de 9 min.
+- **Sí:** para la vista 3D, esperar a que desaparezca «CARGANDO...» y aceptar «CAMBIAR Y REINICIAR». Pasados 3 s de partida la cabina pide confirmar el cambio de modalidad (spec 19).
 - **Sí:** jugar hasta el fin de partida y **guardar como `BOT.AND`**, como pidió la persona.
   - El nombre propuesto, `BOT-SIA-ANDROID`, tenía 15 caracteres y `scores.player_name` admite 14, así que la persona eligió `BOT.AND`.
   - El nombre deja claro que es un script, no una persona ni Claude.
@@ -211,7 +216,7 @@ interface PartidaAndroid {
   - `schedule` de Actions solo admite UTC, así que hay dos crons (09:10 y 10:10 UTC) y el job `hora` descarta el que no cae a las 06:10 locales.
   - Así la hora no se mueve con el cambio de horario de Chile.
 - **No:** un solo cron en UTC, porque se movería a las 05:10 o a las 07:10 durante medio año.
-- **Sí:** la tarea en la nube `revisor-android-semanal` (creada el 2026-12-19, desactivada) es la fase 2 y queda fuera del repo.
+- **Sí:** la tarea en la nube `revisor-android-semanal` (creada el 2026-12-19 desactivada; la persona la activó antes de terminar este spec) es la fase 2 y queda fuera del repo.
   - Su prompt todavía habla de vídeos cifrados. Al implementar este spec hay que actualizarlo con `/schedule`, y después activarla.
   - El revisor lee los estados de los jobs y pasos por la API pública sin token. Por eso cada escenario es un paso con nombre propio.
 

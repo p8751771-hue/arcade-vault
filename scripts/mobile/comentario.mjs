@@ -31,9 +31,18 @@ function duracion(desdeIso) {
   return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
 }
 
-const partidas = buscar(carpeta).flatMap((ruta) =>
-  JSON.parse(readFileSync(ruta, "utf8")),
-);
+// Con `retries: 1` un escenario puede anotarse dos veces (intento fallido y
+// reintento): en el archivo de cada job vale el último intento.
+const porEscenario = new Map();
+for (const ruta of buscar(carpeta)) {
+  for (const p of JSON.parse(readFileSync(ruta, "utf8"))) {
+    porEscenario.set(
+      [p.perfil, p.orientacion, p.juego, p.modalidad].join("|"),
+      p,
+    );
+  }
+}
+const partidas = [...porEscenario.values()];
 partidas.sort(
   (a, b) =>
     a.perfil.localeCompare(b.perfil) ||
