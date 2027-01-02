@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="270" viewBox="0 0 840 270" role="img" aria-labelledby="t d">
+<title id="t">Issues abiertos</title>
+<desc id="d">Issues abiertos: 0 defectos (bug), 0 mejoras (enhancement), 0 de SonarCloud y 1 otros. Actualizado 02/01/2027 06:16 UTC.</desc>
+<defs>
+  <pattern id="rayado" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#8aa293"/><rect width="2" height="6" fill="#000000"/></pattern>
+  <pattern id="punteado" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#8aa293"/><rect x="1" y="1" width="2" height="2" fill="#000000"/></pattern>
+  <pattern id="rayado2" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(135)"><rect width="6" height="6" fill="#6e8677"/><rect width="2" height="6" fill="#2f3b34"/></pattern>
+</defs>
+<rect width="840" height="270" fill="#748c7d"/>
+<rect x="4" y="4" width="832" height="262" fill="#8aa293" stroke="#2f3b34" stroke-width="2"/>
+<text x="20" y="32" font-family="'Courier Prime', 'Courier New', monospace" font-size="16" font-weight="bold" fill="#000000" text-anchor="start">ISSUES ABIERTOS</text>
+
+<line x1="16" y1="46" x2="824" y2="46" stroke="#2f3b34" stroke-width="2"/>
+<text x="20" y="74" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">ABIERTOS AHORA: 1</text>
+<text x="20" y="104" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">DEFECTOS</text>
+<rect x="140" y="90" width="190" height="20" fill="#6e8677"/>
+
+<text x="148" y="105" font-family="'Courier Prime', 'Courier New', monospace" font-size="14" font-weight="bold" fill="#000000" text-anchor="start">0</text>
+<text x="20" y="138" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">MEJORAS</text>
+<rect x="140" y="124" width="190" height="20" fill="#6e8677"/>
+
+<text x="148" y="139" font-family="'Courier Prime', 'Courier New', monospace" font-size="14" font-weight="bold" fill="#000000" text-anchor="start">0</text>
+<text x="20" y="172" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">SONAR</text>
+<rect x="140" y="158" width="190" height="20" fill="#6e8677"/>
+
+<text x="148" y="173" font-family="'Courier Prime', 'Courier New', monospace" font-size="14" font-weight="bold" fill="#000000" text-anchor="start">0</text>
+<text x="20" y="206" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="normal" fill="#000000" text-anchor="start">OTROS</text>
+<rect x="140" y="192" width="190" height="20" fill="#6e8677"/>
+<rect x="140" y="192" width="190" height="20" fill="url(#rayado2)" stroke="#000000" stroke-width="1.5"/>
+<text x="338" y="207" font-family="'Courier Prime', 'Courier New', monospace" font-size="14" font-weight="bold" fill="#000000" text-anchor="start">1</text>
+<text x="440" y="74" font-family="'Courier Prime', 'Courier New', monospace" font-size="13" font-weight="bold" fill="#000000" text-anchor="start">EVOLUCIÓN (20 DÍAS, MÁX. 180)</text>
+<line x1="474" y1="196" x2="810" y2="196" stroke="#6e8677" stroke-width="1"/>
+<text x="468" y="200" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">0</text>
+<line x1="474" y1="96" x2="810" y2="96" stroke="#6e8677" stroke-width="1"/>
+<text x="468" y="100" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="end">1</text>
+<line x1="474" y1="196" x2="810" y2="196" stroke="#2f3b34" stroke-width="1"/>
+<text x="474" y="212" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">14/12</text>
+<text x="633.1578947368421" y="212" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">23/12</text>
+<text x="810" y="212" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="middle">02/01</text>
+<polyline points="474,196 491.6842105263158,196 509.36842105263156,196 527.0526315789474,196 544.7368421052631,196 562.421052631579,196 580.1052631578947,196 597.7894736842105,196 615.4736842105262,196 633.1578947368421,196 650.8421052631579,196 668.5263157894738,196 686.2105263157895,196 703.8947368421052,196 721.578947368421,196 739.2631578947369,196 756.9473684210526,196 774.6315789473684,196 792.3157894736842,196 810,196" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="810" cy="196" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<polyline points="474,196 491.6842105263158,196 509.36842105263156,196 527.0526315789474,196 544.7368421052631,196 562.421052631579,196 580.1052631578947,196 597.7894736842105,196 615.4736842105262,196 633.1578947368421,196 650.8421052631579,196 668.5263157894738,196 686.2105263157895,196 703.8947368421052,196 721.578947368421,196 739.2631578947369,196 756.9473684210526,196 774.6315789473684,196 792.3157894736842,196 810,196" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 4"/>
+<rect x="805.5" y="191.5" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<polyline points="474,196 491.6842105263158,196 509.36842105263156,196 527.0526315789474,196 544.7368421052631,196 562.421052631579,196 580.1052631578947,196 597.7894736842105,196 615.4736842105262,196 633.1578947368421,196 650.8421052631579,196 668.5263157894738,196 686.2105263157895,196 703.8947368421052,196 721.578947368421,196 739.2631578947369,196 756.9473684210526,196 774.6315789473684,196 792.3157894736842,196 810,196" fill="none" stroke="#000000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"/>
+<path d="M810 190.5L815.5 200.5H804.5Z" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<polyline points="474,196 491.6842105263158,196 509.36842105263156,196 527.0526315789474,196 544.7368421052631,196 562.421052631579,96 580.1052631578947,96 597.7894736842105,96 615.4736842105262,96 633.1578947368421,96 650.8421052631579,96 668.5263157894738,96 686.2105263157895,96 703.8947368421052,96 721.578947368421,96 739.2631578947369,96 756.9473684210526,96 774.6315789473684,96 792.3157894736842,96 810,96" fill="none" stroke="#2f3b34" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M810 90.5L815.5 96L810 101.5L804.5 96Z" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<line x1="430" y1="232" x2="452" y2="232" stroke="#000000" stroke-width="2" />
+<circle cx="441" cy="232" r="4.5" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="458" y="236" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">DEFECTOS</text>
+<line x1="524.4" y1="232" x2="546.4" y2="232" stroke="#000000" stroke-width="2" stroke-dasharray="7 4"/>
+<rect x="530.9" y="227.5" width="9" height="9" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="552.4" y="236" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">MEJORAS</text>
+<line x1="612" y1="232" x2="634" y2="232" stroke="#000000" stroke-width="2" stroke-dasharray="2 3"/>
+<path d="M623 226.5L628.5 236.5H617.5Z" fill="#000000" stroke="#8aa293" stroke-width="2"/>
+<text x="640" y="236" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">SONAR</text>
+<line x1="686" y1="232" x2="708" y2="232" stroke="#2f3b34" stroke-width="2" />
+<path d="M697 226.5L702.5 232L697 237.5L691.5 232Z" fill="#8aa293" stroke="#000000" stroke-width="2"/>
+<text x="714" y="236" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#000000" text-anchor="start">OTROS</text>
+<text x="20" y="254" font-family="'Courier Prime', 'Courier New', monospace" font-size="11" font-weight="normal" fill="#0e1511" text-anchor="start">ACTUALIZADO 02/01/2027 06:16 UTC · CADA HORA Y EN CADA MERGE</text>
+</svg>
